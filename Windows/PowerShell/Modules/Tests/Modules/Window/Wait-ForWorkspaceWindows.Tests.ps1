@@ -534,4 +534,95 @@ Describe "Wait-ForWorkspaceWindows" {
 			$script:stableOn['.*Mail.*'] | Should -Be ([IntPtr]441)
 		}
 	}
+
+	Context "Which browser window a titled browser entry tracks" {
+		# A titled browser entry matches every window of its browser, in z-order. A blank window
+		# that never leaves its generic title, or a reordering of the windows, must not keep the
+		# entry from the window that already shows its page.
+		BeforeAll {
+			function New-BrowserWindow {
+				param([int]$Handle, [string]$Title)
+				[PSCustomObject]@{ Handle = [IntPtr]$Handle; Title = $Title; ProcessName = 'firefox'; Left = 0; Top = 0; Width = 800; Height = 600 }
+			}
+		}
+
+		BeforeEach {
+			$script:browserWindows = @()
+			$script:rotate = $false
+			$script:enumerations = 0
+			Mock Get-WindowHandle {
+				if ($ProcessName -ne 'firefox') { return @() }
+				$all = @($script:browserWindows)
+				if (-not $script:rotate -or $all.Count -lt 2) { return $all }
+				# Every enumeration lists the windows in another z-order, the way focusing, moving
+				# and snapping reorder them while the wait runs.
+				$shift = $script:enumerations++ % $all.Count
+				@($all[$shift..($all.Count - 1)]) + @(if ($shift -gt 0) { $all[0..($shift - 1)] })
+			}
+			Mock Get-Process { @([PSCustomObject]@{ ProcessName = 'firefox' }) }
+			$script:stableOn = @{}
+			$script:onStable = { param($entry, $window) $script:stableOn[[string]$entry.WindowTitle] = $window.Handle }
+		}
+
+		It "tracks the window carrying the entry's title when a blank window and another group's window are above it" {
+			$script:browserWindows = @(
+				New-BrowserWindow -Handle 501 -Title 'Mozilla Firefox'
+				New-BrowserWindow -Handle 503 -Title 'Other Page - Mozilla Firefox'
+				New-BrowserWindow -Handle 502 -Title 'MyOrg/MyRepo - Mozilla Firefox'
+			)
+			$layout = @(@{ ProcessName = 'firefox'; WindowTitle = '.*MyRepo.*' })
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $layout -TimeoutSeconds 3 -MinimumStableDurationSeconds 0 -PollIntervalSeconds 0.05 -FocusWindows:$false -OnWindowStable $script:onStable
+
+			$result.Success | Should -BeTrue
+			$script:stableOn['.*MyRepo.*'] | Should -Be ([IntPtr]502)
+		}
+
+		It "gives each entry its own titled window and settles within the floor while the z-order keeps changing" {
+			$script:rotate = $true
+			$script:browserWindows = @(
+				New-BrowserWindow -Handle 511 -Title 'Mozilla Firefox'
+				New-BrowserWindow -Handle 512 -Title 'MyOrg/MyRepo - Mozilla Firefox'
+				New-BrowserWindow -Handle 513 -Title 'Inbox - Mail - Mozilla Firefox'
+			)
+			$layout = @(
+				@{ ProcessName = 'firefox'; WindowTitle = '.*MyRepo.*' }
+				@{ ProcessName = 'firefox'; WindowTitle = '.*Mail.*' }
+			)
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $layout -TimeoutSeconds 10 -MinimumStableDurationSeconds 1 -PollIntervalSeconds 0.1 -FocusWindows:$false -OnWindowStable $script:onStable
+
+			$result.Success | Should -BeTrue
+			$script:stableOn['.*MyRepo.*'] | Should -Be ([IntPtr]512)
+			$script:stableOn['.*Mail.*'] | Should -Be ([IntPtr]513)
+			# The reordering no longer restarts the stability clock: the floor, not the timeout.
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 2
+		}
+
+		It "keeps the window it already tracks while no window carries its title yet" {
+			# Neither window carries the entry's title; the reordering must not swap the tracked
+			# handle and restart the clock on every poll.
+			$script:rotate = $true
+			$script:browserWindows = @(
+				New-BrowserWindow -Handle 521 -Title 'Problem loading page - Mozilla Firefox'
+				New-BrowserWindow -Handle 522 -Title 'Other Page - Mozilla Firefox'
+			)
+			$layout = @(@{ ProcessName = 'firefox'; WindowTitle = '.*MyRepo.*' })
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $layout -TimeoutSeconds 10 -MinimumStableDurationSeconds 1 -PollIntervalSeconds 0.1 -FocusWindows:$false -OnWindowStable $script:onStable
+
+			$result.Success | Should -BeTrue
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 2
+		}
+
+		It "still does not count a window that has only its generic title" {
+			$script:browserWindows = @(New-BrowserWindow -Handle 531 -Title 'Mozilla Firefox')
+			$layout = @(@{ ProcessName = 'firefox'; WindowTitle = '.*MyRepo.*' })
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $layout -TimeoutSeconds 1 -MinimumStableDurationSeconds 0 -PollIntervalSeconds 0.05 -FocusWindows:$false -OnWindowStable $script:onStable
+
+			$result.Success | Should -BeFalse
+			$script:stableOn.ContainsKey('.*MyRepo.*') | Should -BeFalse
+		}
+	}
 }

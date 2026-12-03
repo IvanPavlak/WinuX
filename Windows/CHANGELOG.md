@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-03
+
+### Fixed
+
+- **A blank browser window no longer stalls a workspace open while the browser group's own window is already loaded.** A titled browser entry of `Wait-ForWorkspaceWindows` matches every window of its browser, and it took the first one in z-order. When an extra window that never left its generic title (a blank "Mozilla Firefox") was on top, every browser entry of the layout read it, counted itself not found and ignored the window that already showed its page, so the wait ran to its timeout; and each focus, move or snap that reordered the browser windows swapped the tracked handle and restarted the entry's stability clock, so the wait could run far past the moment every browser window had loaded. A titled browser entry now picks by what the windows show: a window carrying its title, then the window it already tracks, then any window past its generic title, and a generic-titled one only when nothing else is open. Covered by `Wait-ForWorkspaceWindows.Tests.ps1`; the Window module reference says so.
+
 ## [3.5.0] - 2026-11-27
 
 ### Added
@@ -2069,7 +2075,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.1...HEAD
+[3.5.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.0...winux/v3.5.1
 [3.5.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.4.0...winux/v3.5.0
 [3.4.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.3.0...winux/v3.4.0
 [3.3.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.2.0...winux/v3.3.0
