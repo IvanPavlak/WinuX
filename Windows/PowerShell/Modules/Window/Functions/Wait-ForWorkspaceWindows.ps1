@@ -22,7 +22,10 @@ function Wait-ForWorkspaceWindows {
 		window whose title matches its own pattern, the catch-all only counts a window no titled
 		sibling's title matches, and each of them claims a distinct window the way duplicates do.
 		Browser entries keep counting any window of their process (their titles resolve while the
-		page loads; the generic-title check and the layout pass sort them out).
+		page loads; the generic-title check and the layout pass sort them out), but a titled
+		browser entry picks among them by what they show: a window carrying its title, then the
+		window it already tracks, then any window past its generic title, and a generic-titled one
+		only when nothing else is open.
 
 	.PARAMETER LayoutConfig
 		The layout configuration array containing window definitions with ProcessName
@@ -531,12 +534,30 @@ function Wait-ForWorkspaceWindows {
 							"$($expectedWindow.ProcessName)_$($expectedWindow.WindowTitle)"
 						}
 
-						# For duplicate entries: prefer the handle already tracked in stability history
-						# to avoid handle-swapping between poll iterations (which resets stability).
-						# If the previously assigned handle is still in the unclaimed list, use it.
 						$window = $null
-						if ($expectedWindow.ClaimsWindow -and $windowTitleHistory.ContainsKey($windowKey)) {
-							$previousHandle = $windowTitleHistory[$windowKey].Handle
+						$isBrowserProcess = ($expectedWindow.ProcessName -ieq "Browser") -or ($expectedWindow.ProcessName -in @("firefox", "chrome", "msedge", "chromium", "brave"))
+						$previousHandle = if ($windowTitleHistory.ContainsKey($windowKey)) { $windowTitleHistory[$windowKey].Handle } else { $null }
+						if ($isBrowserProcess -and $expectedWindow.WindowTitle) {
+							# A titled browser entry matches every window of its browser, in z-order.
+							# Taking the first one let a blank "Mozilla Firefox" window on top hide the
+							# entry's own, already-loaded window, and every focus or move that reordered
+							# the windows swapped the handle and restarted the stability clock. Pick by
+							# what the window shows instead: a window carrying the entry's title, then
+							# the window already tracked, then any window past its generic title. A
+							# generic-titled window is taken only when nothing else is there.
+							$titledWindows = @($windows | Where-Object { Test-WindowTitleMatch -WindowTitle ([string]$_.Title) -Patterns @($expectedWindow.SearchWindowTitle) })
+							$loadedWindows = @($windows | Where-Object { [string]$_.Title -notin $genericBrowserTitles })
+							foreach ($candidates in @($titledWindows, $loadedWindows)) {
+								if ($candidates.Count -eq 0) { continue }
+								$window = $candidates | Where-Object { $_.Handle -eq $previousHandle } | Select-Object -First 1
+								if (-not $window) { $window = $candidates[0] }
+								break
+							}
+						}
+						elseif ($expectedWindow.ClaimsWindow -and $null -ne $previousHandle) {
+							# For duplicate entries: prefer the handle already tracked in stability history
+							# to avoid handle-swapping between poll iterations (which resets stability).
+							# If the previously assigned handle is still in the unclaimed list, use it.
 							$window = $windows | Where-Object { $_.Handle -eq $previousHandle } | Select-Object -First 1
 						}
 						if (-not $window) {
@@ -564,7 +585,6 @@ function Wait-ForWorkspaceWindows {
 
 						# For browser windows with specific title requirements, validate the title is not generic
 						# UNLESS the user explicitly expects a generic title (e.g., WindowTitle = "*New Tab*")
-						$isBrowserProcess = ($expectedWindow.ProcessName -ieq "Browser") -or ($expectedWindow.ProcessName -in @("firefox", "chrome", "msedge", "chromium", "brave"))
 						if ($isBrowserProcess -and $expectedWindow.WindowTitle) {
 							# Check if the window title is generic (not fully loaded)
 							$isGenericTitle = $false
