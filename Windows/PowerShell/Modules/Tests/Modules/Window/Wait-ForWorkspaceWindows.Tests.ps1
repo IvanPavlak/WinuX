@@ -366,15 +366,15 @@ Describe "Wait-ForWorkspaceWindows" {
 			$script:moved.Count | Should -Be 0
 		}
 
-		It "still matches a window of the entry's process by process alone while its title is loading" {
+		It "still counts a window of the entry's process by process alone for the wait while its title is loading, without an early move" {
 			$script:browserWindows = @([PSCustomObject]@{ Handle = [IntPtr]301; Title = 'Problem loading page - Mozilla Firefox'; ProcessName = 'firefox'; Left = 0; Top = 0; Width = 800; Height = 600 })
 			$layout = @(@{ ProcessName = 'firefox'; WindowTitle = '.*Slack.*'; DesktopNumber = 5 })
 
 			$result = Wait-ForWorkspaceWindows -LayoutConfig $layout -TimeoutSeconds 5 -MinimumStableDurationSeconds 0 -PollIntervalSeconds 0.05 -OnWindowStable $script:onStable
 
 			$result.Success | Should -BeTrue
-			$script:moved.Count | Should -Be 1
-			$script:moved[0].Handle | Should -Be ([IntPtr]301)
+			# The title never matched, so the window is left to the layout pass after the wait.
+			$script:moved.Count | Should -Be 0
 		}
 
 		It "hands a desktop over only when its titled entries match by title, not merely by process" {
@@ -530,8 +530,8 @@ Describe "Wait-ForWorkspaceWindows" {
 			$result = Wait-ForWorkspaceWindows -LayoutConfig $layout -TimeoutSeconds 5 -MinimumStableDurationSeconds 0 -PollIntervalSeconds 0.05 -FocusWindows:$false -OnWindowStable $script:onStable
 
 			$result.Success | Should -BeTrue
-			$script:stableOn['.*Slack.*'] | Should -Be ([IntPtr]441)
-			$script:stableOn['.*Mail.*'] | Should -Be ([IntPtr]441)
+			# Neither title matches the shared window, so neither entry moves it early.
+			$script:stableOn.Count | Should -Be 0
 		}
 	}
 
@@ -623,6 +623,52 @@ Describe "Wait-ForWorkspaceWindows" {
 
 			$result.Success | Should -BeFalse
 			$script:stableOn.ContainsKey('.*MyRepo.*') | Should -BeFalse
+		}
+
+		Context "Early move of two browser groups on different desktops" {
+			# Entry B's own window is still blank while entry A's window has loaded, so B tracks
+			# A's window by process. The early move must wait for B's own title: moving A's window
+			# to B's desktop costs two desktop moves, and B's real window would never move early.
+			BeforeEach {
+				$script:windowA = New-BrowserWindow -Handle 541 -Title 'MyOrg/MyRepo - Mozilla Firefox'
+				$script:windowB = New-BrowserWindow -Handle 542 -Title 'Mozilla Firefox'
+				$script:browserWindows = @($script:windowA, $script:windowB)
+				$script:firefoxEnumerations = 0
+				# Slow keeps the wait going until B's window has taken its title and settled.
+				$script:slowWindow = [PSCustomObject]@{ Handle = [IntPtr]549; Title = 'Slow'; ProcessName = 'Slow'; Left = 0; Top = 0; Width = 800; Height = 600 }
+				Mock Get-WindowHandle {
+					if ($ProcessName -eq 'firefox') {
+						$script:firefoxEnumerations++
+						if ($script:firefoxEnumerations -ge 8) { $script:windowB.Title = 'Inbox - Mail - Mozilla Firefox' }
+						return @($script:browserWindows)
+					}
+					if ($ProcessName -eq 'Slow' -and $script:firefoxEnumerations -ge 16) { return @($script:slowWindow) }
+					@()
+				}
+				Mock Get-Process { @([PSCustomObject]@{ ProcessName = 'firefox' }, [PSCustomObject]@{ ProcessName = 'Slow' }) }
+				$script:fired = @()
+				$script:onStable = { param($entry, $window) $script:fired += [PSCustomObject]@{ Title = [string]$entry.WindowTitle; Handle = $window.Handle } }
+				$script:layout = @(
+					@{ ProcessName = 'firefox'; WindowTitle = '.*MyRepo.*'; DesktopNumber = 4 }
+					@{ ProcessName = 'firefox'; WindowTitle = '.*Mail.*'; DesktopNumber = 5 }
+					@{ ProcessName = 'Slow'; DesktopNumber = 1 }
+				)
+			}
+
+			It "never fires the early move for an entry on another group's loaded window" {
+				$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 10 -MinimumStableDurationSeconds 0 -PollIntervalSeconds 0.05 -FocusWindows:$false -OnWindowStable $script:onStable
+
+				$result.Success | Should -BeTrue
+				@($script:fired | Where-Object { $_.Title -eq '.*Mail.*' -and $_.Handle -eq [IntPtr]541 }).Count | Should -Be 0
+				@($script:fired | Where-Object { $_.Title -eq '.*MyRepo.*' }).Handle | Should -Be @([IntPtr]541)
+			}
+
+			It "fires the early move for the entry on its own window once that window takes its title" {
+				$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 10 -MinimumStableDurationSeconds 0 -PollIntervalSeconds 0.05 -FocusWindows:$false -OnWindowStable $script:onStable
+
+				$result.Success | Should -BeTrue
+				@($script:fired | Where-Object { $_.Title -eq '.*Mail.*' }).Handle | Should -Be @([IntPtr]542)
+			}
 		}
 	}
 }

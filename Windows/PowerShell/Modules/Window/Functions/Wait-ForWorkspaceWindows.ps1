@@ -72,7 +72,10 @@ function Wait-ForWorkspaceWindows {
 	.PARAMETER OnWindowStable
 		Optional scriptblock fired once per layout entry as each window first becomes
 		individually stable, receiving the layout entry and the window so callers can
-		relocate it early.
+		relocate it early. A titled entry fires only on a window whose title matches its
+		pattern, the same rule as -OnDesktopReady: found-by-process still counts for the
+		wait, but never moves another group's window early. A titled entry whose window
+		never takes its title gets no callback and is left to the layout pass after the wait.
 
 	.PARAMETER OnDesktopReady
 		Optional scriptblock fired once per virtual desktop (the entries' DesktopNumber,
@@ -760,7 +763,11 @@ function Wait-ForWorkspaceWindows {
 							}
 							# Fire early-stable callback once per entry so the caller can immediately
 							# relocate this window without waiting for all other windows to stabilize.
-							if ($OnWindowStable -and -not $callbackTriggered.Contains($windowKey)) {
+							# Same title rule as the desktop hand-over: a titled browser entry stable on
+							# another group's loaded window (its own still blank) had that window carried
+							# to its desktop, moved back by the final pass, and its real window never got
+							# the early move, since the callback fires once per entry.
+							if ($OnWindowStable -and $titleMatchesEntry -and -not $callbackTriggered.Contains($windowKey)) {
 								[void]$callbackTriggered.Add($windowKey)
 								try { & $OnWindowStable $expectedWindow.LayoutEntry $window } catch {}
 							}
