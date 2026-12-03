@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-12-03
+
+### Fixed
+
+- **The early move of a workspace open no longer carries another browser group's window to the wrong virtual desktop.** A titled browser entry of `Wait-ForWorkspaceWindows` counts as stable on any loaded window of its browser, so while its own window was still blank it could settle on the window of a browser group bound for another desktop, and `-OnWindowStable` (the open's early move, `Move-StableWindowEarly`) moved that window to the entry's desktop. The layout pass after the wait moved it back, at the cost of two extra desktop moves and visible flicker, and since the callback fires once per entry, the entry's own window never got its early move. `-OnWindowStable` now fires for a titled entry only on a window whose title matches its pattern, the rule the desktop hand-over (`-OnDesktopReady`) already followed; found-by-process still counts for finishing the wait, and an entry whose window never takes its title is placed by the layout pass as before. Covered by `Wait-ForWorkspaceWindows.Tests.ps1`; the Window module reference says so.
+
 ## [3.5.1] - 2026-12-03
 
 ### Fixed
@@ -2075,7 +2081,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.1...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.2...HEAD
+[3.5.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.1...winux/v3.5.2
 [3.5.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.0...winux/v3.5.1
 [3.5.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.4.0...winux/v3.5.0
 [3.4.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.3.0...winux/v3.4.0
