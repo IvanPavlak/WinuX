@@ -14,6 +14,7 @@
 		'Add-SymbolicLink',
 		'Add-WindowLayout',
 		'Save-AppCsvOverlay',
-		'Test-ConfigurationSchema'
+		'Test-ConfigurationSchema',
+		'Test-CachedConfigurationSchema'
 	)
 }

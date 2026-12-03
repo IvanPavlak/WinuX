@@ -1578,15 +1578,15 @@ Repair-TerminalIconsThemeCache      # moves the torn file aside
 Import-TerminalIcons                # loads the module
 ```
 
-A listing typed within the first ~300 ms of a new shell prints without icons by design (the import waits until the prompt has been idle); every later one has them. If `Get-Module -ListAvailable Terminal-Icons` finds nothing, the module is not installed: `Install-PowerShellModules` installs it.
+Since the profile imports Terminal-Icons on the first listing (`Register-TerminalIconsLazyImport`), the first `ls`, `dir` or `gci` of a shell takes the import time (500-700 ms) and already shows the icons; `Get-ChildItem` typed in full before any of them shows none yet. If `Get-Module -ListAvailable Terminal-Icons` finds nothing, the module is not installed: `Install-PowerShellModules` installs it.
 
 ### A Red Deferred Startup Failure Line Under The First Prompt
 
-**Problem:** A new shell prints `=> Deferred startup [Terminal-Icons] failed => ...` (or `[LogMaintenance]`, `[StartupTasks]`) in red right after the first prompt, and the prompt is drawn again under it.
+**Problem:** A new shell prints `=> Deferred startup [LogMaintenance] failed => ...` (or `[StartupTasks]`) in red right after the first prompt, and the prompt is drawn again under it.
 
-**Why it happens:** The three startup stages that run after the first prompt - the Terminal-Icons import, the log maintenance and the startup tasks of a newly opened terminal (the automatic repository update among them) - are queued and run by one `PowerShell.OnIdle` event. An entry that throws is reported this way instead of being swallowed, so a stage that stopped working is noticed at once rather than weeks later.
+**Why it happens:** The two startup stages that run after the first prompt - the log maintenance and the startup tasks of a newly opened terminal (the automatic repository update among them) - are queued and run by one `PowerShell.OnIdle` event. An entry that throws is reported this way instead of being swallowed, so a stage that stopped working is noticed at once rather than weeks later.
 
-**Solution:** The line carries the exception; the session log (`Logs\Session_<date>_<time>_<pid>.log`) has it under `[ERROR]`, and `Logs\Errors.log` adds the stack trace. Run the stage by hand to reproduce it: `Import-TerminalIcons`, `Invoke-LogMaintenance` or `Invoke-StartupTasks -Trigger TerminalOpen` (one task, whatever its frequency says: `Invoke-StartupTask <Name> -Force`). To start one shell without the stage: `$env:WINUX_STARTUP_SKIP = "Terminal-Icons"; pwsh` (see [Slow Profile Load](#slow-profile-load) for the stage names).
+**Solution:** The line carries the exception; the session log (`Logs\Session_<date>_<time>_<pid>.log`) has it under `[ERROR]`, and `Logs\Errors.log` adds the stack trace. Run the stage by hand to reproduce it: `Invoke-LogMaintenance` or `Invoke-StartupTasks -Trigger TerminalOpen` (one task, whatever its frequency says: `Invoke-StartupTask <Name> -Force`). To start one shell without the stage: `$env:WINUX_STARTUP_SKIP = "StartupTasks"; pwsh` (see [Slow Profile Load](#slow-profile-load) for the stage names).
 
 ### A Terminal Tab Ignores Typing And Ctrl+C
 
@@ -1629,7 +1629,11 @@ Stage names: `Schema`, `Greeting`, `FastfetchImageLogo`, `OnefetchStyle`, `PSRea
 1. `Core` far above ~400 ms - the two `Import-Module` calls (Logging, Bootstrap) and `Load-PathConfiguration`; a very large `Configuration.local.psd1` shows up here.
 2. `Greeting` far above the fastfetch binary's own time (about 30 ms) - inside a repository it includes onefetch (about 230 ms, inherent to the binary); in Windows Terminal it includes the cell-size query and the sixel logo. `Set-LogLevel Verbose { Show-TerminalGreeting -NoResize }` says which step.
 3. Any stage that suddenly costs 300-500 ms more than its `InShell` column - a function called before the prompt autoloaded a whole module. The profile dot-sources the functions it needs precisely to avoid this; a new call added to the startup path should do the same.
-4. `OhMyPosh` around 150-200 ms - oh-my-posh's own process spawn plus its cached init script; this is the tool's design.
+4. `OhMyPosh` around 150-200 ms - oh-my-posh's own process spawn plus its cached init script; this is the tool's design. Its init line is not cached by WinuX: oh-my-posh keeps each shell's theme under the session id that `init` hands out, so a reused line would draw its default theme.
+
+To time what runs after the first prompt too, `Measure-ShellStartup -IncludeDeferred` runs the deferred queue inline in each child shell (`WINUX_STARTUP_DRAIN=1`; startup tasks as a `-WhatIf` rehearsal) and adds its entries as `Deferred-<Name>` rows; `-ProfilePath` measures another checkout's profile, for example a worktree.
+
+The profile reads its function files, expanded workspace templates and schema warnings from caches under `%LOCALAPPDATA%\WinuX\Cache\<checkout>`, rebuilt whenever their sources change. To rule them out, start one shell without them: `$env:WINUX_NO_MODULE_CACHE = "1"; pwsh`. Deleting the folder is always safe.
 
 **If a stage is not needed at all on a machine**, turn it off in configuration (`TerminalGreeting.*` for the greeting steps, `Logging.Maintenance.Enabled` for the sweep) rather than in the profile.
 

@@ -85,7 +85,7 @@ Describe "Measure-ShellStartup" {
 			# (or still calls by an old name, like RepositoryUpdate) is skipped by nothing and
 			# measured as zero.
 			$profilePath = Join-Path (Get-RepositoryPath).PowerShell "Microsoft.PowerShell_profile.ps1"
-			$guarded = @([regex]::Matches((Get-Content -LiteralPath $profilePath -Raw), 'Test-StartupStage\s+-Name\s+"([^"]+)"') |
+			$guarded = @([regex]::Matches((Get-Content -LiteralPath $profilePath -Raw), 'Test-StartupStage\s+-Name\s+"([^"$]+)"') |
 					ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne 'Core' })
 
 			$rows = @(Measure-ShellStartup -Runs 1 -PassThru)

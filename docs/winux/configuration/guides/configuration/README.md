@@ -24,7 +24,7 @@ The [Configuration module reference](../../../modules/configuration.md) is the a
 
 These read no `Configuration.psd1` keys. Their guides record that fact and show how to call them.
 
-[ConvertTo-ActionString](ConvertTo-ActionString.md), [Test-ConfigurationKeyPath](Test-ConfigurationKeyPath.md)
+[ConvertTo-ActionString](ConvertTo-ActionString.md), [Test-CachedConfigurationSchema](Test-CachedConfigurationSchema.md), [Test-ConfigurationKeyPath](Test-ConfigurationKeyPath.md)
 
 ## Related
 

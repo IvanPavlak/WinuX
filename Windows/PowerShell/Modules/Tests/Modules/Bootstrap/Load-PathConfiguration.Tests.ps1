@@ -11,6 +11,7 @@ BeforeAll {
 	function Expand-Hashtable { param($Source, $DevPath, $UserPath, $MachineTypeName, $RepoRoot) $Source }
 	function Expand-ConfigPaths { param($Configuration, $MachineType, $RepoRoot) @{} }
 	function Expand-WorkspaceTemplates { param($Configuration, [switch]$Quiet) }
+	function Expand-CachedWorkspaceTemplates { param($Configuration, $CacheFile, $SourceFile, [switch]$Quiet) }
 }
 
 Describe "Load-PathConfiguration" {
@@ -200,6 +201,38 @@ Describe "Load-PathConfiguration" {
 
 			Load-PathConfiguration -RepoRoot $TemplateRepoRoot | Should -BeTrue
 			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -like '*expansion failed*' }
+		}
+
+		It "expands through the cache, keyed on both configuration files, when -WorkspaceTemplateCache is given" {
+			$script:cachedCalls = @()
+			Mock Expand-CachedWorkspaceTemplates {
+				$script:cachedCalls += [PSCustomObject]@{
+					SameConfiguration = [object]::ReferenceEquals($Configuration, $global:Configuration)
+					CacheFile         = $CacheFile
+					SourceFile        = @($SourceFile)
+					Quiet             = [bool]$Quiet
+				}
+			}
+
+			Load-PathConfiguration -RepoRoot $TemplateRepoRoot -WorkspaceTemplateCache "C:\MyCache\WorkspaceTemplates.psd1" -Quiet | Out-Null
+
+			$script:expandCalls.Count | Should -Be 0
+			$script:cachedCalls.Count | Should -Be 1
+			$script:cachedCalls[0].SameConfiguration | Should -BeTrue
+			$script:cachedCalls[0].CacheFile | Should -Be "C:\MyCache\WorkspaceTemplates.psd1"
+			$script:cachedCalls[0].SourceFile | Should -Be @(
+				(Join-Path $TemplateRepoRoot "Windows\PowerShell\Configuration.psd1")
+				(Join-Path $TemplateRepoRoot "Windows\PowerShell\Configuration.local.psd1")
+			)
+			$script:cachedCalls[0].Quiet | Should -BeTrue
+		}
+
+		It "expands directly, never through the cache, without -WorkspaceTemplateCache" {
+			Mock Expand-CachedWorkspaceTemplates { throw "the cache was used without being asked for" }
+
+			Load-PathConfiguration -RepoRoot $TemplateRepoRoot -Quiet | Out-Null
+
+			$script:expandCalls.Count | Should -Be 1
 		}
 
 		It "expands the base templates as they are without a local file" {

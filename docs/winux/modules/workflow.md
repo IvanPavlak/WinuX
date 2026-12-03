@@ -1306,6 +1306,14 @@ Test-StartupTaskDue -StampFile $stamp -Frequency Interval -IntervalHours 4
 
 **See also:** [Invoke-StartupTask](#invoke-startuptask), [Register-StartupTaskPromptCheck](#register-startuptaskpromptcheck), [Get-LogPath](logging.md#get-logpath)
 
+## [Test-StartupTaskPending](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Workflow/Functions/Test-StartupTaskPending.ps1)
+
+- **Description:** Tells whether [Invoke-StartupTasks](#invoke-startuptasks) has anything to do for a trigger, without loading the Workflow module - the cheap question a new terminal asks before it pays for the module (whose import pulls in Helper too, measured at 1.0-1.7 s). Returns `$true` when any `Startup.Tasks` entry is not valid (Invoke-StartupTasks reports those every time it runs), or when a valid entry with that trigger is enabled, covers this machine and is due by its own `Frequency`; a `$false` means calling Invoke-StartupTasks would print nothing and start nothing. It decides with the same functions Invoke-StartupTasks uses - [Get-StartupTaskDefinitions](#get-startuptaskdefinitions) for validity and scope, [Test-StartupTaskDue](#test-startuptaskdue) on each task's stamp file in the log directory for the frequency - so the two never disagree. A shell started to run a startup task never has anything pending for `TerminalOpen`. The profile dot-sources it with the few Workflow files it needs and imports the module only on the terminal that has a task to run.
+- **Parameters:** -Trigger (SignIn, Unlock, Wake, TerminalOpen), -Configuration, -Now
+- **Usage:** `if (Test-StartupTaskPending -Trigger TerminalOpen) { Invoke-StartupTasks -Trigger TerminalOpen }`
+
+**See also:** [Invoke-StartupTasks](#invoke-startuptasks), [Get-StartupTaskDefinitions](#get-startuptaskdefinitions), [Test-StartupTaskDue](#test-startuptaskdue)
+
 ## [Test-TerminalTabsAlreadyOpen](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Workflow/Functions/Test-TerminalTabsAlreadyOpen.ps1)
 
 - **Description:** Checks which expected terminal tabs are already open by reading every Windows Terminal window's tab titles via UI Automation - no focus changes, no keystrokes. When UI Automation cannot read a window's tabs, the legacy pass takes over and cycles that window with Ctrl+Tab. Returns a PSCustomObject with `AllOpen` (bool) and `FoundTabs` (array) so callers can decide whether to skip entirely or open only the missing tabs. Reports partially open projects with a list of missing tab names.

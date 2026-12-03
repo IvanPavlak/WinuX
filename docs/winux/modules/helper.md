@@ -579,6 +579,16 @@ $filtered = Get-FilteredParams -CommandName "Get-Item" -Params $all_params
 Get-Item @filtered
 ```
 
+## [Get-FunctionFileBundle](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-FunctionFileBundle.ps1)
+
+- **Description:** Returns the files a module loader (or the profile) should dot-source for a set of function files: one cached bundle of all of them when it can, the files themselves otherwise. Each dot-sourced file costs about 7-8 ms whatever its size, so a module of 80 files loads several times faster from one joined file. The bundle lives at `Bundles\<Name>.ps1` in the cache folder of `-Source` ([Get-WinuXCachePath](#get-winuxcachepath)) and starts with its key: a SHA-256 over the full name, length and last-write time of every file, in order, and of this function's own file, so adding, removing, renaming or editing a file (or a new version of this function) rebuilds it, and checking a fresh bundle reads one line. Each file keeps its text with one change: `$PSScriptRoot` becomes `$('<that file's folder>')`, so a function that locates the repository from its own folder finds the same place as when dot-sourced on its own; each file's section starts with a `# ---- <file name>` line. A bundle is written to a temporary file and moved over the old one in one step, so shells starting together never read a half-written bundle. The files themselves are returned when `WINUX_NO_MODULE_CACHE` is `1` (error positions, breakpoints and coverage then point at the real files), when there is at most one file, when the bundle cannot be read or written, and when the joined text does not parse (a file holding that variable's name inside a single-quoted string would be changed by the rewrite), in which case nothing is written. Dot-sourcing stays with the caller, since a file dot-sourced inside this function would define its functions in this function's scope. The accepted cost: an error raised inside a bundled function reports the bundle file and its line.
+- **Parameters:** -File, -Name, -Source, -CacheRoot
+- **Usage:** `foreach ($file in (Get-FunctionFileBundle -File $Functions -Name MyModule -Source $modules)) { . $file }`
+
+Every module loader and every group of function files the profile dot-sources goes through it, one bundle per module and one per profile stage, so a skipped stage loads nothing.
+
+**See also:** [Get-WinuXCachePath](#get-winuxcachepath)
+
 ## [Get-OrderedEntry](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-OrderedEntry.ps1)
 
 - **Description:** Looks one entry up by name in an ordered configuration section - the lookup counterpart of `Get-OrderedNames`, which returns the menu. Accepts both shapes: the ordered array of single-key hashtables and, for a fork that has not migrated, a plain hashtable, so a consumer reads its entry the same way whichever shape the configuration has. Name matching is case-insensitive and the first match wins, so a section that lists a name twice behaves like the file reads, top to bottom. Returns `$null` when the section is empty or the name is not configured; the caller decides what an unconfigured entry means.
@@ -809,6 +819,14 @@ $candidates = Get-WindowTitleCandidates -Names "<DevRoot>\MyProject\MySolution.s
 ```
 
 **See also:** [Close-Project](workflow.md#close-project)
+
+## [Get-WinuXCachePath](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-WinuXCachePath.ps1)
+
+- **Description:** Returns the path of a cache file for one checkout of the repository (or one folder in it), under `%LOCALAPPDATA%\WinuX\Cache`. The caches that speed up a shell start - the expanded workspace templates, the configuration schema warnings, the function bundles - are derived from the files of one checkout, and a machine can hold several (the main clone, its worktrees, an upstream clone), so each gets a folder of its own named after its full path with drive colons, separators and spaces replaced by underscores: `<Root>\<checkout>\<Name>`. Only the path is computed; nothing is created, and a writer creates the folder when it writes. `-Source` defaults to this repository ([Get-RepositoryPath](#get-repositorypath)); the function bundles pass the Modules folder instead. Nothing in the cache folder is ever committed, and deleting it is always safe: every cache is rebuilt on the next shell start.
+- **Parameters:** -Name, -Source, -Root
+- **Usage:** `Get-WinuXCachePath -Name WorkspaceTemplates.psd1 -Source C:\MyRepo` (returns `C:\Users\You\AppData\Local\WinuX\Cache\C_MyRepo\WorkspaceTemplates.psd1`)
+
+**See also:** [Get-FunctionFileBundle](#get-functionfilebundle), [Expand-CachedWorkspaceTemplates](bootstrap.md#expand-cachedworkspacetemplates), [Test-CachedConfigurationSchema](configuration.md#test-cachedconfigurationschema)
 
 ## [Initialize-Directory](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Initialize-Directory.ps1)
 

@@ -33,6 +33,12 @@ function Load-PathConfiguration {
 		disk. Used by the profile to avoid parsing the file twice (Bootstrap reads it from disk).
 		Configuration.local.psd1 is still merged into it.
 
+	.PARAMETER WorkspaceTemplateCache
+		A cache file for the workspace template expansion. When given, the expansion goes through
+		Expand-CachedWorkspaceTemplates, keyed on Configuration.psd1, Configuration.local.psd1 and the
+		expanding code, so a shell start reads the expanded workspaces back instead of expanding them
+		again. The profile passes one; every other caller expands directly.
+
 	.PARAMETER Quiet
 		Suppresses all console output. Used when loading configuration in background contexts.
 
@@ -53,6 +59,9 @@ function Load-PathConfiguration {
 		# If omitted the function reads the file from disk (e.g. when called from Bootstrap).
 		[Parameter(Mandatory = $false)]
 		[hashtable]$Configuration,
+
+		[Parameter(Mandatory = $false)]
+		[string]$WorkspaceTemplateCache,
 
 		[Parameter(Mandatory = $false)]
 		[switch]$Quiet
@@ -163,7 +172,16 @@ function Load-PathConfiguration {
 		# templated definitions under WorkspaceTemplateEntries for Open-Workspace and
 		# Test-ConfigurationSchema). A broken template is reported, never fatal to the load.
 		try {
-			$null = Expand-WorkspaceTemplates -Configuration $global:Configuration -Quiet:$Quiet
+			if ($WorkspaceTemplateCache) {
+				$sourceFiles = @(
+					(Join-Path $RepoRoot "Windows\PowerShell\Configuration.psd1")
+					$LocalConfigFile
+				)
+				$null = Expand-CachedWorkspaceTemplates -Configuration $global:Configuration -CacheFile $WorkspaceTemplateCache -SourceFile $sourceFiles -Quiet:$Quiet
+			}
+			else {
+				$null = Expand-WorkspaceTemplates -Configuration $global:Configuration -Quiet:$Quiet
+			}
 		}
 		catch {
 			if (-not $Quiet) {

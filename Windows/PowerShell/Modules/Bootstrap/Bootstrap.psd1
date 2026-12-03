@@ -5,7 +5,9 @@
 	RootModule        = "Bootstrap.psm1"
 	FunctionsToExport = @(
 		'Bootstrap',
+		'ConvertTo-PowerShellDataLiteral',
 		'DetermineMachineType',
+		'Expand-CachedWorkspaceTemplates',
 		'Expand-ConfigPaths',
 		'Expand-Hashtable',
 		'Import-AppCsv',

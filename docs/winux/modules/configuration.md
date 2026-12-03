@@ -263,6 +263,14 @@ Errors are raised as exceptions and progress goes to `Write-Verbose` rather than
 
 **See also:** [Import-AppCsv](bootstrap.md#import-appcsv), [Software List: Machine-Local Overlay](../reference/software-list.md#machine-local-overlay), [Fork Model](../contributing/fork-model.md)
 
+## [Test-CachedConfigurationSchema](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Configuration/Functions/Test-CachedConfigurationSchema.ps1)
+
+- **Description:** Runs [Test-ConfigurationSchema](#test-configurationschema) on the loaded configuration, or repeats the warnings it gave last time, word for word, when neither the configuration files nor the checking code changed. The profile checks the schema at every shell start and the first call of the check in a new shell costs about 40 ms, so the warnings are kept in a cache file keyed on the full name, length and last-write time of the `-SourceFile` files (a missing file counts as missing, so creating it changes the key), of `Test-ConfigurationSchema`, `Test-ConfigurationKeyPath` and this function, and of `Test-ConfigValue`, `Resolve-WorkspaceTemplate` and `Expand-WorkspaceTemplates`, whose results the check reads. On a miss the check runs and its own warnings go out as they come; they are only recorded on the way, so a caller's `-WarningVariable` holds each one once. The warnings respect `-WarningAction` like any other. The cache only stands for `$global:Configuration` as [Load-PathConfiguration](bootstrap.md#load-pathconfiguration) built it from those files; to check any other configuration, or with `-Strict`, call `Test-ConfigurationSchema`. `WINUX_NO_MODULE_CACHE=1` turns the cache off, and a cache that cannot be read or written is ignored.
+- **Parameters:** -CacheFile, -SourceFile
+- **Usage:** `Test-CachedConfigurationSchema -CacheFile (Get-WinuXCachePath -Name ConfigurationSchema.psd1) -SourceFile $config, $localConfig -WarningAction Continue`
+
+**See also:** [Test-ConfigurationSchema](#test-configurationschema), [Get-WinuXCachePath](helper.md#get-winuxcachepath)
+
 ## [Test-ConfigurationKeyPath](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Configuration/Functions/Test-ConfigurationKeyPath.ps1)
 
 - **Description:** Tests whether an ordered configuration key path resolves to a non-empty value. Walks a hashtable using the provided key path and returns `$true` only when every segment exists and the final resolved value is not `$null` or an empty string. Used internally by `Test-ConfigurationSchema` to validate required top-level and nested settings.
@@ -337,6 +345,7 @@ Every function is covered by Pester tests in `Modules/Tests/Modules/Configuratio
 | `Add-WindowLayout.Tests.ps1`            | File creation, multiple machines, no overwrite, valid data, SimpleLayoutWorkspaces, backup before the `-Simple` write |
 | `ConvertTo-ActionString.Tests.ps1`      | Value types, nested tables with sorted keys, quoted scope keys, `Machine` / `LayoutMachine` written last |
 | `Save-AppCsvOverlay.Tests.ps1`          | Overlay written and reported, the committed CSV byte-identical, header on line 1, comment banner, backups, `-WhatIf`, every machine-token refusal, blank `-RepoRoot`, comma and quote round-trips, header-only overlay, columns from the base header, temp-file hygiene |
+| `Test-CachedConfigurationSchema.Tests.ps1` | Warnings passed on once, replayed word for word from the cache, clean result cached, order and quotes kept, key on the configuration files, unreadable cache, `WINUX_NO_MODULE_CACHE`, unwritable cache, temp-file hygiene |
 | `Test-ConfigurationKeyPath.Tests.ps1`   | Present, missing and empty key paths                                                                  |
 | `Test-ConfigurationSchema.Tests.ps1`    | Required keys, `-Strict`, ordered-section shape, workspace templates                                  |
 | `VanillaConfiguration.Tests.ps1`        | The empty-by-default contract: the base `Configuration.psd1` ships every personal section empty       |

@@ -52,6 +52,14 @@ Bootstrap -Skip WSL
 Bootstrap -Include UpgradeAll
 ```
 
+## [ConvertTo-PowerShellDataLiteral](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/ConvertTo-PowerShellDataLiteral.ps1)
+
+- **Description:** Writes a value as one line of PowerShell data-file text that `Import-PowerShellDataFile` reads back to an equal value, or throws when it cannot promise that. It is the writing half of a cache kept as a `.psd1` file: parsing a data file is the fastest way PowerShell has to rebuild nested hashtables (a 150 KB configuration parses in under 10 ms). Supported: `$null`, booleans, strings, integers (Int32 and Int64), doubles, hashtables (written as `@{}`) and lists (written as `@()`). Strings are single-quoted with embedded quotes doubled, the typographic single quotes too, which PowerShell also reads as quotes; numbers use the invariant culture, and a whole double keeps a `.0` so it reads back as a double. It throws instead of writing an approximation for any other type (scriptblocks, dates, custom objects), for an ordered dictionary (it would come back unordered), for a hashtable key that is not a string, and for a list whose only item is itself a list (a data file flattens `@(@(1, 2))`), so a caller can fall back to computing the value. [Expand-CachedWorkspaceTemplates](#expand-cachedworkspacetemplates) writes its cache with it.
+- **Parameters:** -InputObject
+- **Usage:** `"@{ Cache = $(ConvertTo-PowerShellDataLiteral -InputObject $value) }" | Set-Content cache.psd1`
+
+**See also:** [Expand-CachedWorkspaceTemplates](#expand-cachedworkspacetemplates)
+
 ## [DetermineMachineType](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/DetermineMachineType.ps1)
 
 - **Description:** Resolves the current machine type from the Windows hostname, or interactively if the hostname is not mapped. Looks up `$env:COMPUTERNAME` in the `HostnameToMachineType` table in `Configuration.psd1`; if unmapped, prompts the user to select from `ValidMachineTypes` (PC, Laptop, Work, Test). Sets `$global:MachineType` and returns it, short-circuiting immediately if it is already set and valid.
@@ -79,6 +87,14 @@ Relevant `Configuration.psd1` keys:
 | `HostnameToMachineType` | Maps a hostname to a machine type for automatic resolution.                                                   |
 
 > Note: `DetermineMachineType` does **not** fall back to `DefaultMachineType`; it prompts the user instead. `DefaultMachineType` is only used by `Load-PathConfiguration` for silent profile loading, so shell startup never blocks on input.
+
+## [Expand-CachedWorkspaceTemplates](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Expand-CachedWorkspaceTemplates.ps1)
+
+- **Description:** Runs [Expand-WorkspaceTemplates](helper.md#expand-workspacetemplates) through a cache file, so a shell start reads the expanded workspaces back instead of expanding them again (measured at 230-330 ms per call with fifteen templated workspaces). The result depends only on the configuration files and the expanding code, so the cache file holds a key and the three values the expansion leaves in the configuration: the expanded `WorkspaceActions`, `WorkspaceTemplateEntries` (stored as Name / Definition pairs, since a data file cannot hold an ordered dictionary) and `WorkspaceTemplateErrors`. The key lists the path, length and last-write time of every `-SourceFile` (a missing file counts as missing, so creating it invalidates the cache) and of the files that define `Expand-WorkspaceTemplates`, `Resolve-WorkspaceTemplate`, [ConvertTo-PowerShellDataLiteral](#convertto-powershelldataliteral) and this function. On a hit the cached values are put into the configuration and the errors are reported as the expansion reports them (unless `-Quiet`); on a miss, or an unreadable or torn file, the expansion runs as before and its result is written for the next start, through a temporary file moved over the cache in one step. A value a data file cannot hold exactly makes the write fail quietly, and the expansion is still used. A configuration with no `WorkspaceActions`, or one already expanded, goes straight to the expansion. Returns what `Expand-WorkspaceTemplates` returns (`Expanded`, `Errors`) plus `CacheHit`. [Load-PathConfiguration](#load-pathconfiguration) calls it when given `-WorkspaceTemplateCache`, which the profile does.
+- **Parameters:** -Configuration, -CacheFile, -SourceFile, -Quiet
+- **Usage:** `Expand-CachedWorkspaceTemplates -Configuration $global:Configuration -CacheFile $cache -SourceFile $base, $local -Quiet`
+
+**See also:** [Load-PathConfiguration](#load-pathconfiguration), [Expand-WorkspaceTemplates](helper.md#expand-workspacetemplates), [Get-WinuXCachePath](helper.md#get-winuxcachepath)
 
 ## [Expand-ConfigPaths](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Expand-ConfigPaths.ps1)
 
@@ -252,8 +268,8 @@ Invoke-PersonalSteps
 
 ## [Load-PathConfiguration](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Load-PathConfiguration.ps1)
 
-- **Description:** Loads `Configuration.psd1`, detects the machine type, expands path placeholders, and registers the custom Modules directory for autoload. Called automatically by the PowerShell profile on every shell start and by Bootstrap during provisioning; not intended for direct invocation in normal use. `Configuration.local.psd1` is merged over the base through `Merge-Hashtable`, except `WorkspaceTemplates`, which merges template by template: a local template replaces the base template of the same name whole (a deep merge would keep the base template's `Variables` under a local `Actions` list). Right after the merge, [Expand-WorkspaceTemplates](helper.md#expand-workspacetemplates) turns every templated `WorkspaceActions` entry into a plain action list and substitutes `{Workspace}`, so no reader of `WorkspaceActions` has to know about templates; a broken template is reported (unless `-Quiet`), never fatal to the load.
-- **Parameters:** -RepoRoot, -Configuration, -Quiet
+- **Description:** Loads `Configuration.psd1`, detects the machine type, expands path placeholders, and registers the custom Modules directory for autoload. Called automatically by the PowerShell profile on every shell start and by Bootstrap during provisioning; not intended for direct invocation in normal use. `Configuration.local.psd1` is merged over the base through `Merge-Hashtable`, except `WorkspaceTemplates`, which merges template by template: a local template replaces the base template of the same name whole (a deep merge would keep the base template's `Variables` under a local `Actions` list). Right after the merge, [Expand-WorkspaceTemplates](helper.md#expand-workspacetemplates) turns every templated `WorkspaceActions` entry into a plain action list and substitutes `{Workspace}`, so no reader of `WorkspaceActions` has to know about templates; a broken template is reported (unless `-Quiet`), never fatal to the load. With `-WorkspaceTemplateCache` the expansion goes through [Expand-CachedWorkspaceTemplates](#expand-cachedworkspacetemplates) instead, keyed on `Configuration.psd1`, `Configuration.local.psd1` and the expanding code, so the profile (which passes a cache file of its checkout) reads the expanded workspaces back instead of expanding them on every shell start; every other caller expands directly.
+- **Parameters:** -RepoRoot, -Configuration, -WorkspaceTemplateCache, -Quiet
 - **Usage:** `Load-PathConfiguration -RepoRoot "C:\Users\<User>\Development\GitHub\WinuX"`, `Load-PathConfiguration -RepoRoot $path -Quiet`
 
 This is the single function that brings the entire WinuX system online. It reads the provided `$Configuration` hashtable (or imports `Configuration.psd1` from disk via `Import-PowerShellDataFile` when omitted), looks up `$env:COMPUTERNAME` in the `HostnameToMachineType` mapping, and falls back **silently** to `DefaultMachineType` when the hostname is not mapped - so profile loading never blocks on user input. It expands environment variables such as `%USERPROFILE%` in the `BasePaths` values, ensures the `Modules\` folder is in `$env:PSModulePath` for first-use autoload (and `Modules\Custom` after it, for whole fork-owned modules), then expands the `Universal` section with `Expand-Hashtable` and resolves all placeholder paths via `Expand-ConfigPaths` (both are Bootstrap functions, so this no longer autoloads any other module). Returns `$true` on success and `$false` on failure.
@@ -268,6 +284,7 @@ On a successful load it sets three global variables:
 | ---------------- | --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-RepoRoot`      | String    | Yes      | Absolute path to the WinuX repository root. Used to locate `Windows\PowerShell\Configuration.psd1` and the `Modules\` folder.                               |
 | `-Configuration` | Hashtable | No       | An already-parsed configuration hashtable. When provided, skips re-reading the file from disk (the profile uses this to avoid a second parse). |
+| `-WorkspaceTemplateCache` | String | No | A cache file for the workspace template expansion, read and written by `Expand-CachedWorkspaceTemplates`. The profile passes one; without it the templates are expanded directly. |
 | `-Quiet`         | Switch    | No       | Suppresses all console output. Used when loading configuration in background or startup contexts.                                                           |
 
 ```powershell

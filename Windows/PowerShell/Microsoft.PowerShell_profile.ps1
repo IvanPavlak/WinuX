@@ -1,4 +1,4 @@
-﻿# | ------------------------------ < Minimal Bootstrap > ------------------------------ | #
+# | ------------------------------ < Minimal Bootstrap > ------------------------------ | #
 
 # The configuration file (parsed below, inside the Core stage, and passed to Load-PathConfiguration
 # to avoid a second parse)
@@ -48,10 +48,18 @@ if (-not (Test-Path $ModulesPath)) {
 # same reason: Load-PathConfiguration expands the workspace templates (and the Schema stage reads
 # the result) before the first prompt. Restore-ShellPrompt rides along so the work queued for after
 # the prompt (below) can draw the prompt again without importing Helper from idle time: the
-# Terminal-Icons import, the startup tasks' -RedrawPrompt and the deferred-failure report all
-# call it.
-foreach ($stageFunction in "Test-StartupStage", "Complete-StartupStage", "Get-ConfigSetting", "Test-ConfigValue", "Resolve-WorkspaceTemplate", "Expand-WorkspaceTemplates", "Restore-ShellPrompt") {
-	. (Join-Path $ModulesPath "Helper\Functions\$stageFunction.ps1")
+# startup tasks' -RedrawPrompt and the deferred-failure report call it. Get-WinuXCachePath rides
+# along for the workspace template cache below.
+#
+# Every group of function files the profile dot-sources goes through Get-FunctionFileBundle
+# (Helper), the way the module loaders do: one cached bundle file per group instead of one file at a
+# time, each file costing about 7-8 ms on its own. It hands back the files themselves when the cache
+# cannot be used (or WINUX_NO_MODULE_CACHE is 1), so the profile works without it. One bundle per
+# stage keeps each stage's cost in its own stage, and a skipped stage loads nothing.
+. (Join-Path $ModulesPath "Helper\Functions\Get-FunctionFileBundle.ps1")
+$coreFiles = @("Test-StartupStage", "Complete-StartupStage", "Get-ConfigSetting", "Test-ConfigValue", "Resolve-WorkspaceTemplate", "Expand-WorkspaceTemplates", "Restore-ShellPrompt", "Get-WinuXCachePath").ForEach({ Join-Path $ModulesPath "Helper\Functions\$_.ps1" })
+foreach ($stageFile in (Get-FunctionFileBundle -File $coreFiles -Name "ProfileCore" -Source $ModulesPath)) {
+	. $stageFile
 }
 $null = Test-StartupStage -Name "Core" -Required
 
@@ -87,8 +95,11 @@ catch {
 	return
 }
 
-# Let Bootstrap handle the rest (configuration, paths, module imports)
-if (-not (Load-PathConfiguration -RepoRoot $RepoRoot -Configuration $global:Configuration -Quiet)) {
+# Let Bootstrap handle the rest (configuration, paths, module imports). The workspace template
+# expansion goes through a cache file of this checkout (Expand-CachedWorkspaceTemplates): expanding
+# was measured at 230-330 ms on every start, reading the cached result back at about 40 ms.
+$workspaceTemplateCache = Get-WinuXCachePath -Name "WorkspaceTemplates.psd1" -Source $RepoRoot
+if (-not (Load-PathConfiguration -RepoRoot $RepoRoot -Configuration $global:Configuration -WorkspaceTemplateCache $workspaceTemplateCache -Quiet)) {
 	Write-Host -ForegroundColor Red "`n=> Failed to load path configuration!"
 	return
 }
@@ -97,12 +108,16 @@ Complete-StartupStage
 # Validate the loaded configuration against the required-key schema (warning-only, so a degraded
 # config still starts the shell). -WarningAction Continue surfaces issues even though startup
 # warnings are muted during the Bootstrap import above. Dot-sourced with its one helper so the
-# check does not autoload the Configuration module before the prompt.
+# check does not autoload the Configuration module before the prompt. The check runs only when the
+# configuration files or the checking code changed; otherwise Test-CachedConfigurationSchema repeats
+# the warnings it gave last time (the first call of the check costs about 40 ms).
 if (Test-StartupStage -Name "Schema") {
-	foreach ($schemaFunction in "Test-ConfigurationKeyPath", "Test-ConfigurationSchema") {
-		. (Join-Path $ModulesPath "Configuration\Functions\$schemaFunction.ps1")
+	$schemaFiles = @("Test-ConfigurationKeyPath", "Test-ConfigurationSchema", "Test-CachedConfigurationSchema").ForEach({ Join-Path $ModulesPath "Configuration\Functions\$_.ps1" })
+	foreach ($stageFile in (Get-FunctionFileBundle -File $schemaFiles -Name "ProfileSchema" -Source $ModulesPath)) {
+		. $stageFile
 	}
-	Test-ConfigurationSchema -WarningAction Continue
+	$schemaSources = @("Configuration.psd1", "Configuration.local.psd1").ForEach({ Join-Path $RepoRoot "Windows\PowerShell\$_" })
+	Test-CachedConfigurationSchema -CacheFile (Get-WinuXCachePath -Name "ConfigurationSchema.psd1" -Source $RepoRoot) -SourceFile $schemaSources -WarningAction Continue
 	Complete-StartupStage
 }
 
@@ -123,10 +138,11 @@ if (Test-StartupStage -Name "Schema") {
 # files, 350-500 ms - before the first prompt), and the repository test the onefetch step is gated
 # on.
 if (Test-StartupStage -Name "Greeting") {
-	foreach ($greetingFunction in "Resolve-TerminalGreetingSettings", "Invoke-Clear", "Invoke-Fastfetch", "Invoke-Onefetch", "Format-OnefetchPanel", "Show-TerminalGreeting", "Get-FastfetchLogoArgument", "Get-TerminalCellSize", "New-SixelImage") {
-		. (Join-Path $ModulesPath "System\Functions\$greetingFunction.ps1")
+	$greetingFiles = @("Resolve-TerminalGreetingSettings", "Invoke-Clear", "Invoke-Fastfetch", "Invoke-Onefetch", "Format-OnefetchPanel", "Show-TerminalGreeting", "Get-FastfetchLogoArgument", "Get-TerminalCellSize", "New-SixelImage").ForEach({ Join-Path $ModulesPath "System\Functions\$_.ps1" })
+	$greetingFiles += Join-Path $ModulesPath "Git\Functions\Test-GitRepository.ps1"
+	foreach ($stageFile in (Get-FunctionFileBundle -File $greetingFiles -Name "ProfileGreeting" -Source $ModulesPath)) {
+		. $stageFile
 	}
-	. (Join-Path $ModulesPath "Git\Functions\Test-GitRepository.ps1")
 	Show-TerminalGreeting -NoResize
 	Complete-StartupStage
 }
@@ -149,30 +165,27 @@ if (Test-StartupStage -Name "PSReadLine") {
 # one failing never stops the next, and reports a failure under the stage's name.
 $deferredStartup = [System.Collections.Generic.List[hashtable]]::new()
 
-# Import the Terminal-Icons module (if installed) for displaying icons in the console. Deferred:
-# the import was measured at 165-400 ms and the icons are only needed once something is listed, so
-# it runs after the prompt, through Import-TerminalIcons (System): Import-Module -Global, because
-# the OnIdle action is a scope of its own, plus the repair of the module's own theme cache when a
-# torn cache file is what stops the import (two shells importing at the same instant race on the
-# module's rewrite of that cache, and until the file is moved aside every import fails). Its three
-# function files are dot-sourced inside the action, so the stage still costs nothing before the
-# prompt and the System module is not autoloaded for them. Their paths are resolved HERE and
-# captured by GetNewClosure, never read from $ModulesPath inside the action: Reload-PowerShellProfile
-# dot-sources this file from a System module function, so a plain scriptblock created here binds to
-# that module's session state, where $ModulesPath is the loader's own System\Functions. The one
-# observable difference is a listing typed within the first ~300 ms of a new shell, which prints
-# without icons; every later one has them.
+# Import the Terminal-Icons module (if installed) for displaying icons in the console - on the first
+# listing, not at startup. The import was measured at 500-700 ms and the icons are only needed once
+# something is listed, and imported at the first OnIdle it held up typing in every new shell for
+# that long. Register-TerminalIconsLazyImport points the listing aliases (ls, dir, gci - and so `l`)
+# at Invoke-TerminalIconsFirstListing, which restores them, imports the module through
+# Import-TerminalIcons (System: Import-Module -Global, plus the repair of the module's theme cache
+# when a torn cache file is what stops the import - two shells importing at the same instant race on
+# the module's rewrite of that cache) and then lists, so the first listing already has its icons.
+# Get-ChildItem itself is never redirected, so module code that lists files never pays the import;
+# the accepted difference is a listing typed as `Get-ChildItem` in full before any alias was used,
+# which shows no icons yet. The five function files are dot-sourced (the three the import needs only
+# when the first listing runs), so the System module is not autoloaded for them, and their paths are
+# resolved HERE rather than when the listing runs: Reload-PowerShellProfile dot-sources this file
+# from a System module function, where $ModulesPath is the loader's own System\Functions.
 if (Test-StartupStage -Name "Terminal-Icons") {
-	$terminalIconsFiles = @("Import-TerminalIcons", "Repair-TerminalIconsThemeCache", "Test-TerminalIconsCacheFile" | ForEach-Object { Join-Path $ModulesPath "System\Functions\$_.ps1" })
-	$deferredStartup.Add(@{
-			Name   = "Terminal-Icons"
-			Action = {
-				foreach ($iconsFunction in $terminalIconsFiles) {
-					. $iconsFunction
-				}
-				$null = Import-TerminalIcons -RedrawPrompt
-			}.GetNewClosure()
-		})
+	$lazyIconsFiles = @("Register-TerminalIconsLazyImport", "Invoke-TerminalIconsFirstListing").ForEach({ Join-Path $ModulesPath "System\Functions\$_.ps1" })
+	foreach ($stageFile in (Get-FunctionFileBundle -File $lazyIconsFiles -Name "ProfileTerminalIcons" -Source $ModulesPath)) {
+		. $stageFile
+	}
+	$iconsImportFiles = @("Import-TerminalIcons", "Repair-TerminalIconsThemeCache", "Test-TerminalIconsCacheFile").ForEach({ Join-Path $ModulesPath "System\Functions\$_.ps1" })
+	Register-TerminalIconsLazyImport -ImportFile (Get-FunctionFileBundle -File $iconsImportFiles -Name "TerminalIconsImport" -Source $ModulesPath)
 	Complete-StartupStage
 }
 
@@ -257,15 +270,16 @@ if (Test-StartupStage -Name "Aliases") {
 # | ------------------------------ < Startup Checks > ------------------------------ | #
 
 if (Test-StartupStage -Name "PowerPlan") {
-	foreach ($powerPlanFunction in "Get-ChassisType", "Test-PowerPlan") {
-		. (Join-Path $ModulesPath "System\Functions\$powerPlanFunction.ps1")
+	$powerPlanFiles = @("Get-ChassisType", "Test-PowerPlan").ForEach({ Join-Path $ModulesPath "System\Functions\$_.ps1" })
+	foreach ($stageFile in (Get-FunctionFileBundle -File $powerPlanFiles -Name "ProfilePowerPlan" -Source $ModulesPath)) {
+		. $stageFile
 	}
 	Test-PowerPlan
 	Complete-StartupStage
 }
 
 # Background log maintenance - prunes session logs and stale test-run artifacts at most once per
-# Configuration.Logging.Maintenance.IntervalHours. Deferred like Terminal-Icons above. On
+# Configuration.Logging.Maintenance.IntervalHours. Deferred to the first idle moment after the prompt. On
 # already-swept days the fired action hits the stamp-file check inside Invoke-LogMaintenance and
 # returns in ~1ms.
 if (Test-StartupStage -Name "LogMaintenance") {
@@ -284,12 +298,28 @@ if (Test-StartupStage -Name "LogMaintenance") {
 # woken from sleep - runs it at its first prompt then. It is registered first: a task whose
 # command asks for Administrator privileges stops the action it runs in, and must not take the
 # prompt check with it.
+#
+# Invoke-StartupTasks lives in the Workflow module, whose import pulls in Helper as well (measured
+# at 1.0-1.7 s), and on most terminals of a day there is nothing to run. So the four Workflow
+# functions the check needs are dot-sourced here, like the Helper ones at the top, and the module
+# is imported only when Test-StartupTaskPending says Invoke-StartupTasks has something to do: a
+# task that is due, or a task that is not valid (which it reports in every new terminal). The
+# prompt wrapper Register-StartupTaskPromptCheck installs calls Invoke-StartupTaskPromptCheck,
+# which is why that one rides along too: otherwise the first command typed would pay the import.
 if (Test-StartupStage -Name "StartupTasks") {
+	$startupTaskFiles = @("Get-StartupTaskDefinitions", "Test-StartupTaskDue", "Test-StartupTaskPending", "Register-StartupTaskPromptCheck", "Invoke-StartupTaskPromptCheck").ForEach({ Join-Path $ModulesPath "Workflow\Functions\$_.ps1" })
+	foreach ($stageFile in (Get-FunctionFileBundle -File $startupTaskFiles -Name "ProfileStartupTasks" -Source $ModulesPath)) {
+		. $stageFile
+	}
 	$deferredStartup.Add(@{
 			Name   = "StartupTasks"
+			# Under WINUX_STARTUP_DRAIN (Measure-ShellStartup -IncludeDeferred) the tasks run as a
+			# rehearsal: the same definitions and due checks are timed, but no task is started.
 			Action = {
 				Register-StartupTaskPromptCheck
-				Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt
+				if (Test-StartupTaskPending -Trigger TerminalOpen) {
+					Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt -WhatIf:($env:WINUX_STARTUP_DRAIN -eq "1")
+				}
 			}
 		})
 	Complete-StartupStage
@@ -316,7 +346,25 @@ if (Test-StartupStage -Name "StartupTasks") {
 # caller itself - so the shell's main thread polls forever, PSReadLine never reads another key
 # and the tab ignores typing and Ctrl+C. The queue is taken and cleared first, so even an event
 # that slipped in before the trigger count ran out finds nothing to run.
-if ($deferredStartup.Count -gt 0) {
+#
+# WINUX_STARTUP_DRAIN=1 (set by Measure-ShellStartup -IncludeDeferred) runs the queue inline here
+# instead, each entry timed as a Deferred-<Name> stage, and registers no subscription: a measuring
+# child exits with -Command before OnIdle could fire, and the queue is part of the time until the
+# shell accepts typing.
+if ($deferredStartup.Count -gt 0 -and $env:WINUX_STARTUP_DRAIN -eq "1") {
+	foreach ($deferredEntry in $deferredStartup) {
+		$null = Test-StartupStage -Name "Deferred-$($deferredEntry.Name)" -Required
+		try {
+			# Pipeline output is dropped, as the event system drops it in the OnIdle action.
+			$null = & $deferredEntry.Action
+		}
+		catch {
+			Write-LogError "Deferred startup [$($deferredEntry.Name)] failed => $($_.Exception.Message)" -Exception $_
+		}
+		Complete-StartupStage
+	}
+}
+elseif ($deferredStartup.Count -gt 0) {
 	$global:WinuXDeferredStartup = $deferredStartup
 	Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -SupportEvent -MaxTriggerCount 1 -Action {
 		$deferredQueue = $global:WinuXDeferredStartup

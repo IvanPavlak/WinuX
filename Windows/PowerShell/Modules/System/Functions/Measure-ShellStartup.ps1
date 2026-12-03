@@ -51,6 +51,15 @@ function Measure-ShellStartup {
 		The stages to walk, in the order to add them. Defaults to every guarded stage in profile
 		order. Narrow it to re-measure a few stages quickly.
 
+	.PARAMETER IncludeDeferred
+		Time each start until the shell accepts typing: the deferred startup queue runs inline and the
+		prompt is drawn twice before the child exits (see Invoke-ShellStartupSample). Without it a
+		sample ends where the profile returns, before the work queued for after the prompt.
+
+	.PARAMETER ProfilePath
+		Measure this host profile (and the all-hosts profile.ps1 beside it) instead of the deployed
+		one - a worktree's copy, for example.
+
 	.PARAMETER PassThru
 		Also return the rows as objects (Configuration, Runs, Min, Median, Max, Delta, InShell).
 
@@ -64,6 +73,10 @@ function Measure-ShellStartup {
 	.EXAMPLE
 		Measure-ShellStartup -Mode Isolated -Runs 3
 		Full start, then the full start minus each stage in turn, 3 runs each.
+
+	.EXAMPLE
+		Measure-ShellStartup -Mode Isolated -IncludeDeferred -ProfilePath C:\MyRepo\Windows\PowerShell\Microsoft.PowerShell_profile.ps1
+		A checkout's profile, each start timed until typing is accepted.
 
 	.EXAMPLE
 		Measure-ShellStartup -Stages Greeting, FastfetchImageLogo -PassThru
@@ -86,6 +99,13 @@ function Measure-ShellStartup {
 			"Schema", "Greeting", "FastfetchImageLogo", "OnefetchStyle", "PSReadLine", "Terminal-Icons",
 			"PSReadLineOptions", "OhMyPosh", "Aliases", "PowerPlan", "LogMaintenance", "StartupTasks"
 		),
+
+		[Parameter()]
+		[switch]$IncludeDeferred,
+
+		[Parameter()]
+		[ValidateNotNullOrEmpty()]
+		[string]$ProfilePath,
 
 		[Parameter()]
 		[switch]$PassThru
@@ -118,13 +138,18 @@ function Measure-ShellStartup {
 	$totalRuns = $plan.Count * $Runs
 	Write-LogStep " $Mode => $($plan.Count) configuration(s), $Runs run(s) each: $totalRuns shell starts. The screen is redrawn by every child; the table follows at the end."
 
+	# Options every non-bare child gets.
+	$sampleOptions = @{}
+	if ($IncludeDeferred) { $sampleOptions.IncludeDeferred = $true }
+	if ($ProfilePath) { $sampleOptions.ProfilePath = $ProfilePath }
+
 	# Measure. Each row keeps its wall-time samples and, per stage, the in-shell samples.
 	$rows = [System.Collections.Generic.List[object]]::new()
 	foreach ($entry in $plan) {
 		$wall = [System.Collections.Generic.List[double]]::new()
 		$inShell = @{}
 		for ($run = 1; $run -le $Runs; $run++) {
-			$sample = if ($entry.Bare) { Invoke-ShellStartupSample -Bare } else { Invoke-ShellStartupSample -Skip $entry.Skip }
+			$sample = if ($entry.Bare) { Invoke-ShellStartupSample -Bare } else { Invoke-ShellStartupSample -Skip $entry.Skip @sampleOptions }
 			$wall.Add([double]$sample.Milliseconds)
 			foreach ($name in $sample.Stages.Keys) {
 				if (-not $inShell.ContainsKey($name)) { $inShell[$name] = [System.Collections.Generic.List[double]]::new() }
