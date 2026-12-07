@@ -237,6 +237,10 @@ if (Test-StartupStage -Name "Aliases") {
 
 	New-Alias -Name dnp -Value DotnetPublish -Force -Option AllScope
 
+	New-Alias -Name nrb -Value NpmRunBuild -Force -Option AllScope
+
+	New-Alias -Name pp -Value Publish-Project -Force -Option AllScope
+
 	New-Alias -Name nir -Value NpmInstallAndStart -Force -Option AllScope
 
 	New-Alias -Name efm -Value EfCoreMigrationWizard -Force -Option AllScope

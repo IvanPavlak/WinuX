@@ -1596,6 +1596,72 @@ A listing typed within the first ~300 ms of a new shell prints without icons by 
 
 **Solution:** Fixed: the subscription is registered with `-MaxTriggerCount 1`, so PowerShell removes it after the action returns, and the action never unregisters itself. A tab that hung before the fix stays hung; close it and open a new one. An event action must never call `Unregister-Event` on its own subscription.
 
+## Publish Issues
+
+### "UI output folder [...] holds no file from this build (stale output)"
+
+**Problem:** `Publish-Project` or `NpmRunBuild` builds the UI without an error, then fails the profile with this message and writes no UI zip.
+
+**Why it happens:** After the build, the `UiOutput` folder (default `dist`) must hold at least one file written during this run. The build wrote somewhere else - its `outDir` or `outputPath` differs from `UiOutput` - so what is in `UiOutput` is an old build that would ship the wrong UI. The same check fails when the build command does not build at all (for example a `build` script that only type-checks).
+
+**Solution:** Set `UiOutput` in the project's `PublishProject.Projects` entry to the folder the build really writes (relative to the UI folder, or absolute), for example `@{ MyProject = @{ UiOutput = "build" } }`, or fix the `UiBuild` command. See [Publish Project](../configuration/configuration-reference.md#publish-project).
+
+### "API check failed: marker [...] is missing" Or "UI check failed: [...]"
+
+**Problem:** A profile fails after a successful `dotnet publish` or npm build, and nothing is written for it.
+
+**Why it happens:** The `VerifyMarkers` step refuses an output that lacks its marker (`web.config` for the API, `index.html` for the UI). A missing `web.config` means the project does not generate one (for example `IsTransformWebConfigDisabled`, or a project that is not an ASP.NET Core web app).
+
+**Solution:** If the project legitimately ships without the marker, set `ApiMarker = ""` (or `UiMarker = ""`) in its entry, or name the file it does ship. Use `-Skip VerifyMarkers` only for a one-off run you check by hand.
+
+### "The UI build needs missing file(s) [...] - the UI is not built for this profile"
+
+**Problem:** A `Ui` run (`NpmRunBuild`) fails a profile with this message before anything builds, or an `All` run warns with it, reports the profile as `Partial` (`Ui = Skipped`) and the package folder holds only the API zip.
+
+**Why it happens:** The project's `UiRequire` lists files the UI build needs, relative to the UI folder - typically an untracked env file such as `env\.env.{Profile}.local` whose values the build bakes in. Every selected profile is checked before the dependency install and before any build, and the UI of a profile that lacks a file is never built, so a UI is not packaged without those values. `{Environment}` in a template is the `EnvironmentName` of the profile's `.pubxml` in an `All` run and the profile name in a `Ui` run, so the two can look for different files.
+
+**Solution:** Create the files the message names in the folder it names (they are usually not in the repository, so copy them from where the team keeps them), then run again; after an `All` run that packaged the API only, `Publish-Project <Name> -Profile <Profile> -Part Ui` adds the UI. List what is missing without building: `Test-PublishUiRequire -UiPath <UiFolder> -Patterns <UiRequire> -Values @{ Profile = "<Profile>" }`. Use `-Skip UiRequire` only for a one-off run you check by hand. See [Publish Project](../configuration/configuration-reference.md#publish-project).
+
+### "ApiName uses {Version}, but [...] names no ..." Or "UiName uses {Version}, but [...] names no version"
+
+**Problem:** A profile fails before anything builds with one of these messages, or with "OutputRoot or PackageFolder uses {Version}, but no version is known".
+
+**Why it happens:** A name template (`ApiName`, `UiName`, `ZipRoot`, `PackageFolder` or `OutputRoot`) uses `{Version}`, and the version of the part being named could not be read. For the API it is the `<Version>` of the project file itself: a version set in `Directory.Build.props`, or only as `VersionPrefix`, is not followed. For the UI it is the `version` of the UI's `package.json`. An empty path in the message means no project file was found to read. Each part is named with its own version only, so the other part's version is never borrowed.
+
+**Solution:** Add `<Version>` to a `PropertyGroup` of the API's `.csproj` (or `"version"` to the UI's `package.json`), or take `{Version}` out of the name. Check what is read with `Get-PublishPartVersion -Path <csproj or package.json>`. Note that after a version bump an `Api` or `Ui` re-run leaves the older-named file of that part beside the new one - only an `All` run empties the package folder.
+
+### The Kept `appsettings.<Environment>.json` Is The Wrong One, Or Every Settings File Was Pruned
+
+**Problem:** The API zip lacks the settings file the server needs, while a profile with another name worked.
+
+**Why it happens:** `ApiKeep` keeps `appsettings.{Environment}.json`, where `{Environment}` is the `EnvironmentName` the profile's `.pubxml` sets, or the profile name when it sets none. A profile called `My Client Test` without an `EnvironmentName` keeps `appsettings.My Client Test.json`, which does not exist, so its environment's file is pruned.
+
+**Solution:** Set `<EnvironmentName>` in the `.pubxml` to the environment the profile publishes for (it also sets the environment the published app runs under), or adjust `ApiKeep` for the project. Check what a profile resolves to with `Get-PubxmlEnvironmentName -ProjectFile <csproj> -Profile <Profile>`.
+
+### The UI Build Fails Or Runs Something Else For A Profile Name With `&`, `^`, `%`, `|`, `<` Or `>`
+
+**Problem:** A UI profile whose name holds one of these characters fails to build with a cmd error, or the build command is cut short.
+
+**Why it happens:** The `UiBuild` command runs through `cmd.exe` (npm is `npm.cmd` on Windows). `{Profile}` is quoted only when the name holds whitespace, so the characters cmd treats specially reach it unescaped. Names with spaces work.
+
+**Solution:** Name env files and build scripts with letters, digits, `-`, `_` and `.` only. When a profile name cannot change, give it its own command in a per-profile `UiBuild` table, for example `UiBuild = @{ Default = "npm run build -- --mode {Profile}"; "my&client" = "npm run build -- --mode my^&client" }`.
+
+### "The UI has no env file for profile [...] - packaging the API only!"
+
+**Problem:** An `All` run reports the profile as `Partial` and the package folder holds only the API zip.
+
+**Why it happens:** In an `All` run every `.pubxml` profile builds the UI under the same name, and this UI has env files (`env\.env.*` or `.env.*`) but none for the profile.
+
+**Solution:** Add `env\.env.<Profile>` to the UI, or give the project a `UiBuild` of its own (a per-profile table can map the profile to another mode or script). Note that an `All` run empties the package folder, so a UI zip built earlier for that profile is gone too.
+
+### "PublishProject: PackageFolder [...] must be a folder name inside OutputRoot"
+
+**Problem:** Every profile fails at once with this error, or with "ApiName and UiName are both empty" or "both resolve to [...]".
+
+**Why it happens:** An `All` run empties the package folder before writing, so `PackageFolder` must name a folder below `OutputRoot` (not empty, not rooted, no `..`); and the two parts of an `All` run must not write to the same place.
+
+**Solution:** Put the absolute part of the path in `OutputRoot` and only the folder name in `PackageFolder`, and give at least one part a name of its own (`ApiName` / `UiName`).
+
 ## Performance Issues
 
 ### Slow Profile Load

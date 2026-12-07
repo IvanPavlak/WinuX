@@ -63,6 +63,14 @@ Clear-OldBackups -MaxBackupsPerKey 3
 
 **See also:** [Backup-RepositoryItem](helper.md#backup-repositoryitem), [Invoke-LogMaintenance](logging.md#invoke-logmaintenance), [Backups reference](../reference/backups.md)
 
+## [Clear-PublishPackageFolder](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Clear-PublishPackageFolder.ps1)
+
+- **Description:** Helper of [Publish-Project](#publish-project)'s re-run rules. Deletes every file and folder directly inside a package folder except the items named in `-Keep`, and returns the names of the deleted items. Nothing outside the folder is touched and a missing folder is no error; a folder that holds a git repository is refused with an error, nothing removed. [Save-PublishPackage](#save-publishpackage) calls it with an empty `-Keep` on an `All` run (the package is rebuilt whole), and on an `Api` or `Ui` run whose part writes straight into the package folder (an empty `ApiName` / `UiName`), keeping the other part's zip or folder. Supports `-WhatIf`.
+- **Parameters:** -Path, -Keep
+- **Usage:** `Clear-PublishPackageFolder -Path "C:\Users\You\Desktop\my-client-test-package"`, `Clear-PublishPackageFolder -Path $packageFolder -Keep "my-client-test-ui.zip"`
+
+**See also:** [Save-PublishPackage](#save-publishpackage), [Publish-Project](#publish-project)
+
 ## [Close-WindowsTerminalTab](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Close-WindowsTerminalTab.ps1)
 
 - **Description:** Closes one Windows Terminal tab by exact title via its UI Automation close button - no focus changes, no keystrokes. Finds the `TabItem` whose name exactly matches the given title in the given window and invokes its close button through `InvokePattern`, replacing the focus-then-Ctrl+W pattern whose synthesized keystrokes landed in whatever window actually had focus (closing the user's browser tab if they clicked mid-flow). Returns `$false` when the tab or its close button cannot be found or invoked, so callers can fall back to the legacy SendKeys path.
@@ -254,27 +262,51 @@ $password = Custom-ReadHost -PromptMessage "Enter password: " -AsSecureString
 
 ## [DotnetPublish](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/DotnetPublish.ps1)
 
-- **Description:** Publishes a .NET project using its saved publish profiles. Locates the solution file, discovers every project that has publish profiles, and guides you through selecting a project and a profile before running `dotnet publish`. The output is written to a timestamped folder on the Desktop.
-- **Usage:** `DotnetPublish`
+- **Description:** Publishes a .NET API into its deployment package: a thin wrapper over [Publish-Project](#publish-project) with `-Part Api`, passing every other parameter through. Finds the project with publish profiles (in the configured project's `Projects.<Name>.Api` folder, or in the solution around the current folder, searched up to 5 levels up and down as before), offers its `.pubxml` profiles (several can be picked), runs `dotnet publish -p:PublishProfile=<Profile>` into a staging folder under `%TEMP%`, prunes the appsettings files, checks for `web.config`, and writes `{Profile}-api.zip` into each profile's package folder (default `{Desktop}\{Profile}-package`), keeping the UI zip already there and printing when that one was built. Then it offers to open the output folder (the `OpenFolder` step).
+- **Parameters:** -Project, -Profile, -Skip, -Include, -PassThru
+- **Usage:** `DotnetPublish`, `DotnetPublish MyProject -Profile my-client-test`, `dnp MyProject -Profile my-client-test -Skip OpenFolder`
 - **Alias:** dnp
 
-Searches upward and downward (up to 5 levels each) for a `*.sln` file via `Find-Item`, then recursively scans for `*.csproj` projects that contain `Properties\PublishProfiles\*.pubxml` profiles. If a single project or profile is found it is auto-selected; otherwise `Resolve-Selection` presents a menu for each choice. The chosen project is published with `dotnet publish -p:PublishProfile=<profile>` into a Desktop folder named `<Project>_<Profile>_<yyyy_MM_dd>`, and on success offers to open the output folder in Explorer.
+Before 3.6.0 `DotnetPublish` published straight into a Desktop folder named `<Project>_<Profile>_<yyyy_MM_dd>`. That layout stays reachable through the project's `PublishProject.Projects` entry: `Archive = $false` writes folders instead of zips, `PackageFolder` names the dated folder and an empty `ApiName` writes the API straight into it.
 
 ```powershell
-# Run inside a repository containing a .NET solution.
-# Prompts for the project (if more than one has profiles),
-# then the publish profile, then publishes to the Desktop.
+# Prompts for the project and profile(s), writes <Profile>-api.zip into <Profile>-package on the Desktop
 DotnetPublish
 
-# Same, via alias
-dnp
+# One profile of a configured project, no menus
+dnp MyProject -Profile my-client-test
+
+# Configuration.local.psd1 - the previous Desktop\<Project>_<Profile>_<date> folder layout
+PublishProject = @{
+    Projects = @(
+        @{ MyProject = @{ Archive = $false; PackageFolder = "{Project}_{Profile}_{Date}"; ApiName = "" } }
+    )
+}
 ```
+
+**See also:** [Publish-Project](#publish-project), [NpmRunBuild](#npmrunbuild), [PublishProject configuration](../configuration/configuration-reference.md#publish-project)
 
 ## [DotnetRun](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/DotnetRun.ps1)
 
 - **Description:** Runs a .NET project in the current directory by invoking `dotnet run`, assuming the project is already built.
 - **Usage:** `DotnetRun`
 - **Alias:** dnr
+
+## [Expand-PublishName](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Expand-PublishName.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Replaces every `{Token}` in a name or command template with its value from `-Values` (`{Profile}`, `{Project}`, `{Part}`, `{Date}`, `{Version}` and `{Environment}` where the caller supplies them, and the path tokens from [Get-PublishPathTokens](#get-publishpathtokens) such as `{Desktop}` and `{Dev}`); token names match case-insensitively. An unknown token, or a known one without a value, throws an error that lists the known tokens, so a literal `{Token}` never reaches a file or folder name. `-NameTransform` applies to the `{Profile}` value only: `None` keeps it as-is, `Kebab` turns `My Client Test` and `MyClientTest` into `my-client-test`, `Lower` lower-cases it. Callers expanding a command or a file pattern that must match the real profile (the `dotnet publish` profile, the npm `--mode`, the appsettings files) pass `None`. An empty template returns an empty string.
+- **Parameters:** -Template, -Values, -NameTransform
+- **Usage:** `Expand-PublishName -Template "{Profile}-api" -Values @{ Profile = "My Client Test" } -NameTransform Kebab`
+
+```powershell
+# Returns "my-client-test-api"
+Expand-PublishName -Template "{Profile}-api" -Values @{ Profile = "My Client Test" } -NameTransform Kebab
+
+# Throws: the token {Nope} is unknown
+Expand-PublishName -Template "{Desktop}\{Nope}" -Values @{ Desktop = "C:\Users\You\Desktop" }
+```
+
+**See also:** [Resolve-PublishPackageLayout](#resolve-publishpackagelayout), [Get-PublishPathTokens](#get-publishpathtokens)
 
 ## [Expand-WorkspaceTemplates](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Expand-WorkspaceTemplates.ps1)
 
@@ -336,6 +368,12 @@ $startup = Find-EfStartupProject -SolutionRoot $root -CsprojFiles $csproj `
 $startup.StartupProjectPath
 ```
 
+## [Find-GitRoot](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Find-GitRoot.ps1)
+
+- **Description:** Returns the root folder of the git working tree that holds a path: walks upward from `-Path` (default the current location) to the first folder holding a `.git` directory or file (a worktree or submodule has a `.git` file) and returns it, or `$null` outside a working tree. Reads the filesystem only - no git process is started. [Publish-Project](#publish-project) uses it as the root of its npm discovery when no project is named.
+- **Parameters:** -Path
+- **Usage:** `Find-GitRoot`, `Find-GitRoot -Path "C:\Repos\MyProject\src"`
+
 ## [Find-Item](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Find-Item.ps1)
 
 - **Description:** A robust recursive search for files or directories by pattern with bidirectional search capability: it searches both downward (into subdirectories) and upward (through parent directories) until it finds a match. Supports multiple matches with an interactive selection menu and flexible filtering. Returns a custom object with `Name`, `FullName`, `Path`, `BaseName`, `Extension`, and the raw `Item` (or the full `FileInfo`/`DirectoryInfo` object with `-ReturnFullObject`), or `$null` when nothing is found.
@@ -373,6 +411,28 @@ Find-Item -Pattern "*" -SearchTarget "Directory" -NameFilter "Database" -MaxDown
 # Auto-select the first match and get back the raw FileInfo object
 $proj = Find-Item -Pattern "*.csproj" -SelectFirst -ReturnFullObject
 ```
+
+## [Find-NpmBuildCandidates](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Find-NpmBuildCandidates.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project)'s UI discovery. Walks `-Root` (the git root of the picked API project or of the current folder, or the configured `Projects.<Name>.Ui` folder) up to `-MaxDepth` levels (default 6) for `package.json` files whose `scripts` hold a script matching `-ScriptPattern` (default `build*`, read through [Get-NpmBuildScripts](#get-npmbuildscripts)). It never descends into `node_modules` or a folder whose name starts with a dot (`.git`, a tool's worktree copies of the repository), nor into a folder named in `-Exclude` (the `UiExclude` setting: `e2e` and `docs` by default) at any depth. Returns the matching folders sorted by path, `-Root` first when it is one.
+- **Parameters:** -Root, -ScriptPattern, -Exclude, -MaxDepth
+- **Usage:** `Find-NpmBuildCandidates -Root "C:\Repos\MyProject" -ScriptPattern "build" -Exclude e2e, docs`
+
+**See also:** [Select-PublishUiFolder](#select-publishuifolder), [Get-NpmScriptPattern](#get-npmscriptpattern)
+
+## [Find-PublishApiProjects](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Find-PublishApiProjects.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Walks `-Path` up to `-MaxDepth` levels (default 6), never entering `bin`, `obj`, `node_modules` or a folder whose name starts with a dot (`.git`, `.vs`, a tool's worktree copies of the repository), for `*.csproj` files and keeps the ones whose `Properties\PublishProfiles` folder holds at least one `*.pubxml`. Returns one record per project, sorted by path: `Name` (the `.csproj` base name), `ProjectFile`, `Path` (its folder) and `Profiles` (the `.pubxml` base names, as-is with spaces, sorted). Returns nothing when no project has a profile or the folder does not exist.
+- **Parameters:** -Path, -MaxDepth
+- **Usage:** `Find-PublishApiProjects -Path "C:\Repos\MyProject"`
+
+**See also:** [Select-PublishApiProject](#select-publishapiproject)
+
+## [Format-PublishSummary](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Format-PublishSummary.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Turns the per-profile result records of a run (`Profile`, `Api`, `Ui`, `Status`, `Package`) into aligned table rows indented by two spaces: one record per line, a header line of bracketed column names (`[Profile]`, `[Api]`, ...) first, each with `Text` (the padded row) and `Style` (`Title` for the header, `Success` for an `OK` profile, `Warning` for a `Partial` one, `Error` otherwise), ready for `Write-LogSegments`.
+- **Parameters:** -Results
+- **Usage:** `Format-PublishSummary -Results $results | ForEach-Object { Write-LogSegments @(@{ Text = $_.Text; Style = $_.Style }) -NoLeadingNewline }`
 
 ## [Get-ConfigSetting](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-ConfigSetting.ps1)
 
@@ -579,6 +639,18 @@ $filtered = Get-FilteredParams -CommandName "Get-Item" -Params $all_params
 Get-Item @filtered
 ```
 
+## [Get-NpmBuildScripts](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-NpmBuildScripts.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Reads the `scripts` object of a `package.json` (the file, or the folder holding it) and returns the script names matching the wildcard `-Pattern` (default `build*`), sorted. Returns nothing when the file is missing, unreadable or has no scripts.
+- **Parameters:** -Path, -Pattern
+- **Usage:** `Get-NpmBuildScripts -Path "C:\Repos\MyProject-UI"`, `Get-NpmBuildScripts -Path "C:\Repos\MyProject-UI" -Pattern "build:*"`
+
+## [Get-NpmScriptPattern](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-NpmScriptPattern.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project)'s npm discovery. Reads the script name out of an `npm run <script>` (or `npm run-script <script>`) template and turns its `{Token}` placeholders into `*`, so `npm run build:{Profile}` gives `build:*` and `npm run build -- --mode {Profile}` gives `build`. Returns `$null` when the template is not an npm run command, since a custom command cannot name a script to look for.
+- **Parameters:** -Command
+- **Usage:** `Get-NpmScriptPattern -Command "npm run build:{Profile}"`
+
 ## [Get-OrderedEntry](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-OrderedEntry.ps1)
 
 - **Description:** Looks one entry up by name in an ordered configuration section - the lookup counterpart of `Get-OrderedNames`, which returns the menu. Accepts both shapes: the ordered array of single-key hashtables and, for a fork that has not migrated, a plain hashtable, so a consumer reads its entry the same way whichever shape the configuration has. Name matching is case-insensitive and the first match wins, so a section that lists a name twice behaves like the file reads, top to bottom. Returns `$null` when the section is empty or the name is not configured; the caller decides what an unconfigured entry means.
@@ -611,6 +683,52 @@ Get-PowerShellFunctionDependencies -FunctionName "MyFunction"
 # Analyze a function and all of its custom dependencies recursively
 Get-PowerShellFunctionDependencies -FunctionName "MyFunction" -Recursive
 ```
+
+## [Get-PublishPartVersion](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PublishPartVersion.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project), the source of the `{Version}` token. Reads the version of one part: for a .NET project file (`.csproj` and the like) the first non-empty `<Version>` of a `PropertyGroup`, for a `package.json` its `version` property. Only the file itself counts - a version set elsewhere (`Directory.Build.props`) is not followed, and `VersionPrefix` / `VersionSuffix` are not read. Returns the trimmed version string, or `$null` when the path is empty, the file does not exist or cannot be parsed, or it names no version; it never throws. [Publish-Project](#publish-project) passes the two results to [Resolve-PublishPackageLayout](#resolve-publishpackagelayout) as `-ApiVersion` and `-UiVersion`.
+- **Parameters:** -Path
+- **Usage:** `Get-PublishPartVersion -Path "C:\Repos\MyProject\api\src\Api\Api.csproj"`, `Get-PublishPartVersion -Path "C:\Repos\MyProject\ui\package.json"`
+
+## [Get-PublishPathTokens](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PublishPathTokens.ps1)
+
+- **Description:** Returns the hashtable of path tokens that [Expand-PublishName](#expand-publishname) accepts next to `{Profile}`, `{Project}`, `{Part}` and `{Date}`: `{Desktop}` (`Universal.Desktop`, else the Desktop shell folder), `{Dev}` and `{User}` (the `BasePaths` of the current machine type, environment variables expanded), `{MachineType}`, `{RepoRoot}` (the WinuX repository root) and `{AppData}`. A token whose value is unknown on this machine is left out, so a name that uses it fails with the unknown-token error instead of writing a literal `{Dev}` folder.
+- **Parameters:** -Configuration
+- **Usage:** `Get-PublishPathTokens`
+
+**See also:** [Expand-PublishName](#expand-publishname), [Placeholder System](../configuration/placeholder-system.md)
+
+## [Get-PublishProjectSettings](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PublishProjectSettings.ps1)
+
+- **Description:** Returns the merged [Publish-Project](#publish-project) settings for one project as a hashtable. Three layers, later wins, key by key: the built-in defaults (the values `Configuration.psd1` ships), `PublishProject.Defaults`, and the project's entry in the ordered `PublishProject.Projects` list (looked up with [Get-OrderedEntry](#get-orderedentry), so a plain hashtable works too). Besides every `Defaults` key the result holds `UiBuildExplicit` (`$true` when the project's own entry sets `UiBuild`, which then runs as-is), `DefaultUiBuild` (the `UiBuild` of the defaults layers, the fallback when the project's own `UiBuild` has no template for a profile), `BasePath` (the optional dot path of the project's node in the machine-specific paths) and `Configured` (`$true` when the project has an entry). List keys (`UiProfiles`, `UiExclude`, `ApiKeep`, `ApiPrune`, `UiRequire`) given as one string become arrays. An invalid `ZipLayout` or `NameTransform` and a non-boolean `Archive` throw.
+- **Parameters:** -Project, -Configuration
+- **Usage:** `Get-PublishProjectSettings -Project "MyProject"`, `Get-PublishProjectSettings`
+
+**See also:** [Publish-Project](#publish-project), [PublishProject configuration](../configuration/configuration-reference.md#publish-project)
+
+## [Get-PublishUiProfiles](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PublishUiProfiles.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Matches each `UiProfiles` glob (default `env\.env.*` and `.env.*`) inside the UI folder and turns every file name `.env.<Profile>` into `<Profile>`. The local and development files are never profiles: `.env`, `.env.development`, `.env.local` and any `.env.*.local` are left out. Returns the unique profile names, sorted; nothing when the UI has no env files (a script-per-environment UI) or the folder does not exist.
+- **Parameters:** -UiPath, -Patterns
+- **Usage:** `Get-PublishUiProfiles -UiPath "C:\Repos\MyProject-UI" -Patterns "env\.env.*", ".env.*"`
+
+## [Get-PubxmlBuildConfiguration](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PubxmlBuildConfiguration.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Reads `<ProjectDir>\Properties\PublishProfiles\<Profile>.pubxml` and returns the text of its first `<LastUsedBuildConfiguration>` element, trimmed (`Release`, `Debug` or a configuration of the project's own). Visual Studio builds a profile in that configuration; the dotnet CLI does not read the element and picks its own default, which is `Debug` for a project that targets a framework older than `net8.0`, so [Invoke-PublishApiPart](#invoke-publishapipart) passes it to `dotnet publish` itself. Returns `$null` when the file is missing, cannot be parsed or names no configuration ([Publish-Project](#publish-project) then builds `Release`).
+- **Parameters:** -ProjectFile, -Profile
+- **Usage:** `Get-PubxmlBuildConfiguration -ProjectFile "C:\Repos\MyProject\src\Api\Api.csproj" -Profile "my-client-test"`
+
+## [Get-PubxmlEnvironmentName](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PubxmlEnvironmentName.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Reads `<ProjectDir>\Properties\PublishProfiles\<Profile>.pubxml` and returns the text of its first `<EnvironmentName>` element, trimmed. A publish profile's name and the environment it publishes for can differ (a profile `My Client Test` publishing for `my-client-test`), and the environment is what names the `appsettings.<Environment>.json` file the published app reads, so [Publish-Project](#publish-project) uses it as the `{Environment}` token of `ApiKeep`, `ApiMarker`, `UiBuild` and `UiRequire` ([Invoke-PublishApiPart](#invoke-publishapipart) reads it itself when called without `-Environment`). Returns `$null` when the file is missing, cannot be parsed or sets no `EnvironmentName`.
+- **Parameters:** -ProjectFile, -Profile
+- **Usage:** `Get-PubxmlEnvironmentName -ProjectFile "C:\Repos\MyProject\src\Api\Api.csproj" -Profile "My Client Test"`
+
+## [Get-PubxmlPublishMethod](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PubxmlPublishMethod.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Reads `<ProjectDir>\Properties\PublishProfiles\<Profile>.pubxml` and returns the text of its first `<WebPublishMethod>` element, trimmed: `FileSystem` for a profile that publishes into a folder, `MSDeploy`, `FTP`, `ZipDeploy` and the like for one that sends the output to a server. [Publish-Project](#publish-project) packages `FileSystem` profiles only, so that building a package never deploys anything: `dotnet publish` runs a profile's own method, and an output folder does not stop a Web Deploy. Returns `$null` when the file is missing, cannot be parsed or sets no `WebPublishMethod` (`dotnet publish` then writes to a folder).
+- **Parameters:** -ProjectFile, -Profile
+- **Usage:** `Get-PubxmlPublishMethod -ProjectFile "C:\Repos\MyProject\src\Api\Api.csproj" -Profile "my-client-test"`
 
 ## [Get-PwshPath](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-PwshPath.ps1)
 
@@ -825,6 +943,12 @@ $candidates = Get-WindowTitleCandidates -Names "<DevRoot>\MyProject\MySolution.s
 Initialize-Directory -Path "C:\Temp\MyApp\Data"
 ```
 
+## [Invoke-DotnetPublishCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-DotnetPublishCommand.ps1)
+
+- **Description:** The one place [Publish-Project](#publish-project) starts dotnet (tests mock it instead of running a real build). Runs `dotnet publish <ProjectFile> -p:PublishProfile=<Profile> -o <OutputPath> -c <Configuration>` with the build output shown on the console and returns dotnet's exit code. The output folder overrides the profile's `PublishUrl`. The configuration (default `Release`) is always passed: the dotnet CLI does not read it from the profile, and its own default is `Debug` for a project that targets a framework older than `net8.0`.
+- **Parameters:** -ProjectFile, -Profile, -OutputPath, -Configuration
+- **Usage:** `Invoke-DotnetPublishCommand -ProjectFile $csproj -Profile "my-client-test" -OutputPath $staging`
+
 ## [Invoke-GoogleTranslate](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-GoogleTranslate.ps1)
 
 - **Description:** Translates text between languages using the Google Translate API. The source language is auto-detected unless `-InputLanguage` is provided, and the target language defaults to `Configuration.psd1` → `DefaultTranslateLanguages.OutputLanguage`. Supports both positional (quick) and named parameter usage.
@@ -854,6 +978,18 @@ Invoke-GoogleTranslate -InputLanguage German -OutputLanguage English -Text guten
 
 **See also:** [Configuration Reference](../configuration/configuration-reference.md)
 
+## [Invoke-NpmBuildCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-NpmBuildCommand.ps1)
+
+- **Description:** The one place [Publish-Project](#publish-project) builds a UI (tests mock it instead of running npm). Runs the expanded `UiBuild` command through `cmd.exe /d /s /c` in `-WorkingDirectory` (npm is `npm.cmd` on Windows, and the command is never evaluated as PowerShell), with the output shown on the console, and returns the exit code. Because the line goes through `cmd.exe`, characters cmd treats specially (`&`, `|`, `<`, `>`, `^`, `%`) in a profile name reach cmd unescaped.
+- **Parameters:** -Command, -WorkingDirectory
+- **Usage:** `Invoke-NpmBuildCommand -Command "npm run build -- --mode my-client-test" -WorkingDirectory "C:\Repos\MyProject-UI"`
+
+## [Invoke-NpmInstallCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-NpmInstallCommand.ps1)
+
+- **Description:** The one place [Publish-Project](#publish-project) installs npm dependencies (tests mock it instead of running npm). Runs the install command (`npm ci` or `npm install`, from [Resolve-NpmInstallCommand](#resolve-npminstallcommand)) through `cmd.exe` in `-WorkingDirectory`, with the output shown on the console, and returns the exit code.
+- **Parameters:** -Command, -WorkingDirectory
+- **Usage:** `Invoke-NpmInstallCommand -Command "npm ci" -WorkingDirectory "C:\Repos\MyProject-UI"`
+
 ## [Invoke-ProcessWithTimeout](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-ProcessWithTimeout.ps1)
 
 - **Description:** Runs a program with no window, captures its output, and stops it after a time limit. Returns an object with `Output` (the non-blank lines of stdout, then stderr), `ExitCode` (`$null` after a timeout) and `TimedOut`. A program still running after `-TimeoutSeconds` (default 60) is killed together with its process tree. Never throws for a slow or failing program - the caller decides what a timeout or a non-zero exit code means. Only a program that cannot be started at all throws.
@@ -877,6 +1013,18 @@ Invoke-ProcessWithTimeout -FilePath "choco" -ArgumentList "pin", "list", "-r"
 ```
 
 **See also:** [Invoke-PackageManagerCommand](system.md#invoke-packagemanagercommand)
+
+## [Invoke-PublishApiPart](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-PublishApiPart.ps1)
+
+- **Description:** Helper of [Publish-Project](#publish-project): publishes, prunes and checks the API part of one profile in a staging folder under `%TEMP%`. A profile whose `.pubxml` sets a `WebPublishMethod` other than `FileSystem` ([Get-PubxmlPublishMethod](#get-pubxmlpublishmethod)) is refused before anything runs, so that building a package never sends anything to a server. Otherwise it runs [Invoke-DotnetPublishCommand](#invoke-dotnetpublishcommand) into `-StagingPath` (the profile's `PublishUrl` is ignored) in the configuration the profile names ([Get-PubxmlBuildConfiguration](#get-pubxmlbuildconfiguration), else `Release`), then, by step, `PruneAppSettings` runs [Remove-PrunedAppSettings](#remove-prunedappsettings) with `ApiKeep` / `ApiPrune` and `VerifyMarkers` runs [Test-PublishOutput](#test-publishoutput) with `ApiMarker`. Pruning is the only filter of settings files: with `PruneAppSettings` off everything published is packaged. `ApiKeep` and `ApiMarker` expand `{Profile}` with the real profile name (never `NameTransform`) and `{Environment}` with `-Environment` when the caller already resolved it, else with the `EnvironmentName` the profile's `.pubxml` sets ([Get-PubxmlEnvironmentName](#get-pubxmlenvironmentname); the profile name when it sets none), so `appsettings.{Environment}.json` names the file the published app reads even when the profile is called `My Client Test` and publishes for `my-client-test`. Nothing is written to the package folder here. Returns a record with `Success`, `Path` (the checked staging folder) and `Message` (why it failed: a bad token, a non-zero dotnet exit code, a failed check).
+- **Parameters:** -ApiProject, -Profile, -Settings, -Steps, -StagingPath, -Project, -Date, -Environment
+- **Usage:** `Invoke-PublishApiPart -ApiProject $apiProject -Profile "my-client-test" -Settings $settings -Steps $steps -StagingPath $staging`
+
+## [Invoke-PublishUiPart](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-PublishUiPart.ps1)
+
+- **Description:** Helper of [Publish-Project](#publish-project): builds and checks the UI part of one profile. Expands the `UiBuild` template - `{Profile}` is the real profile name and `{Environment}` is `-Environment` (the `EnvironmentName` of the profile's `.pubxml` when the run has an API project; the profile name when the parameter is empty), each wrapped in double quotes when it holds whitespace, never `NameTransform` - runs it with [Invoke-NpmBuildCommand](#invoke-npmbuildcommand) in the UI folder, and checks the `UiOutput` folder (relative to the UI folder unless rooted): it must exist and hold at least one file written by this build - an old output left in place by a build that wrote elsewhere is refused as stale - and, with `VerifyMarkers`, pass [Test-PublishOutput](#test-publishoutput) with `UiMarker`. Nothing is written to the package folder here. Returns a record with `Success`, `Path` (the checked output folder) and `Message`.
+- **Parameters:** -UiPath, -Profile, -Command, -Settings, -Steps, -Project, -Date, -Environment
+- **Usage:** `Invoke-PublishUiPart -UiPath $uiFolder -Profile "my-client-test" -Command "npm run build -- --mode {Profile}" -Settings $settings -Steps $steps`
 
 ## [Invoke-RerunLastCommandExit](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-RerunLastCommandExit.ps1)
 
@@ -1031,6 +1179,12 @@ Loading-Spinner -Stop -Spinner $spinner -CheckmarkOnly
 
 **See also:** [Preview-LoadingSpinners](#preview-loadingspinners)
 
+## [New-PublishArchive](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/New-PublishArchive.ps1)
+
+- **Description:** Helper of [Publish-Project](#publish-project). Zips a built part into its package zip: the archive is written under a temporary name next to `-DestinationPath` and moved into place only once it is complete, so a failed run never leaves a truncated zip under the real name (the temporary file is removed and the error rethrown). `-Layout Flat` puts the files at the zip's top level; `-Layout Wrapped` puts them under one top-level folder named `-RootName` (required with `Wrapped`). Entry names use forward slashes. Creates the destination folder when missing and returns the zip path.
+- **Parameters:** -SourcePath, -DestinationPath, -Layout, -RootName
+- **Usage:** `New-PublishArchive -SourcePath $staging -DestinationPath "C:\Users\You\Desktop\my-client-test-package\my-client-test-api.zip"`, `New-PublishArchive -SourcePath $dist -DestinationPath $zip -Layout Wrapped -RootName "my-client-test-ui"`
+
 ## [New-WaitClock](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/New-WaitClock.ps1)
 
 - **Description:** Creates the wait clock every poll loop reads time from and sleeps through - the seam that makes waiting testable. The real clock is a `Stopwatch` started at creation plus `Start-Sleep`, exposed as three script methods that are the whole contract: `Now()` (UTC now), `ElapsedMs()` (milliseconds since the clock was created) and `Sleep([int])` (blocks for that many milliseconds). A fake implements the same three with a `Sleep` that advances a virtual time instead of blocking, so a 750 ms timeout ladder runs in microseconds and a test asserts the exact number of polls. `Wait-Until` takes one as `-Clock`, and every waiter built on it (`Wait-WindowRect`, `Wait-WindowsClosed`, `Switch-VirtualDesktop`, `Move-WindowToVirtualDesktop`, `Test-AppliedFancyZonesLayouts`, `Wait-ForWorkspaceWindows`, `Wait-BrowserWindowsClosed`, `Wait-ConsoleReflow`, `Wait-BrowserWindowReady`) accepts a `-Clock` too and defaults to this.
@@ -1045,6 +1199,15 @@ Returns a `PSCustomObject` with `Kind = 'Real'` and the `Now`, `ElapsedMs` and `
 - **Description:** Installs npm dependencies and starts a Node.js project by running `npm install` followed by `npm start` in sequence. Useful for quickly spinning up Node.js web app development workflows.
 - **Usage:** `NpmInstallAndStart`
 - **Alias:** nir
+
+## [NpmRunBuild](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/NpmRunBuild.ps1)
+
+- **Description:** Builds an npm UI into its deployment package: a thin wrapper over [Publish-Project](#publish-project) with `-Part Ui`, passing every other parameter through. Finds the UI (the configured project's `Projects.<Name>.Ui` folder, or the npm project under the current git root whose `package.json` holds the build script), offers the UI's profiles (its env files, or its `build:*` scripts), checks the `UiRequire` files of every selected profile before anything builds (a profile with a missing file fails, naming the files, and its UI is not built), installs the dependencies once, runs the `UiBuild` command (default `npm run build -- --mode {Profile}`), checks the output and writes `{Profile}-ui.zip` into each profile's package folder (default `{Desktop}\{Profile}-package`), keeping the API zip already there and printing when that one was built.
+- **Parameters:** -Project, -Profile, -Skip, -Include, -PassThru
+- **Usage:** `NpmRunBuild`, `NpmRunBuild MyProject -Profile my-client-test`, `nrb MyProject -Profile my-client-test -Skip InstallDependencies`
+- **Alias:** nrb
+
+**See also:** [Publish-Project](#publish-project), [DotnetPublish](#dotnetpublish)
 
 ## [Preview-LoadingSpinners](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Preview-LoadingSpinners.ps1)
 
@@ -1087,6 +1250,43 @@ This is an internal recursion primitive for menu rendering. For each group it in
 
 **See also:** [Add Browser Group](../configuration/guides/application/add-browser-group.md)
 
+## [Publish-Project](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Publish-Project.ps1)
+
+- **Description:** Builds deployment packages of a .NET API and its npm UI, one package folder per profile (default `{Desktop}\{Profile}-package` holding `{Profile}-api.zip` and `{Profile}-ui.zip`). With a project name the API and UI folders come from `Projects.<Name>.Api` / `.Ui` of the machine-specific paths ([Resolve-PublishProjectPaths](#resolve-publishprojectpaths)) and the project's `PublishProject.Projects` entry overrides `PublishProject.Defaults` ([Get-PublishProjectSettings](#get-publishprojectsettings)); without one the API is the project with publish profiles in the solution around the current folder and the UI is the npm project that holds the build script under the git root of the API project it picked, so a run from outside the repository (the Desktop) still finds it (the current git root for a `Ui` run; menus when there are several). `All` and `Api` runs offer the `.pubxml` profile names, a `Ui` run the UI's env files or its `build:*` scripts; several profiles can be picked at once. Before anything builds, every selected profile is checked against `UiRequire`, the files the UI build needs ([Test-PublishUiRequire](#test-publishuirequire)): the UI of a profile with a missing file is never built - a `Ui` run fails that profile naming the files, an `All` run warns, packages the API only and reports the profile as `Partial`. Per profile the API is published into a staging folder under `%TEMP%`, its appsettings are pruned (keeping `appsettings.json` and `appsettings.<Environment>.json`, the environment read from the `.pubxml`) and it is checked for `web.config`; the UI is built and checked for a fresh `index.html`; only when every check of a part passed is it written into the package folder, so a package is never half valid. An `All` run empties the package folder first; an `Api` or `Ui` run replaces only its own output and prints when the kept one was built. A failing profile does not stop the others; a summary table follows and `$LASTEXITCODE` is 1 when any profile failed. `DotnetPublish` and `NpmRunBuild` are its `-Part Api` and `-Part Ui` wrappers.
+- **Parameters:** -Project, -Profile, -Part (All, Api, Ui), -Skip, -Include (InstallDependencies, PruneAppSettings, UiRequire, VerifyMarkers, OpenFolder), -PassThru
+- **Usage:** `Publish-Project MyProject`, `Publish-Project MyProject -Profile my-client-test, my-client-prod -Skip OpenFolder`, `pp -Part Ui`
+- **Alias:** pp
+
+Profiles per part: an `All` run builds each `.pubxml` profile's UI under the same name; a profile the UI has no env file for warns in yellow and packages the API only (status `Partial`). A `Ui` run takes its profiles from the `UiProfiles` env files (`.env`, `.env.development`, `.env.local` and `.env.*.local` excluded), or from the `build:*` script suffixes of a UI without env files. `-Profile` skips the menu; a single available profile is taken without one; a name that is not available is reported and dropped.
+
+The UI build command per profile ([Select-PublishUiBuildCommand](#select-publishuibuildcommand)): the project's own `UiBuild` when its entry sets one (a string, or a per-profile table with a `Default`); otherwise the defaults' `UiBuild` (`npm run build -- --mode {Profile}`) for a UI with env files; otherwise `npm run build:<Profile>` when that script exists, the only `build*` script, or a menu of them. The dependency install (`UiInstall`, `npm ci` - `npm install` when the UI has no lockfile) runs once per run, before the first build; a failed install publishes nothing.
+
+Files the UI build needs (`UiRequire`, empty by default): path templates relative to the UI folder, with the tokens `{Profile}`, `{Environment}`, `{Project}`, `{Date}` and the path tokens (an unknown token stops the run before anything builds) - typically `UiRequire = @("env\.env.{Profile}.local")` for a UI whose build bakes values from an untracked env file. With the `UiRequire` step on (the default), every selected profile is checked before the dependency install and before any build. A `Ui` run fails a profile with a missing file (`the UI build needs missing file(s) [...]`); an `All` run warns, packages the API only and reports `Ui = Skipped`, `Status = Partial`. When every selected profile lacks its files the dependency install is skipped too. An `Api` run never checks. Settings files are filtered by pruning alone: with `-Skip PruneAppSettings` everything `dotnet publish` wrote is packaged.
+
+Tokens beyond `{Profile}`, `{Project}`, `{Part}`, `{Date}` and the path tokens: `{Environment}` (in `ApiKeep`, `ApiMarker`, `UiBuild` and `UiRequire`) is the `EnvironmentName` of the profile's `.pubxml` when the run has an API project (an `All` or `Api` run), else the profile name - so a `Ui` run always uses the profile name. `{Version}` (in the names only: `OutputRoot`, `PackageFolder`, `ApiName`, `UiName`, `ZipRoot`) is read by [Get-PublishPartVersion](#get-publishpartversion): the `<Version>` of the API project file for the API part, the `version` of the UI's `package.json` for the UI part, and in `OutputRoot` / `PackageFolder` the API version, else the UI version. Only a `<Version>` in the project file itself counts, not `Directory.Build.props` and not `VersionPrefix`. A part about to be built whose name uses `{Version}` while no version is known fails the profile before anything builds. A part-only run of a configured project still reads the other part's version (the API's from the only `.csproj` at the top of its `Api` folder), so the name of the part it keeps stays right. After a version bump an `Api` or `Ui` re-run leaves the older-named file of that part beside the new one: only an `All` run empties the package folder.
+
+| Parameter    | Description |
+| ------------ | ----------- |
+| `-Project`   | The configured project name. Omit for the filesystem fallback (solution around the current folder, npm project under the git root). |
+| `-Profile`   | One or more profile names. Omit for a menu (or the only profile). |
+| `-Part`      | `All` (default), `Api` or `Ui`. |
+| `-Skip`      | Steps to skip this run: `InstallDependencies`, `PruneAppSettings`, `UiRequire`, `VerifyMarkers`, `OpenFolder`. Wins over `-Include`. |
+| `-Include`   | Steps to run this run even when config disables them. Same names. |
+| `-PassThru`  | Return the per-profile result records (`Profile`, `Api`, `Ui`, `Status`, `Package`, `Message`). |
+
+```powershell
+# Pick the profile(s) from a menu; writes {Desktop}\<Profile>-package with both zips
+Publish-Project MyProject
+
+# Two package folders, no menus, no open-folder prompt
+Publish-Project MyProject -Profile my-client-test, my-client-prod -Skip OpenFolder
+
+# Only the UI zip of the project around the current folder, keeping the API zip
+pp -Part Ui
+```
+
+**See also:** [DotnetPublish](#dotnetpublish), [NpmRunBuild](#npmrunbuild), [Get-PublishProjectSettings](#get-publishprojectsettings), [Resolve-PublishProjectSteps](#resolve-publishprojectsteps), [PublishProject configuration](../configuration/configuration-reference.md#publish-project)
+
 ## [Refresh-BrowserTabs](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Refresh-BrowserTabs.ps1)
 
 - **Description:** Hard-refreshes (Ctrl+Shift+R) every tab of every open Firefox, Chrome, Edge, and Brave window exactly once. Reads the real browser tab strip through UI Automation and activates each tab directly via its SelectionItemPattern before sending the refresh, so page-content `role="tab"` widgets no longer inflate the count and no tab is refreshed twice; falls back to a Ctrl+Tab cycle bounded by the accurate tab count, then to refreshing only the active tab, when selection is unavailable. Verifies foreground focus per window first and skips any window it cannot focus, so keystrokes never land on the wrong window. Restores each window's originally-active tab afterwards (falling back to the first tab when it cannot be determined or re-selected). Called by `Set-SystemTheme` to apply theme changes instantly without a manual refresh, as its opt-in `RefreshBrowserTabs` step (off by default - enable it via `SystemTheme.Steps.RefreshBrowserTabs` or `-Include RefreshBrowserTabs`).
@@ -1120,6 +1320,12 @@ The queue is module state of the Helper module and lives for the process, so a f
 
 **See also:** [Complete-DeferredActions](#complete-deferredactions)
 
+
+## [Remove-PrunedAppSettings](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Remove-PrunedAppSettings.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project), run on its staging folder only. Deletes every file at the top level of `-Path` that matches one of the `-Prune` globs (default `appsettings*.json`) and none of the `-Keep` names or globs (the expanded `ApiKeep`, by default `appsettings.json` and `appsettings.<Environment>.json`). Matching is case-insensitive and subfolders are not touched. Returns the names of the deleted files. Supports `-WhatIf`.
+- **Parameters:** -Path, -Keep, -Prune
+- **Usage:** `Remove-PrunedAppSettings -Path $staging -Keep "appsettings.json", "appsettings.my-client-test.json" -Prune "appsettings*.json"`
 
 ## [Rerun-LastCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Rerun-LastCommand.ps1)
 
@@ -1204,6 +1410,12 @@ foreach ($tab in $tabs) {
 
 **See also:** [Get-TargetTerminalWindow](#get-targetterminalwindow), [Close-WindowsTerminalTab](#close-windowsterminaltab), [Close-Workspace](workflow.md#close-workspace)
 
+## [Resolve-NpmInstallCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-NpmInstallCommand.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Returns the `UiInstall` command unchanged, except that `npm ci` becomes `npm install` when the UI folder has neither a `package-lock.json` nor an `npm-shrinkwrap.json`, since `npm ci` refuses to run without a lockfile.
+- **Parameters:** -Command, -UiPath
+- **Usage:** `Resolve-NpmInstallCommand -Command "npm ci" -UiPath "C:\Repos\MyProject-UI"`
+
 ## [Resolve-ProjectPath](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-ProjectPath.ps1)
 
 - **Description:** Resolves a project's file paths from the configuration mappings. Looks the project up in `Configuration.ProjectTerminals` (or `Configuration.RepositoryGroups` with `-ForRepository`) and walks the dot-notation reference through `MachineSpecificPaths` to produce the actual path(s). Can return a single named path or the full collection of paths for a project.
@@ -1251,6 +1463,32 @@ $repo = Resolve-ProjectPath -ProjectName MyRepo -ForRepository
 A `WSL` tab carries the configured `DefaultWSLDistribution`, and `$null` when it is unset - which callers read as "skip this tab", the same no-op every other WSL feature performs without it.
 
 **See also:** [Open-ProjectTerminals](workflow.md#open-projectterminals), [Run-Project](#run-project), [Open-WSLTab](application.md#open-wsltab), [Resolve-ProjectPath](#resolve-projectpath)
+
+## [Resolve-PublishPackageLayout](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-PublishPackageLayout.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project). Expands `OutputRoot`, `PackageFolder`, `ApiName`, `UiName` and `ZipRoot` for one profile with [Expand-PublishName](#expand-publishname) (`NameTransform` applies to `{Profile}`, `{Part}` is `api` / `ui`, `{Environment}` is `-Environment`, else the profile name) and returns `OutputRoot`, `PackageFolder` and one target per part. A target's `Kind` is `Zip` (`Archive = $true` and a name: `<PackageFolder>\<Name>.zip`), `Folder` (`Archive = $false` and a name: `<PackageFolder>\<Name>`), `Root` (an empty name: the files go straight into the package folder) or `Unknown`; it also carries `Path`, `Leaf` and `ZipRoot`. `{Version}` is the version of the part being named: `-ApiVersion` in `ApiName`, `-UiVersion` in `UiName`, and the matching one in `ZipRoot` - a part is never named with the other part's version. In `OutputRoot` and `PackageFolder` it is `-ApiVersion`, or `-UiVersion` when there is no API version, and using it there with no version known throws. A part whose name (or, with `ZipLayout = Wrapped`, `ZipRoot`) uses `{Version}` while its own version is not known gets the `Kind` `Unknown` (`Path`, `Leaf` and `ZipRoot` are `$null`): it cannot be written, and a part-only run cannot tell which file in the package folder is that part's. Throws when `OutputRoot` is empty, when `PackageFolder` is empty, rooted or resolves outside `OutputRoot` (an `All` run empties the package folder, so it must never be `OutputRoot` itself), and on an `All` run whose two names are both empty or resolve to the same output (a check skipped when either target is `Unknown`).
+- **Parameters:** -Settings, -Profile, -Project, -Date, -Part, -PathTokens, -ApiVersion, -UiVersion, -Environment
+- **Usage:** `Resolve-PublishPackageLayout -Settings $settings -Profile "my-client-test" -Project "MyProject" -Date "2026_01_31" -Part All -PathTokens (Get-PublishPathTokens)`, `Resolve-PublishPackageLayout -Settings $settings -Profile "my-client-test" -Project "MyProject" -Date "2026_01_31" -Part All -PathTokens (Get-PublishPathTokens) -ApiVersion "1.4.0" -UiVersion "2.0.1"`
+
+## [Resolve-PublishProjectPaths](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-PublishProjectPaths.ps1)
+
+- **Description:** Resolves a configured project's API and UI folders for [Publish-Project](#publish-project) from the expanded `PathTemplates.Projects` (`$global:MachineSpecificPaths`). The node is found, in order, at `-BasePath` (a project's `PublishProject` entry may set `BasePath = "Projects.MyOrg.MyProject"`), at `Projects.<Project>`, as the first node named `<Project>` anywhere under `Projects` (a breadth-first walk, so a grouped layout `Projects.<Group>.<Project>` needs no `BasePath`), or through the `BasePath` of the `ProjectTerminals` entry with that `Name`. The API folder is the node's `Api` key, else its `Backend` key; the UI folder its `Ui` key. Returns a record with `Found`, `Api`, `Ui` and `BasePath`; `Api` / `Ui` are `$null` when the node has no such key.
+- **Parameters:** -Project, -BasePath, -Paths, -Configuration
+- **Usage:** `Resolve-PublishProjectPaths -Project "MyProject"`, `Resolve-PublishProjectPaths -Project "MyProject" -BasePath "Projects.MyOrg.MyProject"`
+
+## [Resolve-PublishProjectSteps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-PublishProjectSteps.ps1)
+
+- **Description:** Resolves which optional [Publish-Project](#publish-project) steps run and returns an ordered step map. `InstallDependencies`, `PruneAppSettings`, `UiRequire` (check the `UiRequire` files of every selected profile before anything builds) and `VerifyMarkers` (require `ApiMarker` / `UiMarker`), all on by default, resolve through [Resolve-Steps](#resolve-steps) exactly like `RunProject.Steps`: per step, `-Skip` beats `-Include` beats `PublishProject.Steps.<Name>` (a boolean, or a per-machine-type hashtable with a `Default`) beats the default. `OpenFolder` is tri-state and resolved here: `-Skip` makes it `$false` (with a warning when it is also in `-Include`), `-Include` makes it `$true`, otherwise the config value (`"Ask"`, `$true` or `$false`, or a per-machine-type hashtable of those with a `Default`), and finally `"Ask"`.
+- **Parameters:** -Skip, -Include, -Configuration
+- **Usage:** `Resolve-PublishProjectSteps`, `Resolve-PublishProjectSteps -Skip InstallDependencies`
+
+**See also:** [Resolve-Steps](#resolve-steps), [Resolve-RunProjectSteps](#resolve-runprojectsteps)
+
+## [Resolve-PublishUiBuild](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-PublishUiBuild.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project): picks the `UiBuild` command template for one profile. `UiBuild` is one template for every profile, or a per-profile table whose `Default` covers the profiles it does not name (`@{ Default = "npm run build -- --mode {Profile}"; "my-client-prod" = "npm run build:prod" }`). Returns the template for the profile (keys match case-insensitively), or `$null` when the setting is empty or the table neither names the profile nor has a `Default`.
+- **Parameters:** -UiBuild, -Profile
+- **Usage:** `Resolve-PublishUiBuild -UiBuild @{ Default = "npm run build"; "my-client-prod" = "npm run build:prod" } -Profile "my-client-prod"`
 
 ## [Resolve-RunProjectSteps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-RunProjectSteps.ps1)
 
@@ -1388,6 +1626,36 @@ Run-Project -Project "MyProject" -Skip Docker
 
 **See also:** [Start-Containers](workflow.md#start-containers), [Resolve-ProjectDockerCompose](workflow.md#resolve-projectdockercompose), [Resolve-RunProjectSteps](#resolve-runprojectsteps), [Configuration Reference](../configuration/configuration-reference.md)
 
+## [Save-PublishPackage](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Save-PublishPackage.ps1)
+
+- **Description:** Helper of [Publish-Project](#publish-project), called once per profile after every part it built passed its checks. Creates the package folder when missing and applies the re-run rules: on an `All` run the folder is emptied with [Clear-PublishPackageFolder](#clear-publishpackagefolder), then every built part is written; on an `Api` or `Ui` run only that part's own output is replaced and the other part's zip or folder stays, with its last write time printed so a stale pair shows. A part that writes straight into the package folder (an empty name) first clears the folder except the other part's output; when the other part's target is `Unknown` (its name uses `{Version}` and its version could not be read) its file cannot be told apart from stale ones, so nothing is removed and a warning says the folder was not emptied. Each part is written by [Write-PublishPartOutput](#write-publishpartoutput). Nothing is deleted outside the package folder.
+- **Parameters:** -Layout, -Part, -ApiSource, -UiSource, -ZipLayout
+- **Usage:** `Save-PublishPackage -Layout $layout -Part All -ApiSource $staging -UiSource $dist`
+
+## [Select-PublishApiProject](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Select-PublishApiProject.ps1)
+
+- **Description:** Finds the .NET project [Publish-Project](#publish-project) publishes. With `-SearchPath` (the configured `Projects.<Name>.Api` folder) it searches that folder; without it, it finds the solution file (`.sln` or `.slnx`) around the current folder with [Find-Item](#find-item) (up to 5 levels up and down, as `DotnetPublish` always did) and searches the solution folder. The search is [Find-PublishApiProjects](#find-publishapiprojects). One project with publish profiles is taken as-is; several give a menu. Returns the project record (`Name`, `ProjectFile`, `Path`, `Profiles`), or `$null` after logging why nothing was found or selected.
+- **Parameters:** -SearchPath
+- **Usage:** `Select-PublishApiProject`, `Select-PublishApiProject -SearchPath "C:\Repos\MyProject\src"`
+
+## [Select-PublishProfiles](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Select-PublishProfiles.ps1)
+
+- **Description:** Picks the profiles one [Publish-Project](#publish-project) run builds. Requested names (`-Profile a,b`) are checked against the available ones through [Resolve-Selection](#resolve-selection), which reports and drops unknown names. Without requested names a single available profile is taken as-is and several give a multi-select menu (`1,3` or names). When nothing is available (a UI with neither env files nor `build:*` scripts) the requested names are used as given. Returns the selected names; nothing when none.
+- **Parameters:** -Available, -Requested, -MenuTitle
+- **Usage:** `Select-PublishProfiles -Available "my-client-prod", "my-client-test" -Requested "my-client-test"`
+
+## [Select-PublishUiBuildCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Select-PublishUiBuildCommand.ps1)
+
+- **Description:** Decides the UI build command template for one profile of a [Publish-Project](#publish-project) run, in this order: (1) the project's own `UiBuild` when its entry sets one and it has a template for the profile ([Resolve-PublishUiBuild](#resolve-publishuibuild)); (2) for a UI with env files, the defaults' `UiBuild` when the profile has an env file and the npm script that command runs for this profile exists in the UI's `package.json` (a UI with env files and `build:<name>` scripts only falls through to rule 3), otherwise a yellow warning and `$null` (an `All` run then packages the API only); (3) for a script-per-environment UI, `npm run build:{Profile}` when that script exists, else the only `build*` script, else a menu of the `build*` scripts. Returns the template with its tokens unexpanded, or `$null` when the UI is not built for the profile.
+- **Parameters:** -Settings, -Profile, -UiPath, -EnvProfiles
+- **Usage:** `Select-PublishUiBuildCommand -Settings $settings -Profile "my-client-test" -UiPath $uiFolder -EnvProfiles $envProfiles`
+
+## [Select-PublishUiFolder](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Select-PublishUiFolder.ps1)
+
+- **Description:** Finds the UI folder [Publish-Project](#publish-project) builds. Searches `-Root` (`Projects.<Name>.Ui` in config mode, else the git root of the picked API project, or of the current folder for a `Ui` run) with [Find-NpmBuildCandidates](#find-npmbuildcandidates) for a `package.json` holding the script the project's own `UiBuild` runs ([Get-NpmScriptPattern](#get-npmscriptpattern); when its templates name one script), otherwise any `build*` script, skipping `node_modules` and the `UiExclude` folders. One candidate is taken; several give a menu with paths relative to `-Root`. Returns the folder, or `$null` when there is none or nothing was selected - the caller decides whether that is an error (a `Ui` run) or a warning (an `All` run packages the API only).
+- **Parameters:** -Root, -Settings
+- **Usage:** `Select-PublishUiFolder -Root (Find-GitRoot) -Settings $settings`
+
 ## [Select-WindowsTerminalTab](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Select-WindowsTerminalTab.ps1)
 
 - **Description:** Makes one Windows Terminal tab the active tab through UI Automation - no focus change, no keystrokes. Finds the `TabItem` by position (`-TabIndex`, used when the tab there carries `-TabTitle` or no title was given, which tells apart tabs with the same title) or by exact title, and selects it through its `SelectionItemPattern`. Selecting a tab does not bring the window to the foreground, so it never pulls the view onto another virtual desktop. Replaces the Ctrl+Tab cycle that read the window title after each keystroke - the title lags the switch, so the cycle could stop a tab late. Returns `$false` when the tab cannot be found or selected, so callers can fall back to their legacy path.
@@ -1497,6 +1765,18 @@ Test-ConfigValue @("x")    # $true
 - **Description:** Startup integrity check that warns about function files not exported by their module manifest. For every module under the WinuX Modules root that ships a matching `<Name>.psd1` manifest and a `Functions/` directory, it compares the `.ps1` files on disk against the manifest's `FunctionsToExport` and warns about any function present on disk but missing from its module manifest (i.e. a function that "isn't in its corresponding module" manifest). The fork-owned Custom area (`Modules/Custom`) is checked the same way - its mirror-payload functions must appear in `Custom.psd1`, and a whole fork module is checked against its own manifest. It is the runtime counterpart of the "Manifest Completeness" Pester test, resolving the Modules root from `MachineSpecificPaths.Projects.Self.Modules` (a missing root logs an error and returns). Prints a single `Write-LogSuccess` line naming the number of checked manifests when every function is exported, or a single warning listing each unexported function as `<Module>\<Function>` (`Custom\<Module>\<Function>` for the Custom area) otherwise.
 - **Parameters:** (none)
 - **Usage:** `Test-ManifestCompleteness`
+
+## [Test-PublishOutput](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Test-PublishOutput.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project): checks a built part for its marker file. It passes when `-Path` exists and `-Marker` (`web.config` for the API, `index.html` for the UI; empty skips the check) exists at the top of it. Returns a record with `Passed`, `MarkerFound` and `Reason` (a one-line explanation when it failed, also when the folder does not exist).
+- **Parameters:** -Path, -Marker
+- **Usage:** `Test-PublishOutput -Path $staging -Marker "web.config"`
+
+## [Test-PublishUiRequire](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Test-PublishUiRequire.ps1)
+
+- **Description:** Pure helper of [Publish-Project](#publish-project): returns the files a UI build needs that are missing from the UI folder. Expands every `UiRequire` template with [Expand-PublishName](#expand-publishname) (`{Profile}`, `{Environment}`, `{Project}`, `{Date}` from `-Values`; the real profile name, never `NameTransform`) and returns the expanded paths that do not exist as files. A relative path is taken from `-UiPath`, a rooted one is checked as-is; empty templates are skipped. [Publish-Project](#publish-project) runs it for every selected profile before anything builds (step `UiRequire`), so a UI whose build bakes values from an untracked file (for example `env\.env.{Profile}.local`) is never packaged without them. Returns a string array, empty when nothing is missing. An unknown token throws.
+- **Parameters:** -UiPath, -Patterns, -Values
+- **Usage:** `Test-PublishUiRequire -UiPath "C:\Repos\MyProject\ui" -Patterns "env\.env.{Profile}.local" -Values @{ Profile = "my-client-test" }`
 
 ## [Test-RegistryValue](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Test-RegistryValue.ps1)
 
@@ -1730,3 +2010,9 @@ Loading-Spinner -Function {
     Install-Package ...
 } -Label "Installing..."
 ```
+
+## [Write-PublishPartOutput](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Write-PublishPartOutput.ps1)
+
+- **Description:** Helper of [Publish-Project](#publish-project), called only after every check of the part passed: writes one built part into its place in the package folder and returns the written path. The target comes from [Resolve-PublishPackageLayout](#resolve-publishpackagelayout): `Zip` goes through [New-PublishArchive](#new-publisharchive) (temporary name, then moved into place, `-ZipLayout` `Flat` or `Wrapped`); `Folder` copies the files into a temporary folder next to the target, then replaces the old folder with it; `Root` copies the files straight into the package folder (the caller has already cleared the previous files of this part).
+- **Parameters:** -SourcePath, -Target, -ZipLayout
+- **Usage:** `Write-PublishPartOutput -SourcePath $staging -Target $layout.Api -ZipLayout Flat`

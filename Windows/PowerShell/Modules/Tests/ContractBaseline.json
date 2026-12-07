@@ -1,5 +1,5 @@
 {
-  "Version": "3.5.2",
+  "Version": "3.6.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -402,6 +402,19 @@
         },
         "MaxTotalSizeMB": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Clear-PublishPackageFolder": {
+      "Module": "Helper",
+      "Parameters": {
+        "Keep": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Path": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -1017,7 +1030,28 @@
     },
     "DotnetPublish": {
       "Module": "Helper",
-      "Parameters": {}
+      "Parameters": {
+        "Include": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "PassThru": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Skip": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "DotnetRun": {
       "Module": "Helper",
@@ -1133,6 +1167,23 @@
         }
       }
     },
+    "Expand-PublishName": {
+      "Module": "Helper",
+      "Parameters": {
+        "NameTransform": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Template": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Values": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Expand-WorkspaceTemplates": {
       "Module": "Helper",
       "Parameters": {
@@ -1206,6 +1257,15 @@
         }
       }
     },
+    "Find-GitRoot": {
+      "Module": "Helper",
+      "Parameters": {
+        "Path": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Find-Item": {
       "Module": "Helper",
       "Parameters": {
@@ -1259,6 +1319,40 @@
         },
         "SuccessMessage": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Find-NpmBuildCandidates": {
+      "Module": "Helper",
+      "Parameters": {
+        "Exclude": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "MaxDepth": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Root": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ScriptPattern": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Find-PublishApiProjects": {
+      "Module": "Helper",
+      "Parameters": {
+        "MaxDepth": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Path": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -1323,6 +1417,15 @@
         },
         "Separator": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Format-PublishSummary": {
+      "Module": "Helper",
+      "Parameters": {
+        "Results": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -1887,6 +1990,28 @@
         }
       }
     },
+    "Get-NpmBuildScripts": {
+      "Module": "Helper",
+      "Parameters": {
+        "Path": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Pattern": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-NpmScriptPattern": {
+      "Module": "Helper",
+      "Parameters": {
+        "Command": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Get-ObsidianCliPath": {
       "Module": "Application",
       "Parameters": {}
@@ -1952,6 +2077,89 @@
         },
         "Recursive": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-PublishPartVersion": {
+      "Module": "Helper",
+      "Parameters": {
+        "Path": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-PublishPathTokens": {
+      "Module": "Helper",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-PublishProjectSettings": {
+      "Module": "Helper",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-PublishUiProfiles": {
+      "Module": "Helper",
+      "Parameters": {
+        "Patterns": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "UiPath": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-PubxmlBuildConfiguration": {
+      "Module": "Helper",
+      "Parameters": {
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ProjectFile": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-PubxmlEnvironmentName": {
+      "Module": "Helper",
+      "Parameters": {
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ProjectFile": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-PubxmlPublishMethod": {
+      "Module": "Helper",
+      "Parameters": {
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ProjectFile": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -2753,6 +2961,27 @@
         }
       }
     },
+    "Invoke-DotnetPublishCommand": {
+      "Module": "Helper",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "OutputPath": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ProjectFile": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Invoke-Fastfetch": {
       "Module": "System",
       "Parameters": {
@@ -2849,6 +3078,32 @@
         },
         "WindowTitle": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Invoke-NpmBuildCommand": {
+      "Module": "Helper",
+      "Parameters": {
+        "Command": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "WorkingDirectory": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Invoke-NpmInstallCommand": {
+      "Module": "Helper",
+      "Parameters": {
+        "Command": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "WorkingDirectory": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -2950,6 +3205,80 @@
         },
         "TimeoutSeconds": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Invoke-PublishApiPart": {
+      "Module": "Helper",
+      "Parameters": {
+        "ApiProject": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Date": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Environment": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Settings": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "StagingPath": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Steps": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Invoke-PublishUiPart": {
+      "Module": "Helper",
+      "Parameters": {
+        "Command": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Date": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Environment": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Settings": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Steps": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "UiPath": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -3646,6 +3975,27 @@
         }
       }
     },
+    "New-PublishArchive": {
+      "Module": "Helper",
+      "Parameters": {
+        "DestinationPath": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Layout": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "RootName": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "SourcePath": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "New-SixelImage": {
       "Module": "System",
       "Parameters": {
@@ -3835,6 +4185,31 @@
     "NpmInstallAndStart": {
       "Module": "Helper",
       "Parameters": {}
+    },
+    "NpmRunBuild": {
+      "Module": "Helper",
+      "Parameters": {
+        "Include": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "PassThru": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Skip": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Open-Acrobat": {
       "Module": "Application",
@@ -4175,6 +4550,35 @@
         }
       }
     },
+    "Publish-Project": {
+      "Module": "Helper",
+      "Parameters": {
+        "Include": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Part": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "PassThru": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Skip": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Read-ShellStartupTrace": {
       "Module": "System",
       "Parameters": {
@@ -4242,6 +4646,23 @@
     "Reload-WinuXModules": {
       "Module": "System",
       "Parameters": {}
+    },
+    "Remove-PrunedAppSettings": {
+      "Module": "Helper",
+      "Parameters": {
+        "Keep": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Path": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Prune": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Remove-VirtualDesktops": {
       "Module": "System",
@@ -4638,6 +5059,19 @@
         }
       }
     },
+    "Resolve-NpmInstallCommand": {
+      "Module": "Helper",
+      "Parameters": {
+        "Command": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "UiPath": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Resolve-PackageManagers": {
       "Module": "Bootstrap",
       "Parameters": {
@@ -4703,6 +5137,98 @@
         },
         "ProjectName": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Resolve-PublishPackageLayout": {
+      "Module": "Helper",
+      "Parameters": {
+        "ApiVersion": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Date": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Environment": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Part": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "PathTokens": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Settings": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "UiVersion": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Resolve-PublishProjectPaths": {
+      "Module": "Helper",
+      "Parameters": {
+        "BasePath": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Paths": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Resolve-PublishProjectSteps": {
+      "Module": "Helper",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Include": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Skip": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Resolve-PublishUiBuild": {
+      "Module": "Helper",
+      "Parameters": {
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "UiBuild": {
+          "Mandatory": false,
           "Aliases": []
         }
       }
@@ -5213,6 +5739,31 @@
         }
       }
     },
+    "Save-PublishPackage": {
+      "Module": "Helper",
+      "Parameters": {
+        "ApiSource": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Layout": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Part": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "UiSource": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ZipLayout": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Save-WorkspaceState": {
       "Module": "Workflow",
       "Parameters": {
@@ -5261,6 +5812,66 @@
           "Aliases": []
         },
         "Workspace": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Select-PublishApiProject": {
+      "Module": "Helper",
+      "Parameters": {
+        "SearchPath": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Select-PublishProfiles": {
+      "Module": "Helper",
+      "Parameters": {
+        "Available": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "MenuTitle": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Requested": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Select-PublishUiBuildCommand": {
+      "Module": "Helper",
+      "Parameters": {
+        "EnvProfiles": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Profile": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Settings": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "UiPath": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Select-PublishUiFolder": {
+      "Module": "Helper",
+      "Parameters": {
+        "Root": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Settings": {
           "Mandatory": true,
           "Aliases": []
         }
@@ -6571,6 +7182,36 @@
         }
       }
     },
+    "Test-PublishOutput": {
+      "Module": "Helper",
+      "Parameters": {
+        "Marker": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Path": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Test-PublishUiRequire": {
+      "Module": "Helper",
+      "Parameters": {
+        "Patterns": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "UiPath": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Values": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Test-RegistryValue": {
       "Module": "Helper",
       "Parameters": {
@@ -7455,6 +8096,23 @@
         }
       }
     },
+    "Write-PublishPartOutput": {
+      "Module": "Helper",
+      "Parameters": {
+        "SourcePath": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Target": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ZipLayout": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Write-WindowInfoBlock": {
       "Module": "Window",
       "Parameters": {
@@ -7680,6 +8338,10 @@
     "PSReadLine.MaximumHistoryCount",
     "PSReadLine.PredictionSource",
     "PSReadLine.PredictionViewStyle",
+    "PublishProject",
+    "PublishProject.Defaults",
+    "PublishProject.Projects",
+    "PublishProject.Steps",
     "RepositoryGroups",
     "RepositoryUpdate",
     "RepositoryUpdate.ArchiveRoot",

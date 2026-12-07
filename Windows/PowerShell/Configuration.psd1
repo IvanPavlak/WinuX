@@ -113,6 +113,7 @@
 # → ProjectTerminals              : Open-ProjectTerminals, Run-Project, Resolve-ProjectPath
 # → RunnableProjectMappings       : Run-Project
 # → RunProject.Steps              : Run-Project (optional steps, e.g. Docker)
+# → PublishProject                : Publish-Project, DotnetPublish, NpmRunBuild (deployment packages)
 # → DockerComposeFiles            : Start-Containers, Resolve-ProjectDockerCompose (Run-Project)
 # → DockerTimeouts                : DockerWizard
 # → DockerCleanupActions          : Docker-Cleanup
@@ -2348,6 +2349,117 @@
 			DatabaseProviders = @("PostgreSQL");
 		}
 	)
+
+	# ==========================================================================
+	# Publish-Project Configuration
+	# ==========================================================================
+	# Builds deployment packages: one folder per profile holding {Profile}-api.zip
+	# (dotnet publish of the API) and {Profile}-ui.zip (npm build of the UI).
+	# → Consumers: Publish-Project (alias pp), DotnetPublish (dnp, = -Part Api) and
+	#   NpmRunBuild (nrb, = -Part Ui), through Get-PublishProjectSettings and
+	#   Resolve-PublishProjectSteps.
+	#
+	# HOW IT FINDS THE PROJECT:
+	# - Publish-Project ExampleProject : the API and UI folders come from
+	#   PathTemplates.Projects.ExampleProject.Api / .Ui (a node nested under a group,
+	#   Projects.<Group>.<Name>, is found by name; set BasePath = "Projects.MyOrg.MyProject"
+	#   in the project's entry when the names differ).
+	# - Publish-Project (no name)      : the solution around the current folder for the
+	#   API, and the npm project under the current git root for the UI.
+	#
+	# PROFILES:
+	# - API profiles are the Properties\PublishProfiles\*.pubxml names of the project.
+	#   Publish profiles, appsettings.<Profile>.json and env\.env.<Profile> belong to
+	#   each project - they never live here.
+	# - In an All run each profile's UI builds under the same name; a profile without
+	#   a UI env file packages the API only (with a warning).
+	# - -Part Ui takes its profiles from the UiProfiles env files, or the build:*
+	#   scripts of a UI without env files.
+	#
+	# Defaults (every key can be overridden per project in Projects below):
+	# - OutputRoot, PackageFolder : where the package folder goes. PackageFolder must name
+	#   a folder inside OutputRoot - an All run empties it before writing.
+	# - Archive                   : $true writes zips; $false writes folders instead.
+	# - ApiName, UiName           : part names without extension (".zip" is added when
+	#   archiving). An empty name writes that part straight into the package folder; an
+	#   All run with both names empty is refused.
+	# - ZipLayout, ZipRoot        : "Flat" (files at the zip's top level) or "Wrapped"
+	#   (everything under one ZipRoot folder).
+	# - NameTransform             : "None", "Kebab" or "Lower"; applies to {Profile} in
+	#   the names above only, never to the profile passed to dotnet publish or --mode.
+	# - DateFormat                : the format of {Date}.
+	# - UiInstall                 : run once per run ("npm ci" becomes "npm install"
+	#   when the UI has no package-lock.json).
+	# - UiBuild                   : the UI build command. Without a UiBuild of the
+	#   project's own: --mode when the UI has env\.env.<Profile>, otherwise a menu of
+	#   its build* scripts. A per-profile table is accepted:
+	#     UiBuild = @{ Default = "npm run build -- --mode {Profile}"; "my-client-prod" = "npm run build:prod" }
+	# - UiOutput, UiMarker        : the build output folder and the file it must hold.
+	# - UiProfiles, UiExclude     : env file globs, and folders npm discovery skips.
+	# - ApiKeep, ApiPrune         : appsettings files kept / deleted in the API output.
+	#   {Environment} is the EnvironmentName the profile's .pubxml sets (the profile name
+	#   when it sets none), so a profile "My Client Test" publishing for "my-client-test"
+	#   keeps appsettings.my-client-test.json.
+	# - ApiMarker                 : the file the API output must hold.
+	# - UiRequire                 : files the UI build needs, relative to the UI folder
+	#   (for example "env\.env.{Profile}.local" for values baked in at build time).
+	#   Checked for every selected profile before anything builds: the UI of a profile
+	#   with a missing file is not built (a Ui run fails it, an All run packages the
+	#   API only). Empty by default.
+	#
+	# Tokens: {Profile}, {Project}, {Part} (api / ui), {Date}, {Version} (the names
+	# above only: the <Version> of the API project for the API part, the package.json
+	# version for the UI part), {Environment} (ApiKeep, ApiMarker, UiBuild and
+	# UiRequire: the EnvironmentName of the profile's .pubxml, else the profile name)
+	# and the path tokens {Desktop}, {Dev}, {User}, {MachineType}, {RepoRoot},
+	# {AppData}. An unknown token, or one without a value, is an error.
+	#
+	# Steps (each a boolean or a per-machine-type hashtable with a Default; override
+	# per run with -Skip / -Include):
+	# → InstallDependencies : run UiInstall before the first UI build.
+	# → PruneAppSettings    : delete the ApiPrune files that ApiKeep does not name.
+	# → UiRequire           : check the UiRequire files before anything builds.
+	# → VerifyMarkers       : require ApiMarker / UiMarker.
+	# → OpenFolder          : "Ask" prompts after the run; $true opens; $false never.
+	#
+	# Examples (in Configuration.local.psd1):
+	#   @{ MyOtherApp = @{ UiBuild = "npm run build:{Profile}" } }        # a script-per-env UI
+	#   @{ MyProject  = @{ BasePath = "Projects.MyOrg.MyProject" } }      # a nested Projects node
+	#   @{ MyProject  = @{ UiRequire = @("env\.env.{Profile}.local") } }  # an untracked env file per profile
+	#   @{ MyProject  = @{ ApiName = "{Profile}-api-{Version}"; UiName = "{Profile}-ui-{Version}" } }
+	#   @{ MyProject  = @{ Archive = $false; PackageFolder = "{Project}_{Profile}_{Date}"; ApiName = "" } }
+	#                                                    # the previous DotnetPublish folder layout
+	# ==========================================================================
+	PublishProject                = @{
+		Defaults = @{
+			OutputRoot    = "{Desktop}"
+			PackageFolder = "{Profile}-package"
+			Archive       = $true
+			ApiName       = "{Profile}-api"
+			UiName        = "{Profile}-ui"
+			ZipLayout     = "Flat"                                  # Flat | Wrapped
+			ZipRoot       = "{Profile}-{Part}"                      # used by Wrapped
+			NameTransform = "None"                                  # None | Kebab | Lower
+			DateFormat    = "yyyy_MM_dd"
+			UiInstall     = "npm ci"
+			UiBuild       = "npm run build -- --mode {Profile}"
+			UiOutput      = "dist"
+			UiProfiles    = @("env\.env.*", ".env.*")
+			UiExclude     = @("e2e", "docs")
+			ApiKeep       = @("appsettings.json", "appsettings.{Environment}.json")
+			ApiPrune      = @("appsettings*.json")
+			ApiMarker     = "web.config"
+			UiMarker      = "index.html"
+			UiRequire     = @()
+		}
+		Steps    = @{ InstallDependencies = $true; PruneAppSettings = $true; UiRequire = $true; VerifyMarkers = $true; OpenFolder = "Ask" }
+		# Ordered list of single-key hashtables, one per project; an empty entry uses the
+		# Defaults and the project's Projects.<Name>.Api / .Ui paths. A project missing here
+		# still publishes with the Defaults when its paths are configured.
+		Projects = @(
+			@{ ExampleProject = @{} }
+		)
+	}
 
 	# ==========================================================================
 	# Workspace Configuration
