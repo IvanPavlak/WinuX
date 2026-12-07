@@ -58,11 +58,19 @@ Describe "Select-PublishUiBuildCommand" {
 				Should -Be "npm run build -- --mode {Profile}"
 		}
 
-		It "Should run build:<Profile> for a UI with env files whose only scripts are per environment" {
+		It "Should run the profile's own build script for a UI with env files whose only scripts are per environment" {
 			Set-Content -Path (Join-Path $script:Ui "package.json") -Value '{ "scripts": { "build:demo": "vite build --mode demo", "build:prod": "vite build --mode prod" } }'
 
 			Select-PublishUiBuildCommand -Settings $script:Settings -Profile "demo" -UiPath $script:Ui -EnvProfiles @("demo", "prod") |
 				Should -Be "npm run build:{Profile}"
+		}
+
+		It "Should not use a per-profile default command whose script this profile lacks" {
+			$script:Settings.DefaultUiBuild = "npm run build:{Profile}"
+			Set-Content -Path (Join-Path $script:Ui "package.json") -Value '{ "scripts": { "build": "y", "test": "z" } }'
+
+			Select-PublishUiBuildCommand -Settings $script:Settings -Profile "demo" -UiPath $script:Ui -EnvProfiles @("demo", "prod") |
+				Should -Be "npm run build"
 		}
 
 		It "Should keep a default command that runs no npm script" {

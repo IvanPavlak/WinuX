@@ -7,8 +7,11 @@ function Select-PublishUiBuildCommand {
 		Helper of Publish-Project, in this order:
 		1. The project's own UiBuild (UiBuildExplicit) with a template for the profile: that one.
 		2. A UI with env files (-EnvProfiles not empty): the defaults' UiBuild ("npm run build --
-		   --mode {Profile}") when the profile has an env file; otherwise a yellow warning and
-		   $null - an All run then packages the API only.
+		   --mode {Profile}") when the profile has an env file and the npm script that command
+		   runs for this profile exists in package.json (a command that runs no npm script is
+		   taken as it is); a profile without an env file gets a yellow warning and $null - an
+		   All run then packages the API only. A UI with env files but without that script
+		   takes rule 3.
 		3. A script-per-environment UI (no env files): "npm run build:{Profile}" when that script
 		   exists; else the only build* script; else a menu of the build* scripts.
 		Returns the template (tokens unexpanded), or $null when the UI is not built for the
@@ -69,7 +72,11 @@ function Select-PublishUiBuildCommand {
 		# The default command is only right for a UI that has the script it runs. A UI with env
 		# files and one script per environment (build:<Profile>) takes the script rules below.
 		$scriptPattern = Get-NpmScriptPattern -Command $template
-		if (-not $scriptPattern -or @(Get-NpmBuildScripts -Path $UiPath -Pattern $scriptPattern).Count -gt 0) {
+		if (-not $scriptPattern) {
+			return $template
+		}
+		$scriptName = $scriptPattern.Replace('*', $Profile)
+		if (@(Get-NpmBuildScripts -Path $UiPath -Pattern ([WildcardPattern]::Escape($scriptName))).Count -gt 0) {
 			return $template
 		}
 	}

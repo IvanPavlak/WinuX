@@ -485,7 +485,7 @@ Publish profiles (`Properties\PublishProfiles\<Profile>.pubxml`), `appsettings.<
 | `UiBuild` | `"npm run build -- --mode {Profile}"` | The UI build command, run through `cmd.exe` in the UI folder. Set in a project's entry, it runs as-is for every profile. A per-profile table is accepted: `@{ Default = "npm run build -- --mode {Profile}"; "my-client-prod" = "npm run build:prod" }`. Without one of the project's own: this default for a UI with env files (a profile without an env file warns and packages the API only), else `npm run build:<Profile>` when that script exists, the only `build*` script, or a menu. |
 | `UiOutput` | `"dist"` | The build output folder, relative to the UI folder unless absolute. It must hold files written by this build: an old output left in place is refused as stale. |
 | `UiProfiles` | `@("env\.env.*", ".env.*")` | Globs of the UI env files that name profiles (`.env.<Profile>`); `.env`, `.env.development`, `.env.local` and `.env.*.local` are never profiles. |
-| `UiExclude` | `@("e2e", "docs")` | Folder names npm discovery never searches (besides `node_modules` and `.git`). |
+| `UiExclude` | `@("e2e", "docs")` | Folder names npm discovery never searches (besides `node_modules` and every folder whose name starts with a dot, such as `.git`). |
 | `ApiKeep` | `@("appsettings.json", "appsettings.{Environment}.json")` | Settings files that stay in the API output. Pruning is the only filter of settings files: with the `PruneAppSettings` step off, everything published is packaged. |
 | `ApiPrune` | `@("appsettings*.json")` | Globs of the files deleted from the top of the API output unless `ApiKeep` names them (step `PruneAppSettings`). |
 | `ApiMarker` | `"web.config"` | The file the API output must hold (step `VerifyMarkers`). |

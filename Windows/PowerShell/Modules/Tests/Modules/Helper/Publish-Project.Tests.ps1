@@ -702,6 +702,30 @@ Describe "Publish-Project" {
 			Should -Invoke Invoke-DotnetPublishCommand -Times 0 -Exactly
 		}
 
+		It "Should refuse the user's <Folder> folder as the package folder, before anything is built or removed" -ForEach @(
+			@{ Folder = "Desktop" }
+			@{ Folder = "MyDocuments" }
+		) {
+			$target = [Environment]::GetFolderPath($Folder)
+			if ([string]::IsNullOrWhiteSpace($target)) {
+				Set-ItResult -Skipped -Because "this account has no $Folder folder"
+				return
+			}
+			# Nothing here may ever write: a regression must fail this test, not empty the folder.
+			Mock Save-PublishPackage { throw "Save-PublishPackage must never be reached" }
+			Mock Clear-PublishPackageFolder { throw "Clear-PublishPackageFolder must never be reached" }
+			Set-TestPublishProject -Entry @{ OutputRoot = (Split-Path -Path $target -Parent); PackageFolder = (Split-Path -Path $target -Leaf) }
+
+			$records = @(Publish-Project MyProject -Profile "my-client-test" -PassThru)
+
+			$global:LASTEXITCODE | Should -Be 1
+			$records[0].Message | Should -BeLike "*is or holds*"
+			Should -Invoke Invoke-DotnetPublishCommand -Times 0 -Exactly
+			Should -Invoke Invoke-NpmBuildCommand -Times 0 -Exactly
+			Should -Invoke Save-PublishPackage -Times 0 -Exactly
+			Should -Invoke Clear-PublishPackageFolder -Times 0 -Exactly
+		}
+
 		It "Should refuse a package folder that holds the project's sources, building and deleting nothing" {
 			Set-TestPublishProject -Entry @{ OutputRoot = $script:Work; PackageFolder = "Repo" }
 
