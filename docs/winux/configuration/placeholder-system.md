@@ -12,7 +12,7 @@ WinuX uses a powerful placeholder system that enables **one configuration file t
 | `{RepoRoot}` | WinuX repository root | `C:\Users\You\Development\GitHub\WinuX` |
 | `{AppData}`      | User's AppData\Roaming   | `C:\Users\You\AppData\Roaming`             |
 
-These five are path placeholders, expanded for the whole configuration. `WorkspaceActions` has its own tokens on top, resolved by the workspace engine rather than `Expand-ConfigPaths` - see [Workspace Tokens](#workspace-tokens).
+These five are path placeholders, expanded for the whole configuration. `WorkspaceActions` has its own tokens on top, resolved by the workspace engine rather than `Expand-ConfigPaths` - see [Workspace Tokens](#workspace-tokens), and the `PublishProject` names have theirs - see [Publish-Project Tokens](#publish-project-tokens).
 
 ## How Placeholders Work
 
@@ -198,6 +198,23 @@ WorkspaceTemplates = @{
 # Result for @{ MyProject = @{ Template = "Project" } }
 # Open-Browser -Groups MyProject, then Set-WorkspaceWindowLayout -WorkspaceName MyProject
 ```
+
+### Publish-Project Tokens
+
+These apply inside the `PublishProject` section only (`OutputRoot`, `PackageFolder`, `ApiName`, `UiName`, `ZipRoot`, `UiBuild`, `ApiKeep`, `ApiMarker`, `UiMarker`, `UiRequire`) and are resolved per profile by `Expand-PublishName` when `Publish-Project` runs, not by `Expand-ConfigPaths`:
+
+| Token | Resolves to |
+| ----- | ----------- |
+| `{Profile}` | The profile being built. In output names `NameTransform` applies (`None`, `Kebab`, `Lower`); in `UiBuild` and the file patterns it is the real name |
+| `{Project}` | The configured project name, else the `.csproj` (or UI folder) name |
+| `{Part}` | `api` or `ui` |
+| `{Date}` | The run's date in `DateFormat` (default `yyyy_MM_dd`) |
+| `{Version}` | The names only (`OutputRoot`, `PackageFolder`, `ApiName`, `UiName`, `ZipRoot`): the `<Version>` of the API project file for the API part, the `version` of the UI's `package.json` for the UI part; in `OutputRoot` / `PackageFolder` the API version, else the UI version. A name that uses it with no version known fails the profile |
+| `{Environment}` | `ApiKeep`, `ApiMarker`, `UiBuild` and `UiRequire` only: the `EnvironmentName` the profile's `.pubxml` sets when the run has an API project, else the profile name (a `Ui` run uses the profile name) |
+| `{Desktop}` | `Universal.Desktop`, else the Desktop shell folder |
+| `{Dev}`, `{User}`, `{MachineType}`, `{RepoRoot}`, `{AppData}` | The same values as the path placeholders above |
+
+An unknown token, or one without a value on this machine, stops the run with an error naming the known tokens, so a literal `{Token}` never ends up in a file or folder name. See [Publish Project](configuration-reference.md#publish-project).
 
 ## Common Usage Patterns
 

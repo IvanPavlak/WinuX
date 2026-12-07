@@ -1,135 +1,62 @@
 function DotnetPublish {
 	<#
-    .SYNOPSIS
-        Publish a .NET project using saved publish profiles.
+	.SYNOPSIS
+		Publish a .NET API into its deployment package (Publish-Project -Part Api).
 
-    .DESCRIPTION
-        Discovers solution file, finds all projects with publish profiles, and guides user through
-        selection of project and profile. Executes `dotnet publish` with selected profile.
-        Uses Find-Item to locate solution, Resolve-Selection for project/profile menus.
+	.DESCRIPTION
+		Thin wrapper over Publish-Project with -Part Api; every other parameter is passed
+		through. Finds the project with publish profiles (in the configured project's Api folder,
+		or in the solution around the current folder), lets you pick one or more .pubxml
+		profiles, runs dotnet publish into a staging folder, prunes and checks it, and writes
+		{Profile}-api.zip into the profile's package folder (default
+		{Desktop}\{Profile}-package), keeping the UI zip that is already there.
 
-    .EXAMPLE
-        DotnetPublish
-        # Prompts for project with profiles, then profile selection, then publishes
-    #>
-	$solution = Find-Item -Pattern "*.sln" -SearchTarget "File" -MaxDownwardDepth 5 -MaxUpwardDepth 5 -SearchMessage "[Searching for a solution file]" -SuccessMessage "Found solution file [{0}]"
+		The previous Desktop\<Project>_<Profile>_<date> folder layout stays reachable through the
+		project's PublishProject entry:
+		@{ MyProject = @{ Archive = $false; PackageFolder = "{Project}_{Profile}_{Date}"; ApiName = "" } }
 
-	if (-not $solution) {
-		Write-LogError "Please ensure this method is ran within a repository that contains a .NET solution!"
-		return
-	}
+	.PARAMETER Project
+		The configured project name. Omit to use the solution around the current folder.
 
-	$solutionFile = $solution.Item
-	$solutionPath = $solution.Path
-	$solutionName = $solution.BaseName
+	.PARAMETER Profile
+		The publish profile name(s). Omit for a menu (or the only profile).
 
-	Write-LogStep "[Publishing $($solutionName.ToUpper())] from $solutionPath"
+	.PARAMETER Skip
+		Steps to skip: InstallDependencies, PruneAppSettings, UiRequire, VerifyMarkers, OpenFolder.
 
-	Push-Location $solutionPath
+	.PARAMETER Include
+		Steps to run even if config disables them. Same names as -Skip.
 
-	try {
-		$projectsWithProfiles = @()
+	.PARAMETER PassThru
+		Return the per-profile result records.
 
-		$allProjects = Get-ChildItem -Path . -Recurse -Filter "*.csproj" -ErrorAction SilentlyContinue
+	.EXAMPLE
+		DotnetPublish
+		Prompts for the project and profile(s), then writes <Profile>-api.zip into <Profile>-package on the Desktop.
 
-		if ($allProjects.Count -eq 0) {
-			Write-LogError "No .csproj files found in the solution directory!"
-			return
-		}
+	.EXAMPLE
+		dnp MyProject -Profile my-client-test
+		Publishes the configured project's API with one profile, no menus.
+	#>
+	[CmdletBinding()]
+	param(
+		[Parameter(Position = 0)]
+		[string]$Project,
 
-		Write-LogSuccess "Found $($allProjects.Count) project(s) in solution"
+		[Parameter()]
+		[string[]]$Profile,
 
-		foreach ($project in $allProjects) {
-			$projectDir = Split-Path -Path $project.FullName -Parent
-			$publishProfilesPath = Join-Path -Path $projectDir -ChildPath "Properties\PublishProfiles"
+		[Parameter()]
+		[ValidateSet("InstallDependencies", "PruneAppSettings", "UiRequire", "VerifyMarkers", "OpenFolder")]
+		[string[]]$Skip,
 
-			if (Test-Path -Path $publishProfilesPath) {
-				$publishProfiles = Get-ChildItem -Path $publishProfilesPath -Filter "*.pubxml" -ErrorAction SilentlyContinue
-				if ($publishProfiles.Count -gt 0) {
-					$projectsWithProfiles += [PSCustomObject]@{
-						Name         = [System.IO.Path]::GetFileNameWithoutExtension($project.Name)
-						Path         = $projectDir
-						ProjectFile  = $project.FullName
-						ProfilesPath = $publishProfilesPath
-						Profiles     = $publishProfiles
-					}
-				}
-			}
-		}
+		[Parameter()]
+		[ValidateSet("InstallDependencies", "PruneAppSettings", "UiRequire", "VerifyMarkers", "OpenFolder")]
+		[string[]]$Include,
 
-		if ($projectsWithProfiles.Count -eq 0) {
-			Write-LogError "No projects with publish profiles found in the solution!"
-			return
-		}
+		[Parameter()]
+		[switch]$PassThru
+	)
 
-		$selectedProject = $null
-		if ($projectsWithProfiles.Count -eq 1) {
-			$selectedProject = $projectsWithProfiles[0]
-			Write-LogSuccess "Found project with a publishing profile => [$($selectedProject.Name)]"
-		}
-		else {
-			$projectOptions = $projectsWithProfiles | ForEach-Object {
-				$profileCount = $_.Profiles.Count
-				"$($_.Name) ($profileCount profile$(if($profileCount -ne 1){'s'}))"
-			}
-
-			$selectedProjectName = Resolve-Selection -OptionList $projectOptions -MenuTitle "[Available Projects with Publish Profiles]" -PromptMessage "Enter the number of the project to publish"
-
-			if (-not $selectedProjectName) {
-				Write-LogError "No project selected. Exiting..."
-				return
-			}
-
-			$projectName = ($selectedProjectName -split ' \(')[0]
-			$selectedProject = $projectsWithProfiles | Where-Object { $_.Name -eq $projectName }
-		}
-
-		$selectedProfile = $null
-		if ($selectedProject.Profiles.Count -eq 1) {
-			$selectedProfile = [System.IO.Path]::GetFileNameWithoutExtension($selectedProject.Profiles[0].Name)
-			Write-LogSuccess "Using profile: $selectedProfile"
-		}
-		else {
-			$profileOptions = $selectedProject.Profiles | ForEach-Object {
-				[System.IO.Path]::GetFileNameWithoutExtension($_.Name)
-			}
-
-			$selectedProfile = Resolve-Selection -OptionList $profileOptions -MenuTitle "[Available Publish Profiles for $($selectedProject.Name)]" -PromptMessage "Enter the number of the publish profile to use"
-
-			if (-not $selectedProfile) {
-				Write-LogError "No profile selected. Exiting..."
-				return
-			}
-		}
-
-		$date = Get-Date -Format "yyyy_MM_dd"
-		$outputFolderName = "$($selectedProject.Name)_${selectedProfile}_${date}"
-		$outputPath = Join-Path -Path ([Environment]::GetFolderPath('Desktop')) -ChildPath $outputFolderName
-
-		Push-Location $selectedProject.Path
-
-		try {
-			Write-LogSuccess "Publishing [$($selectedProject.Name)] with profile [$selectedProfile]..." -BlankLineAfter
-			dotnet publish -p:PublishProfile=$selectedProfile -o "$outputPath"
-
-			if ($LASTEXITCODE -eq 0) {
-				Write-LogSuccess "Successfully published to $outputPath"
-
-				$openFolder = Resolve-Selection -MenuTitle "[Open Output Folder]"
-
-				if ($openFolder -eq "Yes") {
-					Start-Process explorer.exe $outputPath
-				}
-			}
-			else {
-				Write-LogError "Publish failed with exit code $LASTEXITCODE"
-			}
-		}
-		finally {
-			Pop-Location
-		}
-	}
-	finally {
-		Pop-Location
-	}
+	Publish-Project @PSBoundParameters -Part Api
 }

@@ -5,7 +5,7 @@
 - **Location:** `Windows/PowerShell/Configuration.psd1`
 - **Loaded during:** Bootstrap, profile initialization, manual load via `Load-PathConfiguration`
 - **Global variables produced:** `$global:Configuration`, `$global:MachineSpecificPaths`, `$global:MachineType`
-- **Placeholder system:** Enables machine-independent configuration via `{Dev}`, `{User}`, `{MachineType}`, `{RepoRoot}`, `{AppData}` tokens; `WorkspaceActions` also takes `{Workspace}`, `{SelectedProjects}` and [workspace template](#workspace-templates) variables
+- **Placeholder system:** Enables machine-independent configuration via `{Dev}`, `{User}`, `{MachineType}`, `{RepoRoot}`, `{AppData}` tokens; `WorkspaceActions` also takes `{Workspace}`, `{SelectedProjects}` and [workspace template](#workspace-templates) variables; `PublishProject` names take their own tokens (see [Publish Project](#publish-project))
 
 ---
 
@@ -29,7 +29,7 @@ time, so a hashtable-shaped section renders sorted instead of following the file
 
 Sections shaped this way: `BrowserGroups`, `RepositoryGroups`, `ProjectActions`,
 `WorkspaceActions`, `AcrobatPdfGroups`, `WakeOnLanConfig`, `Locales`, `KeyboardLayoutSets` and
-`NerdFonts`. `RunnableProjectMappings` is an ordered record array (each
+`NerdFonts`; `PublishProject.Projects` is one inside its section. `RunnableProjectMappings` is an ordered record array (each
 record carries its own `Name`) and reads the same way.
 
 Plain hashtables stay plain where order means nothing - a lookup table keyed by machine type
@@ -454,6 +454,80 @@ DockerTimeouts = @{
     StartSeconds   = 180   # Daemon readiness after launching Docker Desktop
     StopSeconds    = 60    # Graceful shutdown before force-cleanup
     CleanupSeconds = 30    # Force-cleanup of Docker-owned processes and WSL distros
+}
+```
+
+### Publish Project
+
+How `Publish-Project` (`pp`), `DotnetPublish` (`dnp`, its `-Part Api`) and `NpmRunBuild` (`nrb`, its `-Part Ui`) build deployment packages: one package folder per profile, holding `{Profile}-api.zip` (the `dotnet publish` output of the API) and `{Profile}-ui.zip` (the npm build output of the UI).
+
+**Key:** `PublishProject` → Hashtable with `Defaults`, `Steps` and `Projects`
+
+- `Defaults` - the settings every project starts from (table below). Hashtables deep-merge per key, so `Configuration.local.psd1` restates only the keys it changes; the list keys replace wholesale.
+- `Projects` - an [ordered list](#ordered-sections) of single-key hashtables, one per project, holding overrides of any `Defaults` key plus the optional `BasePath`. An empty `@{}` takes the defaults. A project missing here still publishes with the defaults when its paths are configured. Merged by `Get-PublishProjectSettings`.
+- `Steps` - the optional steps, each a boolean (`OpenFolder` also `"Ask"`) or a per-machine-type hashtable with a `Default`, resolved by `Resolve-PublishProjectSteps`; `-Skip` / `-Include` override per run.
+
+`Publish-Project <Name>` takes the API folder from `PathTemplates.Projects.<Name>.Api` (else `.Backend`) and the UI folder from `.Ui`. A node nested under a group (`Projects.<Group>.<Name>`) is found by name; `BasePath = "Projects.MyOrg.MyProject"` in the project's entry points at a node of another name, and the `BasePath` of a `ProjectTerminals` entry with that `Name` is the last fallback (`Resolve-PublishProjectPaths`). Without a name, the API is found in the solution around the current folder and the UI under the current git root.
+
+Publish profiles (`Properties\PublishProfiles\<Profile>.pubxml`), `appsettings.<Environment>.json` and the UI's `env\.env.<Profile>` belong to each project and never live in the configuration. API profiles are the `.pubxml` names; a `Ui` run takes its profiles from the `UiProfiles` env files, or from the `build:*` scripts of a UI without env files.
+
+| Key (`Defaults` or a project entry) | Default | What it controls |
+| --- | --- | --- |
+| `OutputRoot` | `"{Desktop}"` | The folder the package folders go into. |
+| `PackageFolder` | `"{Profile}-package"` | The package folder name. Must be a folder inside `OutputRoot` (not empty, not rooted, no `..`): an `All` run empties it before writing. A folder that is or holds the project's sources (the API project, the UI folder, their repository), the user profile, the Desktop or Documents, or that holds a git repository, is refused before anything builds. |
+| `Archive` | `$true` | `$true` writes zips, `$false` writes folders. Any other value is an error. |
+| `ApiName`, `UiName` | `"{Profile}-api"`, `"{Profile}-ui"` | The part names, without extension (`.zip` is added when archiving). One file or folder name, never a path (`\`, `/`, `:` and `..` are refused), so a part is only written inside the package folder. An empty name writes that part straight into the package folder; an `All` run with both empty, or with both resolving to the same name, is refused. |
+| `ZipLayout` | `"Flat"` | `Flat` puts the files at the zip's top level, `Wrapped` under one `ZipRoot` folder. |
+| `ZipRoot` | `"{Profile}-{Part}"` | The top-level folder of a `Wrapped` zip. |
+| `NameTransform` | `"None"` | `None`, `Kebab` (`My Client Test` and `MyClientTest` become `my-client-test`) or `Lower`. Applies to `{Profile}` in the names above only, never to the profile passed to `dotnet publish` or `--mode`. |
+| `DateFormat` | `"yyyy_MM_dd"` | The .NET date format of `{Date}`. |
+| `UiInstall` | `"npm ci"` | The dependency install, run once per run before the first UI build (`npm ci` becomes `npm install` when the UI has no `package-lock.json` or `npm-shrinkwrap.json`). |
+| `UiBuild` | `"npm run build -- --mode {Profile}"` | The UI build command, run through `cmd.exe` in the UI folder. Set in a project's entry, it runs as-is for every profile. A per-profile table is accepted: `@{ Default = "npm run build -- --mode {Profile}"; "my-client-prod" = "npm run build:prod" }`. Without one of the project's own: this default for a UI with env files (a profile without an env file warns and packages the API only), else `npm run build:<Profile>` when that script exists, the only `build*` script, or a menu. |
+| `UiOutput` | `"dist"` | The build output folder, relative to the UI folder unless absolute. It must hold files written by this build: an old output left in place is refused as stale. |
+| `UiProfiles` | `@("env\.env.*", ".env.*")` | Globs of the UI env files that name profiles (`.env.<Profile>`); `.env`, `.env.development`, `.env.local` and `.env.*.local` are never profiles. |
+| `UiExclude` | `@("e2e", "docs")` | Folder names npm discovery never searches (besides `node_modules` and `.git`). |
+| `ApiKeep` | `@("appsettings.json", "appsettings.{Environment}.json")` | Settings files that stay in the API output. Pruning is the only filter of settings files: with the `PruneAppSettings` step off, everything published is packaged. |
+| `ApiPrune` | `@("appsettings*.json")` | Globs of the files deleted from the top of the API output unless `ApiKeep` names them (step `PruneAppSettings`). |
+| `ApiMarker` | `"web.config"` | The file the API output must hold (step `VerifyMarkers`). |
+| `UiMarker` | `"index.html"` | The file the UI output must hold (step `VerifyMarkers`). |
+| `UiRequire` | `@()` | Files the UI build needs, as path templates relative to the UI folder (tokens `{Profile}`, `{Environment}`, `{Project}`, `{Date}` and the path tokens; an unknown token stops the run before anything builds), for example `@("env\.env.{Profile}.local")` for a UI whose build bakes values from an untracked env file. Checked for every selected profile before anything builds (step `UiRequire`): the UI of a profile with a missing file is never built. |
+| `BasePath` | not set | Project entries only: the dot path of the project's node in the machine-specific paths, when its name there differs. |
+
+| Step | Default | What it does |
+| --- | --- | --- |
+| `InstallDependencies` | `$true` | Run `UiInstall` once before the first UI build. A failed install publishes nothing. |
+| `PruneAppSettings` | `$true` | Delete the `ApiPrune` files that `ApiKeep` does not name. |
+| `UiRequire` | `$true` | Check the `UiRequire` files of every selected profile before anything builds. A `Ui` run fails a profile with a missing file, naming the files; an `All` run warns, packages the API only and reports `Ui = Skipped`, `Status = Partial`. When every selected profile lacks its files the dependency install is skipped too. An `Api` run never checks. |
+| `VerifyMarkers` | `$true` | Require `ApiMarker` / `UiMarker`. |
+| `OpenFolder` | `"Ask"` | `"Ask"` prompts after the run, `$true` opens the package folder (their parent when several were written), `$false` never does. |
+
+**Tokens:** `{Profile}` (the profile name; `NameTransform` applies in names), `{Project}` (the configured name, else the `.csproj` or UI folder name), `{Part}` (`api` / `ui`), `{Date}` (`DateFormat`), `{Version}` (in the names only - `OutputRoot`, `PackageFolder`, `ApiName`, `UiName`, `ZipRoot`: the `<Version>` of the API project file for the API part, the `version` of the UI's `package.json` for the UI part; in `OutputRoot` / `PackageFolder` the API version, else the UI version), `{Environment}` (in the names, `ApiKeep`, `ApiMarker`, `UiBuild` and `UiRequire`: the `EnvironmentName` the profile's `.pubxml` sets when the run has an API project, else the profile name - so a `Ui` run uses the profile name), and the path tokens `{Desktop}`, `{Dev}`, `{User}`, `{MachineType}`, `{RepoRoot}`, `{AppData}`. An unknown token, or one without a value on this machine, is an error. `PackageFolder = "{Environment}-package"` names the packages after the environment when the profile names hold spaces or differ from it. In `UiBuild`, `{Profile}` is the real profile name and `{Environment}` the environment, each quoted when it holds a space.
+
+**`{Version}`:** only a `<Version>` in the project file itself counts (read by `Get-PublishPartVersion`), not one in `Directory.Build.props` and not `VersionPrefix`. A part about to be built whose name uses `{Version}` while no version is known fails the profile before anything builds. After a version bump an `Api` or `Ui` re-run leaves the older-named file of that part beside the new one: only an `All` run empties the package folder.
+
+```powershell
+# Configuration.local.psd1
+PublishProject = @{
+    Projects = @(
+        @{ MyProject = @{ UiRequire = @("env\.env.{Profile}.local"); ApiName = "{Profile}-api-{Version}"; UiName = "{Profile}-ui-{Version}" } }
+    )
+}
+```
+
+**Consumer functions:** `Publish-Project`, `DotnetPublish`, `NpmRunBuild` (through `Get-PublishProjectSettings`, `Resolve-PublishProjectSteps`, `Resolve-PublishProjectPaths` and `Get-PublishPathTokens`)
+
+**Example:**
+
+```powershell
+PublishProject = @{
+    Defaults = @{ NameTransform = "Kebab" }                     # Deep-merges: only the keys that change
+    Steps    = @{ OpenFolder = $false }
+    Projects = @(
+        @{ MyProject  = @{} }                                                       # Projects.MyProject.Api / .Ui
+        @{ MyOtherApp = @{ UiBuild = "npm run build:{Profile}" } }                  # A script-per-environment UI
+        @{ MyGrouped  = @{ BasePath = "Projects.MyOrg.MyGrouped" } }                # A node of another name
+        @{ MyLegacy   = @{ Archive = $false; PackageFolder = "{Project}_{Profile}_{Date}"; ApiName = "" } }  # The DotnetPublish folder layout before 3.6.0
+    )
 }
 ```
 
