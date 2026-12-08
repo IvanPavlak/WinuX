@@ -255,6 +255,8 @@ if (Test-StartupStage -Name "Aliases") {
 
 	New-Alias -Name translate -Value Invoke-GoogleTranslate -Force
 
+	New-Alias -Name transcript -Value Get-VideoTranscript -Force
+
 	Complete-StartupStage
 }
 

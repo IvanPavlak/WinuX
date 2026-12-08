@@ -169,6 +169,14 @@ Convert-GlobalVariablesToParameters -FunctionDefinition $definition
 Convert-GlobalVariablesToParameters -FunctionDefinition $definition -GlobalVariables MachineSpecificPaths
 ```
 
+## [ConvertTo-TranscriptText](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/ConvertTo-TranscriptText.ps1)
+
+- **Description:** Pure helper of [Get-VideoTranscript](#get-videotranscript). Takes the `events` of a json3 caption file (parsed with `ConvertFrom-Json -AsHashtable`) and returns the transcript body as lines: paragraphs separated by one empty line, with a `## <title>` heading where a chapter starts (written only for a chapter that has text). A new paragraph starts where a chapter starts, after a pause in speech of `-ParagraphGapSeconds` or more (`0` turns the pause rule off), where the captions mark a change of speaker (a word that starts with `>>`, which is removed from the text), and once the paragraph holds `-ParagraphMaxWords` words: at the next sentence end (`.`, `?` or `!`), or after one and a half times that many words when no sentence end comes. Both caption shapes are read: automatic captions carry one word per segment with its own offset, so the pause is measured between words; manual captions carry a whole line per event, so the pause is measured from the end of one line to the start of the next. Line breaks inside a caption become spaces, events without text are skipped, and `$null` or empty `-Events` give no lines. Reads no configuration: the two paragraph settings are passed in by the caller.
+- **Parameters:** -Events (the `events` array of the json3 file), -Chapters (the `chapters` array of the video metadata, optional), -ParagraphGapSeconds (0 to 3600, default 2), -ParagraphMaxWords (1 to 100000, default 120)
+- **Usage:** `ConvertTo-TranscriptText -Events $captions.events -Chapters $info.chapters`, `ConvertTo-TranscriptText -Events $captions.events -ParagraphGapSeconds 0 -ParagraphMaxWords 80`
+
+**See also:** [Get-VideoTranscript](#get-videotranscript), [Resolve-TranscriptTrack](#resolve-transcripttrack)
+
 ## [Countdown](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Countdown.ps1)
 
 - **Description:** Displays a colored countdown timer, printing one number per second from the given number of seconds down to 1 (zero itself is not printed), with an optional message shown in white before it begins. Counts greater than 3 render in dark cyan and 3 or fewer render in red. Typically used to give a brief pause before destructive operations.
@@ -871,6 +879,84 @@ $after = Get-TerminalTabSnapshot -EnsureVisible
 
 **See also:** [Get-WindowsTerminalTabTitles](#get-windowsterminaltabtitles), [Ensure-DesktopVisible](window.md#ensure-desktopvisible), [Get-WorkspaceOpenDelta](workflow.md#get-workspaceopendelta)
 
+## [Get-TranscriptFileName](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-TranscriptFileName.ps1)
+
+- **Description:** Helper of [Get-VideoTranscript](#get-videotranscript): names the transcript file of a video. Returns the file name (no folder) `<name>_<yyyyMMdd>_<HHmmss>.md`, stamped with the local time of the call. `<name>` is `-Title` made safe for a file name: the characters `\ / : * ? " < > |` and control characters are dropped, whitespace is collapsed to single spaces, dots and spaces are trimmed from both ends and the result is cut to 120 characters. A title with nothing left is replaced by `-Id`, and by `transcript` when that is empty too. A name `-Folder` already holds is never returned: `_2`, `_3` and so on is appended to the stamp until the name is free. A folder that does not exist holds no file, and nothing is created. Reads no configuration.
+- **Parameters:** -Title (the title of the video), -Id (the id of the video, the name when the title has no usable character), -Folder (mandatory: the folder the file is going to be written to)
+- **Usage:** `Get-TranscriptFileName -Title "My Video: Part 1/2?" -Id "VIDEO_ID" -Folder $outputFolder`
+
+**See also:** [Get-VideoTranscript](#get-videotranscript)
+
+## [Get-TranscriptHeader](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-TranscriptHeader.ps1)
+
+- **Description:** Pure helper of [Get-VideoTranscript](#get-videotranscript): builds the header lines of a transcript from the video metadata. Returns the title as a `# ` heading, an empty line, a list that says where the text came from, and a closing empty line. The list holds, in this order and each only when the metadata has it: `- Channel:` (`channel`), `- URL:` (`webpage_url`, else `-Url`; always present), `- Video ID:` (`id`) and `- Uploaded:` (`upload_date`, `yyyyMMdd` in the metadata, written as `yyyy-MM-dd`; a date in any other shape is left out). Reads no configuration.
+- **Parameters:** -Info (mandatory: the parsed video metadata), -Url (the link the command was called with, used when the metadata names none)
+- **Usage:** `Get-TranscriptHeader -Info $info -Url $Url`
+
+**See also:** [Get-VideoTranscript](#get-videotranscript)
+
+## [Get-TranscriptSettings](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-TranscriptSettings.ps1)
+
+- **Description:** Returns the merged [Get-VideoTranscript](#get-videotranscript) settings for one site as a hashtable with exactly five keys: `OutputRoot`, `Language`, `IncludeHeader`, `ParagraphGapSeconds` and `ParagraphMaxWords`. Three layers, later wins, key by key: the built-in defaults (the values `Configuration.psd1` ships: `""`, `"en"`, `$true`, `2`, `120`), the top-level keys of the `Transcript` section, and the site block of that section whose name matches `-Site`. A site block is any hashtable-valued key of the section; its name is compared case-insensitively with the site name the caption tool reports (a `YouTube` block matches the site name `Youtube`), and it may set any of the five settings. A site with no block, and a `$null` or empty `-Site`, get the top-level values. Keys other than the five, and keys set to `$null`, are ignored, and so is an empty value in a site block: a site block overrides a value, it cannot blank one. A non-boolean `IncludeHeader`, an empty `Language`, a `ParagraphGapSeconds` that is not a number from 0 to 3600 and a `ParagraphMaxWords` that is not a whole number from 1 to 100000 throw. In the result `Language` is trimmed, `ParagraphGapSeconds` is a `[double]` and `ParagraphMaxWords` an `[int]`.
+- **Parameters:** -Site (the site name the caption tool reports; `$null` or empty for the top-level values only), -Configuration (defaults to `$global:Configuration`)
+- **Usage:** `Get-TranscriptSettings -Site "Youtube"`, `Get-TranscriptSettings`
+
+**See also:** [Get-VideoTranscript](#get-videotranscript), [Transcript configuration](../configuration/configuration-reference.md#video-transcript)
+
+## [Get-TranscriptStats](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-TranscriptStats.ps1)
+
+- **Description:** Pure helper of [Get-VideoTranscript](#get-videotranscript), for the line that reports the saved file: sums a transcript up as its word count and the length of the video. Returns `<n> words` (`1 word` for one), followed by `, <length>` when `-DurationSeconds` is more than zero: `m:ss` below an hour, `h:mm:ss` from an hour on, fractions of a second dropped. The words are those of the text alone: empty lines and chapter headings (lines that start with `## `) are not counted, so the transcript body is what to pass, not the header. `$null` and empty `-Lines` count as no words. Reads no configuration.
+- **Parameters:** -Lines (the body lines of the transcript), -DurationSeconds (the length of the video in seconds, default 0: left out)
+- **Usage:** `Get-TranscriptStats -Lines $body -DurationSeconds 785`
+
+**See also:** [Get-VideoTranscript](#get-videotranscript), [ConvertTo-TranscriptText](#convertto-transcripttext)
+
+## [Get-TranscriptToolError](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-TranscriptToolError.ps1)
+
+- **Description:** Pure helper of [Get-VideoTranscript](#get-videotranscript): picks the caption tool's own error out of its output. `yt-dlp` reports a failure as a line that starts with `ERROR:` among its progress and warning lines. Returns the last such line of `-Output`, or `-Default` when there is none (the tool failed without saying why, or wrote nothing at all). `-Output` is the captured output of one call, standard error included (`2>&1`): strings and error records are both read as text, and `$null` or empty output gives `-Default`. Reads no configuration.
+- **Parameters:** -Output (the captured output of the caption tool), -Default (mandatory: what to return when the output holds no `ERROR:` line)
+- **Usage:** `Get-TranscriptToolError -Output $toolOutput -Default "yt-dlp exited $LASTEXITCODE"`
+
+**See also:** [Get-VideoTranscript](#get-videotranscript)
+
+## [Get-VideoTranscript](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-VideoTranscript.ps1)
+
+- **Description:** Writes the transcript of a video to a Markdown file, or prints it. Fetches the captions of the video at `-Url` with the external tool `yt-dlp` and turns them into readable Markdown: a header (the title as a `#` heading, then the channel, the link, the video id and the upload date, from [Get-TranscriptHeader](#get-transcriptheader)), a `## <chapter>` heading where the video has chapters, and the text joined into paragraphs by [ConvertTo-TranscriptText](#convertto-transcripttext). By default the transcript is written as UTF-8 to `<title>_<yyyyMMdd>_<HHmmss>.md` in the folder `Transcript.OutputRoot` names (absolute, or relative to the Desktop; the Desktop itself when empty; created when missing) and the run is reported on the console like every other command: the title `[Video Transcript]`, the video with the caption track being fetched, and the path of the saved file with its word count and the length of the video ([Get-TranscriptStats](#get-transcriptstats)). Nothing is output unless `-PassThru` asks for the path of the file. `-Copy` also puts the transcript on the clipboard (with `-Print` too), and `-Open` opens the saved file in its default app, started without this console ([Start-ProcessDetached](application.md#start-processdetached)) so the app logs nothing into the terminal. The name comes from [Get-TranscriptFileName](#get-transcriptfilename), so an existing file is never overwritten: a taken name gets `_2`, `_3` and so on. With `-Print` the transcript lines are the output instead, no file is written and nothing else is reported, so it can be piped. Captions are picked by [Resolve-TranscriptTrack](#resolve-transcripttrack): a manual track in the language is preferred, and the automatic track is used only in the video's own language, never one of the site's machine translations. When the language has no track, nothing is written and the error names the video's own language and the languages that have manual captions. Settings come from the `Transcript` section of the configuration through [Get-TranscriptSettings](#get-transcriptsettings), where a block named after the site overrides the top-level values for that site; `-Language` and `-NoHeader` win over the configuration for one call. Only the json3 caption format (YouTube's) is read, so any other site `yt-dlp` supports works only when it offers captions in that format. One video per call: a link into a playlist gives that one video. Called without `-Url`, the command asks for the link with [Custom-ReadHost](#custom-readhost): when the clipboard holds a link, that link is offered as the default and Enter takes it; otherwise an empty answer is an error. Needs `yt-dlp` on PATH and stops with the install command (`winget install yt-dlp.yt-dlp`) when it is missing. A failure writes an error and returns nothing; when `yt-dlp` itself failed, the error carries its own `ERROR:` line ([Get-TranscriptToolError](#get-transcripttoolerror)).
+- **Parameters:** -Url, -Language, -Print, -NoHeader, -PassThru, -Copy, -Open
+- **Usage:** `Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID`, `Get-VideoTranscript` (asks for the link), `Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID -Print -NoHeader | Set-Clipboard`, `Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID -Language de`, `$file = Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID -PassThru`, `Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID -Copy -Open`
+- **Alias:** `transcript`
+
+`yt-dlp` is called twice per video, both times without downloading the video: once for the metadata, which names the site and so decides the settings, and once for the captions of the track that was picked. Both calls work in a temporary folder that is removed afterwards. The file name is the video title without the characters Windows does not allow in a name, cut to 120 characters; a video without a usable title is named after its id. `yt-dlp` is not part of the base app lists: install it yourself, or add it to your own app list.
+
+| Parameter   | Description                                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-Url`      | Positional. The link of the video. Asked for when it is left out.                                                                                   |
+| `-Language` | The caption language code (for example `en`). Defaults to `Transcript.Language`, or the site block's `Language` when one is set.                    |
+| `-Print`    | Output the transcript lines to the pipeline instead of writing a file.                                                                              |
+| `-NoHeader` | Leave the header (title, channel, link, video id, upload date) out, whatever `Transcript.IncludeHeader` says.                                       |
+| `-PassThru` | Output the path of the saved file as well, for a script. Ignored with `-Print`, which writes no file.                                               |
+| `-Copy`     | Put the transcript on the clipboard as well, with `-Print` too.                                                                                     |
+| `-Open`     | Open the saved file in its default app. Ignored with `-Print`, which writes no file.                                                                |
+
+```powershell
+# Write "<title>_<stamp>.md" to Transcript.OutputRoot (the Desktop by default) and report where it was saved
+Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID
+
+# Put the text alone on the clipboard, no file, with the transcript alias
+transcript https://www.youtube.com/watch?v=VIDEO_ID -Print -NoHeader | Set-Clipboard
+
+# The German captions
+Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID -Language de
+
+# The path of the saved file, for a script
+$file = Get-VideoTranscript https://www.youtube.com/watch?v=VIDEO_ID -PassThru
+
+# Ask for the link (Enter takes a link on the clipboard), copy the text and open the file
+transcript -Copy -Open
+```
+
+**See also:** [Get-TranscriptSettings](#get-transcriptsettings), [Resolve-TranscriptTrack](#resolve-transcripttrack), [ConvertTo-TranscriptText](#convertto-transcripttext), [Get-TranscriptFileName](#get-transcriptfilename), [Get-TranscriptHeader](#get-transcriptheader), [Get-TranscriptStats](#get-transcriptstats), [Get-TranscriptToolError](#get-transcripttoolerror), [Transcript configuration](../configuration/configuration-reference.md#video-transcript)
+
 ## [Get-WindowsTerminalTabTitles](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-WindowsTerminalTabTitles.ps1)
 
 - **Description:** Reads a Windows Terminal window's tab titles through UI Automation - no focus changes, no keystrokes. Enumerates the window's `TabItem` elements and returns their names as a `[string[]]` in tab-strip order, or `$null` - never an empty array - when the tabs cannot be read, so callers can fall back to the legacy Ctrl+Tab cycling it replaces.
@@ -1558,6 +1644,14 @@ if ((Resolve-Selection -ConfirmationMessage "Are you sure you want to delete all
 - **Usage:** `Resolve-Steps -Defaults ([ordered]@{ Docker = $true }) -ConfigSteps $global:Configuration.KillAll.Steps`, `Resolve-Steps -Defaults $defaults -ConfigSteps $configSteps -Skip Docker, Browsers`
 
 **See also:** [Resolve-KillAllSteps](system.md#resolve-killallsteps), [Resolve-SystemThemeSteps](system.md#resolve-systemthemesteps), [Resolve-BootstrapSteps](bootstrap.md#resolve-bootstrapsteps), [Resolve-RunProjectSteps](#resolve-runprojectsteps)
+
+## [Resolve-TranscriptTrack](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-TranscriptTrack.ps1)
+
+- **Description:** Pure helper of [Get-VideoTranscript](#get-videotranscript): picks the caption track of a video for one language. Reads the video metadata the caption tool wrote (parsed with `ConvertFrom-Json -AsHashtable`; it uses `subtitles`, `automatic_captions` and `language`) and decides which track answers `-Language`. First a manual track: the exact language code, then the first code that starts with `<language>-` (a regional track such as `en-US`); the `live_chat` entry is never a track. Otherwise the automatic track, and only when the language is the video's own: an `<language>-orig` track exists (preferred: beside it the plain code can be the site's translation of a regional original, which is often refused), or the metadata's `language` has the same base code. The site's machine translations into other languages are never picked, and a video whose own language is unknown and that has no `-orig` track gets no automatic track. Returns `$null` when no track qualifies (also for `$null` metadata), otherwise a hashtable: `Key` (the track's code as the metadata spells it, which is what the caption tool is asked for), `Automatic` (`$true` for an automatic track, `$false` for a manual one) and `HasJson3` (`$true` when the track is offered in the json3 format, the one format [ConvertTo-TranscriptText](#convertto-transcripttext) reads). Reads no configuration.
+- **Parameters:** -Info (the parsed video metadata), -Language (the wanted language code, for example `en`)
+- **Usage:** `Resolve-TranscriptTrack -Info $info -Language "en"`
+
+**See also:** [Get-VideoTranscript](#get-videotranscript), [ConvertTo-TranscriptText](#convertto-transcripttext)
 
 ## [Resolve-WorkspaceTemplate](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-WorkspaceTemplate.ps1)
 

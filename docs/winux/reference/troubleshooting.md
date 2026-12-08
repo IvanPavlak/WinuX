@@ -1662,6 +1662,22 @@ A listing typed within the first ~300 ms of a new shell prints without icons by 
 
 **Solution:** Put the absolute part of the path in `OutputRoot` and only the folder name in `PackageFolder`, and give at least one part a name of its own (`ApiName` / `UiName`).
 
+## Video Transcript Issues
+
+### transcript Fails With "HTTP Error 429" Or The Site Refuses The Captions
+
+**Problem:** [`Get-VideoTranscript`](../modules/helper.md#get-videotranscript) (alias `transcript`) stops with `Could not fetch the [en] captions` or `Could not read the video`, followed by `yt-dlp`'s own error, often `HTTP Error 429: Too Many Requests`.
+
+**Why it happens:** The site changed what it expects from a client or is throttling this address, and the installed `yt-dlp` is behind. WinuX only formats what `yt-dlp` fetches, so the fix is in the tool.
+
+**Solution:** Update `yt-dlp` and try again a little later. For this site `yt-dlp` may also need a JavaScript runtime on PATH, which `deno` provides. `yt-dlp --list-subs` shows whether `yt-dlp` can reach the captions at all, outside WinuX.
+
+```powershell
+winget upgrade yt-dlp.yt-dlp
+winget install DenoLand.Deno
+yt-dlp --list-subs "https://www.youtube.com/watch?v=VIDEO_ID"
+```
+
 ## Performance Issues
 
 ### Slow Profile Load

@@ -1,5 +1,5 @@
 {
-  "Version": "3.6.0",
+  "Version": "3.7.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -761,6 +761,27 @@
           "Aliases": []
         },
         "DesktopOffset": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "ConvertTo-TranscriptText": {
+      "Module": "Helper",
+      "Parameters": {
+        "Chapters": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Events": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ParagraphGapSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ParagraphMaxWords": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -2294,6 +2315,108 @@
       "Module": "Helper",
       "Parameters": {
         "EnsureVisible": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-TranscriptFileName": {
+      "Module": "Helper",
+      "Parameters": {
+        "Folder": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Id": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Title": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-TranscriptHeader": {
+      "Module": "Helper",
+      "Parameters": {
+        "Info": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Url": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-TranscriptSettings": {
+      "Module": "Helper",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Site": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-TranscriptStats": {
+      "Module": "Helper",
+      "Parameters": {
+        "DurationSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Lines": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-TranscriptToolError": {
+      "Module": "Helper",
+      "Parameters": {
+        "Default": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Output": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-VideoTranscript": {
+      "Module": "Helper",
+      "Parameters": {
+        "Copy": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Language": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "NoHeader": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Open": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "PassThru": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Print": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Url": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -5445,6 +5568,19 @@
         }
       }
     },
+    "Resolve-TranscriptTrack": {
+      "Module": "Helper",
+      "Parameters": {
+        "Info": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Language": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Resolve-UpstreamPathClass": {
       "Module": "Git",
       "Parameters": {
@@ -8376,6 +8512,13 @@
     "TerminalGreeting.Fastfetch",
     "TerminalGreeting.Onefetch",
     "Themes",
+    "Transcript",
+    "Transcript.IncludeHeader",
+    "Transcript.Language",
+    "Transcript.OutputRoot",
+    "Transcript.ParagraphGapSeconds",
+    "Transcript.ParagraphMaxWords",
+    "Transcript.YouTube",
     "Universal",
     "Universal.Browsers",
     "Universal.DbeaverExe",

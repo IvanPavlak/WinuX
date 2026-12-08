@@ -238,6 +238,29 @@ Describe "Vanilla Configuration (empty-by-default contract)" {
 		}
 	}
 
+	Context "Transcript defaults" {
+		It "Should ship the Transcript values matching Get-TranscriptSettings' built-ins" {
+			# Compared with what the function returns for an empty configuration, so a default
+			# changed on one side only fails here.
+			$functions = Join-Path (Get-RepositoryPath).Modules "Helper\Functions"
+			. "$functions\Get-ConfigSetting.ps1"
+			. "$functions\Get-TranscriptSettings.ps1"
+			$builtIn = Get-TranscriptSettings -Configuration @{}
+
+			$builtIn.Keys.Count | Should -Be 5
+			foreach ($key in $builtIn.Keys) {
+				$script:BaseConfig.Transcript.ContainsKey($key) | Should -BeTrue -Because "the base ships $key"
+				$script:BaseConfig.Transcript[$key] | Should -Be $builtIn[$key] -Because "$key is the built-in default"
+			}
+		}
+
+		It "Should ship the YouTube site block empty" {
+			# The block is the worked example of a site override; a value in it would change
+			# what a vanilla install does for one site.
+			$script:BaseConfig.Transcript.YouTube.Count | Should -Be 0
+		}
+	}
+
 	Context "Workspace benchmark opt-in" {
 		# Measurement is opt-in: a vanilla open must print exactly what it printed before the
 		# benchmark existed, so the base ships the key present but disabled.
