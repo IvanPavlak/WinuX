@@ -115,6 +115,10 @@ function Publish-Project {
 	$wantsApi = $Part -in @("All", "Api")
 	$wantsUi = $Part -in @("All", "Ui")
 
+	# The UI build command is configurable (npm by default), so only the API part's tool is
+	# known here.
+	if ($wantsApi) { Confirm-ExternalTool -Name dotnet }
+
 	# ---- Sources ----
 	$apiSearchPath = $null
 	$uiSearchRoot = $null

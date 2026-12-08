@@ -1662,6 +1662,29 @@ A listing typed within the first ~300 ms of a new shell prints without icons by 
 
 **Solution:** Put the absolute part of the path in `OutputRoot` and only the folder name in `PackageFolder`, and give at least one part a name of its own (`ApiName` / `UiName`).
 
+## External Tool Issues
+
+### A Tool Was Installed But The Command Still Cannot Find It
+
+**Problem:** A command asked whether to install a missing tool, the install finished, and the command stopped with `<tool> was installed but this session cannot find it yet`.
+
+**Why it happens:** [`Confirm-ExternalTool`](../modules/application.md#confirm-externaltool) refreshes the session PATH from the registry after an install ([`Update-SessionPath`](../modules/helper.md#update-sessionpath)). An installer that does not write its folder to the Machine or User PATH, or writes it only when it exits later, leaves nothing to pick up.
+
+**Solution:** Open a new terminal and run the command again. If the tool is still not found there, it is not on PATH at all: check with the first line below, and what the catalog would install with the second.
+
+```powershell
+Test-ExternalTool -Name yt-dlp
+Resolve-ExternalToolPackage -Name yt-dlp
+```
+
+### A Missing Tool Is Reported But Never Offered
+
+**Problem:** A command stops with `<tool> is not installed => ...` and does not ask whether to install it.
+
+**Why it happens:** The question is only asked when `ExternalTools.Mode` is `"Ask"`, a person can answer (input is not redirected, the run is not unattended), and the tool has a package id for a package manager that is both in `PackageManagers` and installed. When one of several missing tools cannot be installed, none is offered.
+
+**Solution:** `Resolve-ExternalToolPackage -Name <tool>` shows `CanInstall` and the hint; `(Get-ExternalToolSettings).Mode` shows the mode. Add an id for one of your package managers under [`ExternalTools.Tools`](../configuration/configuration-reference.md#external-tools), or run the install command the message names.
+
 ## Video Transcript Issues
 
 ### transcript Fails With "HTTP Error 429" Or The Site Refuses The Captions

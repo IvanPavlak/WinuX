@@ -19,10 +19,17 @@ BeforeAll {
 	}
 
 	function Open-Docker { }
+
+	# The tool check lives in the Application module and has its own tests; a stand-in here
+	# lets Mock attach without loading it.
+	if (-not (Get-Command Confirm-ExternalTool -ErrorAction SilentlyContinue)) {
+		function Confirm-ExternalTool { param([string[]]$Name, [switch]$PassThru) }
+	}
 }
 
 Describe "DockerWizard" {
 	BeforeEach {
+		Mock Confirm-ExternalTool { $true }
 		$script:dockerDesktopVersionCall = 0
 		$script:dockerDesktopStopCall = 0
 		$script:dockerDesktopStartCall = 0
@@ -42,7 +49,6 @@ Describe "DockerWizard" {
 		Mock Write-LogWarning { }
 		Mock Write-LogError { }
 		Mock Start-Sleep { }
-		Mock Get-Command { [PSCustomObject]@{ Name = 'docker' } } -ParameterFilter { $Name -eq 'docker' }
 		Mock Loading-Spinner {
 			param([switch]$Start, [switch]$Stop, [string]$Label, $Spinner)
 			if ($Start) { [PSCustomObject]@{ Id = 'spinner' } }
@@ -398,5 +404,15 @@ Describe "DockerWizard" {
 		# (plus the initial daemon check before the start is requested)
 		$script:dockerInfoCall | Should -Be 3
 		Should -Invoke Write-LogError -Times 1 -ParameterFilter { $Message -match 'within 6 seconds' }
+	}
+
+	It "asks for docker and reports not started when the tool check fails" {
+		Mock Confirm-ExternalTool { $false }
+
+		$status = DockerWizard -PassThru
+
+		Should -Invoke Confirm-ExternalTool -Times 1 -Exactly -ParameterFilter { @($Name).Count -eq 1 -and $Name[0] -eq "docker" -and $PassThru }
+		$status.Started | Should -BeFalse
+		Should -Invoke Loading-Spinner -Times 0 -Exactly
 	}
 }

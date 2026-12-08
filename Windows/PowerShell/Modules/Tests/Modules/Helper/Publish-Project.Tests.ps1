@@ -51,6 +51,12 @@ BeforeAll {
 			PublishProject = @{ Defaults = $Defaults; Steps = $Steps; Projects = @(@{ MyProject = $Entry }) }
 		}
 	}
+
+	# The tool check lives in the Application module and has its own tests; a stand-in here
+	# lets Mock attach without loading it.
+	if (-not (Get-Command Confirm-ExternalTool -ErrorAction SilentlyContinue)) {
+		function Confirm-ExternalTool { param([string[]]$Name, [switch]$PassThru) }
+	}
 }
 
 AfterAll {
@@ -62,6 +68,7 @@ AfterAll {
 
 Describe "Publish-Project" {
 	BeforeEach {
+		Mock Confirm-ExternalTool { }
 		$script:Work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
 		$script:Desktop = Join-Path $script:Work "Desktop"
 		$script:Temp = Join-Path $script:Work "Temp"
@@ -920,6 +927,24 @@ Describe "Publish-Project" {
 			Publish-Project MyProject -Profile "my-client-test"
 
 			Should -Invoke Start-Process -Times 0 -Exactly
+		}
+	}
+
+	Context "the tool check" {
+		It "Should build nothing when dotnet is missing and the check fails" {
+			# The real check stops the pipeline, which no test can observe: a plain error stands in.
+			Mock Confirm-ExternalTool { throw "tool check stopped the command" }
+
+			{ Publish-Project MyProject -Profile "my-client-test" } | Should -Throw "tool check stopped the command"
+
+			Should -Invoke Confirm-ExternalTool -Times 1 -Exactly -ParameterFilter { @($Name).Count -eq 1 -and $Name[0] -eq "dotnet" }
+			Should -Invoke Invoke-DotnetPublishCommand -Times 0 -Exactly
+		}
+
+		It "Should not ask for dotnet when only the UI is built" {
+			Publish-Project MyProject -Profile "my-client-test" -Part Ui
+
+			Should -Invoke Confirm-ExternalTool -Times 0 -Exactly
 		}
 	}
 }

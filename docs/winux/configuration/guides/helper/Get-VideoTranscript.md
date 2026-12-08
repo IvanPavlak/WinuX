@@ -57,7 +57,7 @@ All of it goes in `Configuration.local.psd1`, at the repository's `Windows/Power
 
 ## Step 1: Install `yt-dlp`
 
-`Get-VideoTranscript` needs `yt-dlp` on PATH and stops with the install command when it is missing. `yt-dlp` is not part of the base app lists, so install it yourself (or add it to your own app list), then open a new terminal so PATH is picked up.
+`Get-VideoTranscript` needs `yt-dlp` on PATH. `yt-dlp` is not part of the base app lists: the first `transcript` call that misses it asks whether to install it now ([Confirm-ExternalTool](../application/Confirm-ExternalTool.md)), installs it on Yes and carries on. To install it up front instead (or where `ExternalTools.Mode` is `"Never"`), run the command below and open a new terminal so PATH is picked up; to have Bootstrap install it, add it to your own app list.
 
 ```powershell
 winget install yt-dlp.yt-dlp

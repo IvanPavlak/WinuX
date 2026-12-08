@@ -25,6 +25,16 @@ Complete-ObsidianWorkspaceLoad -CliPath (Get-ObsidianCliPath) -Vault Obsidian -N
 ```
 
 
+## [Confirm-ExternalTool](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Confirm-ExternalTool.ps1)
+
+- **Description:** Makes sure the external tools a command needs are installed, offering to install the missing ones. A command that needs a tool calls it on a line of its own, first thing: `Confirm-ExternalTool -Name yt-dlp`. When the tool is there, or was installed just now, the call returns nothing and the command carries on; otherwise the reason is logged and the calling command is stopped right there, the way [Test-AdminPrivileges](helper.md#test-adminprivileges) stops one (a `PipelineStoppedException`, which ends the running pipeline without an error record of its own), so the caller writes no `if` and no `return`. Every name that [Test-ExternalTool](#test-externaltool) finds is fine; when all are, nothing is printed. Each missing tool is looked up in the catalog (`ExternalTools.Tools`) by [Resolve-ExternalToolPackage](#resolve-externaltoolpackage). Nothing is installed, each missing tool is reported with its install hint (`<tool> is not installed => <hint>`) and the command stops when `ExternalTools.Mode` is `Never`, when nobody can answer a question ([Test-InteractiveSession](helper.md#test-interactivesession)), or when one of the missing tools cannot be installed from the catalog (no entry, or no id for a package manager that is both in `PackageManagers` and installed). Otherwise one Yes/No question names every missing tool (Enter means No); No reports them the same way. Yes installs them in order with [Invoke-ExternalToolInstall](#invoke-externaltoolinstall), brings the session PATH up to date with [Update-SessionPath](helper.md#update-sessionpath) and checks for each tool again: a tool that is found counts as installed whatever the exit code was, and a tool that is still missing stops the command (after exit code 0 it was installed but this session cannot see it yet; after any other exit code the install failed). Tools are installed at their latest version, never pinned and added to no app list; no elevation is requested. An `ExternalTools` section that cannot be read is reported and stops the command. Stopping the pipeline also stops whatever called the command, so a function that runs as one step of a larger flow passes `-PassThru` and gets `$true` or `$false` back instead.
+- **Parameters:** -Name (one or more executable names), -PassThru (return `$true` or `$false` instead of stopping the caller)
+- **Usage:** `Confirm-ExternalTool -Name yt-dlp`, `Confirm-ExternalTool -Name yt-dlp, ffmpeg`, `if (-not (Confirm-ExternalTool -Name docker -PassThru)) { return $notStarted }`
+
+Meant for a command a user runs. A step that runs unattended (the profile, Bootstrap, a startup task) keeps its own skip or warning: no question can be answered there, so nothing would ever be installed. Used by [Get-VideoTranscript](helper.md#get-videotranscript).
+
+**See also:** [Resolve-ExternalToolPackage](#resolve-externaltoolpackage), [Get-ExternalToolSettings](#get-externaltoolsettings), [Invoke-ExternalToolInstall](#invoke-externaltoolinstall), [ExternalTools configuration](../configuration/configuration-reference.md#external-tools)
+
 ## [ConvertFrom-VSCodeExtensionLine](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/ConvertFrom-VSCodeExtensionLine.ps1)
 
 - **Description:** Parses one line of a VS Code profile's `extensions.txt` into `@{ Id; Version }`. An entry is `publisher.name`, optionally pinned as `publisher.name@1.2.3`; `#` starts a comment, on its own line or after an entry. Returns `$null` for a blank or comment-only line, and `Version` is empty when the entry is unpinned. Used by `Deploy-VSCodeProfiles` (which extensions to install) and `Merge-VSCodeExtensionList` (which lines to keep).
@@ -105,6 +115,16 @@ Enable-ObsidianCli -CreateIfMissing
 Review the captured folder with `git diff` before committing it.
 
 **See also:** [Deploy-VSCodeProfiles](#deploy-vscodeprofiles)
+
+## [Get-ExternalToolSettings](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Get-ExternalToolSettings.ps1)
+
+- **Description:** Returns the `ExternalTools` section of the configuration as a hashtable with exactly two keys. `Mode` is `Ask` (a missing tool is offered for install) or `Never` (a missing tool is only reported); it is compared case-insensitively, returned in that spelling, and is `Ask` when the key or the whole section is absent. `Tools` is the catalog: a hashtable of tool name to its entry (a package id per package manager and an optional `Hint`), empty when the key or the section is absent; an entry that is not a hashtable is left out. Any other `Mode` throws and names the key.
+- **Parameters:** -Configuration (defaults to `$global:Configuration`)
+- **Usage:** `Get-ExternalToolSettings`, `(Get-ExternalToolSettings).Mode`
+
+Read by [Confirm-ExternalTool](#confirm-externaltool) for the mode and by [Resolve-ExternalToolPackage](#resolve-externaltoolpackage) for the catalog.
+
+**See also:** [Confirm-ExternalTool](#confirm-externaltool), [ExternalTools configuration](../configuration/configuration-reference.md#external-tools)
 
 ## [Get-ObsidianCliPath](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Get-ObsidianCliPath.ps1)
 
@@ -386,6 +406,16 @@ Invoke-Browser
 ```
 
 **See also:** [Open-Browser](../modules/application.md)
+
+## [Invoke-ExternalToolInstall](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Invoke-ExternalToolInstall.ps1)
+
+- **Description:** Installs one package with winget, scoop or choco and returns the installer's exit code as an `[int]`. The install runs inline with no time limit, and the installer's own output is written to the host as it comes, so it never becomes the output of the command that asked for the tool. WinGet: `winget install --id <Id> --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity`. Scoop: `scoop install <Id>`. Chocolatey: `choco install <Id> -y`. Always the latest version; nothing is pinned and no app list is touched. No elevation is requested: a package that needs it raises its own prompt. The exit code alone does not say whether the tool is usable (winget returns non-zero for more than failures), so the caller checks for the tool afterwards. Reads no configuration.
+- **Parameters:** -PackageManager (`WinGet`, `Scoop` or `Chocolatey`), -Id (the package id in that package manager)
+- **Usage:** `Invoke-ExternalToolInstall -PackageManager WinGet -Id yt-dlp.yt-dlp`
+
+The only function that starts an installer on behalf of [Confirm-ExternalTool](#confirm-externaltool). The app lists are installed by [Install-WingetApps](#install-wingetapps), [Install-ScoopApps](#install-scoopapps) and [Install-ChocolateyApps](#install-chocolateyapps), which also handle versions and pins.
+
+**See also:** [Confirm-ExternalTool](#confirm-externaltool), [Resolve-ExternalToolPackage](#resolve-externaltoolpackage)
 
 ## [Invoke-ObsidianCli](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Invoke-ObsidianCli.ps1)
 
@@ -755,6 +785,16 @@ The tab is opened with `wt -w <window> new-tab -p <distribution>`, so it relies 
 
 **See also:** [Open-ProjectTerminals](workflow.md#open-projectterminals), [Run-Project](helper.md#run-project), [Resolve-ProjectTerminalTab](helper.md#resolve-projectterminaltab)
 
+## [Resolve-ExternalToolPackage](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Resolve-ExternalToolPackage.ps1)
+
+- **Description:** Finds the package that installs an external tool on this machine, and its install hint. Looks the tool up in the catalog (`ExternalTools.Tools`, through [Get-ExternalToolSettings](#get-externaltoolsettings), name compared case-insensitively) and returns one object: `Name`, `PackageManager`, `Id`, `CanInstall` and `Hint`. The package managers are tried in the order of `PackageManagers`; the first one that has an id in the tool's entry and is itself installed ([Test-ExternalTool](#test-externaltool) on `winget`, `scoop` or `choco`) gives `PackageManager` and `Id`, and `CanInstall` is `$true`. A package manager that is not in `PackageManagers` never installs a tool. `Hint` is the entry's own `Hint` when it has one; otherwise the install command of the resolved manager (`winget install <id>`); otherwise the install command of the first manager with an id, in `PackageManagers` order and then WinGet, Scoop, Chocolatey, even though that manager cannot be used here; otherwise empty. A tool that is not in the catalog returns `CanInstall` `$false` and an empty `Hint`.
+- **Parameters:** -Name (the executable name of the tool), -Configuration (defaults to `$global:Configuration`)
+- **Usage:** `Resolve-ExternalToolPackage -Name yt-dlp`
+
+Read-only: it installs nothing, so it is also the way to see what [Confirm-ExternalTool](#confirm-externaltool) would do for a tool.
+
+**See also:** [Confirm-ExternalTool](#confirm-externaltool), [Get-ExternalToolSettings](#get-externaltoolsettings), [ExternalTools configuration](../configuration/configuration-reference.md#external-tools)
+
 ## [Resolve-VSCodeProfilesConfig](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Resolve-VSCodeProfilesConfig.ps1)
 
 - **Description:** Resolves the `VSCodeProfiles` section into the one hashtable `Deploy-VSCodeProfiles` and `Export-VSCodeProfile` share: `Root`, `Extensions` and `UserData` with `{RepoRoot}`, `{User}` and `{AppData}` expanded, `SettingsSync`, `Prune`, `Entries` (catalogue name to `@{ Name; Target; Source }`, in catalogue order, `Target` defaulting to the name), `Selected` (the machine type's own `Deploy` list, else `Default`, else none) and `Unknown` (selected names the catalogue does not carry). Every key falls back to its default, so the empty base configuration resolves to an empty catalogue.
@@ -1031,6 +1071,16 @@ Test-BrowserGroupAlreadyOpen -Urls $urls -Browser PreferredBrowser -GroupDisplay
 ```
 
 **See also:** [Open-Browser](#open-browser), [Add Browser Group](../configuration/guides/application/add-browser-group.md)
+
+## [Test-ExternalTool](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Test-ExternalTool.ps1)
+
+- **Description:** Tells whether an external program is on PATH. Returns `$true` when `-Name` resolves to a program or a script shim (an application or an external script, such as `scoop.ps1`), `$false` otherwise. A PowerShell function or an alias of the same name does not count: the question is whether the tool is installed. Reads no configuration.
+- **Parameters:** -Name (the executable name, without a path)
+- **Usage:** `Test-ExternalTool -Name yt-dlp`
+
+Used by [Confirm-ExternalTool](#confirm-externaltool) for the tools a command needs and by [Resolve-ExternalToolPackage](#resolve-externaltoolpackage) for the package managers themselves.
+
+**See also:** [Confirm-ExternalTool](#confirm-externaltool)
 
 ## [Test-ProjectAlreadyOpen](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Test-ProjectAlreadyOpen.ps1)
 

@@ -110,6 +110,7 @@ the [Configuration Reference](configuration-reference.md).
 | Section           | Purpose                     | Consumer Function                |
 | ----------------- | --------------------------- | -------------------------------- |
 | `PackageManagers` | Opted-in package managers   | `Resolve-PackageManagers`        |
+| `ExternalTools`   | Tools a command installs on demand: the mode and the catalog | `Confirm-ExternalTool` (via `Get-ExternalToolSettings`, `Resolve-ExternalToolPackage`) |
 | `BootstrapConfig` | Step toggles, personal steps, repository scope, log files, external scripts | `Bootstrap` (via `Resolve-BootstrapSteps`, `Invoke-PersonalSteps`, `Resolve-RepositoryUpdateScope`) |
 
 ### Machine Type Detection

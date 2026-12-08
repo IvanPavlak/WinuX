@@ -23,6 +23,12 @@ BeforeAll {
 	if (-not (Get-Command Write-LogError -ErrorAction SilentlyContinue)) {
 		function Write-LogError { param([string]$Message, $Exception) }
 	}
+
+	# The tool check lives in the Application module and has its own tests; a stand-in here
+	# lets Mock attach without loading it.
+	if (-not (Get-Command Confirm-ExternalTool -ErrorAction SilentlyContinue)) {
+		function Confirm-ExternalTool { param([string[]]$Name, [switch]$PassThru) }
+	}
 	if (-not (Get-Command Custom-ReadHost -ErrorAction SilentlyContinue)) {
 		function Custom-ReadHost { param([string]$PromptMessage) }
 	}
@@ -86,6 +92,7 @@ Describe "Get-VideoTranscript" {
 			}
 		}
 		Mock Write-LogError { }
+		Mock Confirm-ExternalTool { }
 		Mock Write-LogTitle { }
 		Mock Custom-ReadHost { throw "the link was given: nothing may be asked" }
 
@@ -266,10 +273,11 @@ Describe "Get-VideoTranscript" {
 			Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -eq "No video link given" }
 		}
 
-		It "does not ask when yt-dlp is missing" {
-			Mock Get-Command { $null } -ParameterFilter { $Name -eq "yt-dlp" }
+		It "does not ask for the link when the tool check fails" {
+			# The real check stops the pipeline, which no test can observe: a plain error stands in.
+			Mock Confirm-ExternalTool { throw "tool check stopped the command" }
 
-			Get-VideoTranscript | Should -BeNullOrEmpty
+			{ Get-VideoTranscript } | Should -Throw "tool check stopped the command"
 
 			Should -Invoke Custom-ReadHost -Times 0 -Exactly
 		}
@@ -370,14 +378,16 @@ Describe "Get-VideoTranscript" {
 	}
 
 	Context "failures" {
-		It "stops with the install command when yt-dlp is missing" {
-			Mock Get-Command { $null } -ParameterFilter { $Name -eq "yt-dlp" }
+		It "asks for yt-dlp and stops without running it when the tool check fails" {
+			# The real check stops the pipeline, which no test can observe: a plain error stands in.
+			Mock Confirm-ExternalTool { throw "tool check stopped the command" }
 
-			Get-VideoTranscript $script:Url -PassThru | Should -BeNullOrEmpty
+			{ Get-VideoTranscript $script:Url -PassThru } | Should -Throw "tool check stopped the command"
 
+			Should -Invoke Confirm-ExternalTool -Times 1 -Exactly -ParameterFilter { @($Name).Count -eq 1 -and $Name[0] -eq "yt-dlp" }
 			Should -Invoke yt-dlp -Times 0 -Exactly
+			Test-Path -LiteralPath $script:Output | Should -BeFalse
 			Should -Invoke Write-LogSuccess -Times 0 -Exactly
-			Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like "*winget install yt-dlp.yt-dlp*" }
 		}
 
 		It "reports the tool's own error when the video cannot be read" {

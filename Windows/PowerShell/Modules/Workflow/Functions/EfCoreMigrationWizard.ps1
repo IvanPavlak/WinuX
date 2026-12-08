@@ -41,6 +41,8 @@ function EfCoreMigrationWizard {
 	#>
 	Write-LogTitle "EF Core Migration Wizard"
 
+	Confirm-ExternalTool -Name dotnet, dotnet-ef
+
 	# Find solution root
 	$solutionFile = Find-Item -Pattern "*.sln" -SearchTarget "File" -MaxDownwardDepth 5 -MaxUpwardDepth 5 -SearchMessage "[Searching for solution file]" -SuccessMessage "Found solution [{0}] at [{1}]"
 

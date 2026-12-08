@@ -10,5 +10,7 @@ function DotnetBuildAndRun {
 	.EXAMPLE
 		DotnetBuildAndRun
 	#>
+	Confirm-ExternalTool -Name dotnet
+
 	& dotnet build ; dotnet run
 }

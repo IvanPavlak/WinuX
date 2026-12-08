@@ -7,10 +7,17 @@ BeforeAll {
 	. "$FunctionsPath\Docker-Cleanup.ps1"
 
 	function DockerWizard { param([switch]$PassThru) }
+
+	# The tool check lives in the Application module and has its own tests; a stand-in here
+	# lets Mock attach without loading it.
+	if (-not (Get-Command Confirm-ExternalTool -ErrorAction SilentlyContinue)) {
+		function Confirm-ExternalTool { param([string[]]$Name, [switch]$PassThru) }
+	}
 }
 
 Describe "Docker-Cleanup" {
 	BeforeEach {
+		Mock Confirm-ExternalTool { }
 		$global:Configuration = [PSCustomObject]@{
 			DockerCleanupActions = @(
 				@{ Name                = "Delete all volumes";
@@ -28,7 +35,6 @@ Describe "Docker-Cleanup" {
 		Mock Write-LogSuccess { }
 		Mock Write-LogWarning { }
 		Mock Write-LogError { }
-		Mock Get-Command { [PSCustomObject]@{ Name = 'docker' } } -ParameterFilter { $Name -eq 'docker' }
 		Mock Invoke-Expression { $global:LASTEXITCODE = 0 }
 
 		Mock docker {
@@ -394,5 +400,16 @@ Describe "Docker-Cleanup" {
 
 			@($global:DockerCleanupTestCalls | Where-Object { $_ -like 'cmd-*' }) | Should -Be @('cmd-stop', 'cmd-volumes')
 		}
+	}
+
+	It "asks for docker and shows no menu when the tool check fails" {
+		# The real check stops the pipeline, which no test can observe: a plain error stands in.
+		Mock Confirm-ExternalTool { throw "tool check stopped the command" }
+
+		{ Docker-Cleanup } | Should -Throw "tool check stopped the command"
+
+		Should -Invoke Confirm-ExternalTool -Times 1 -Exactly -ParameterFilter { @($Name).Count -eq 1 -and $Name[0] -eq "docker" }
+		Should -Invoke Resolve-Selection -Times 0 -Exactly
+		Should -Invoke Invoke-Expression -Times 0 -Exactly
 	}
 }

@@ -15,10 +15,17 @@ BeforeAll {
 			[switch]$PassThru
 		)
 	}
+
+	# The tool check lives in the Application module and has its own tests; a stand-in here
+	# lets Mock attach without loading it.
+	if (-not (Get-Command Confirm-ExternalTool -ErrorAction SilentlyContinue)) {
+		function Confirm-ExternalTool { param([string[]]$Name, [switch]$PassThru) }
+	}
 }
 
 Describe "Start-Containers" {
 	BeforeEach {
+		Mock Confirm-ExternalTool { $true }
 		$script:composeCalls = @()
 
 		$global:Configuration = [PSCustomObject]@{
@@ -36,7 +43,6 @@ Describe "Start-Containers" {
 		Mock Write-LogSuccess { }
 		Mock Write-LogWarning { }
 		Mock Write-LogError { }
-		Mock Get-Command { [PSCustomObject]@{ Name = 'docker' } } -ParameterFilter { $Name -eq 'docker' }
 		Mock Get-Content { @() }
 		Mock Test-Path { $true }
 
@@ -213,5 +219,14 @@ Describe "Start-Containers" {
 
 		Should -Invoke Write-LogWarning -Times 1 -ParameterFilter { $Message -match 'not running' }
 		$script:composeCalls.Count | Should -Be 0
+	}
+
+	It "asks for docker and starts nothing when the tool check fails" {
+		Mock Confirm-ExternalTool { $false }
+
+		Start-Containers
+
+		Should -Invoke Confirm-ExternalTool -Times 1 -Exactly -ParameterFilter { @($Name).Count -eq 1 -and $Name[0] -eq "docker" -and $PassThru }
+		Should -Invoke DockerWizard -Times 0 -Exactly
 	}
 }

@@ -238,6 +238,40 @@ Describe "Vanilla Configuration (empty-by-default contract)" {
 		}
 	}
 
+	Context "ExternalTools defaults" {
+		It "Should ship Mode matching Get-ExternalToolSettings' built-in" {
+			$helper = Join-Path (Get-RepositoryPath).Modules "Helper\Functions"
+			$application = Join-Path (Get-RepositoryPath).Modules "Application\Functions"
+			. "$helper\Get-ConfigSetting.ps1"
+			. "$application\Get-ExternalToolSettings.ps1"
+
+			$script:BaseConfig.ExternalTools.Mode | Should -Be (Get-ExternalToolSettings -Configuration @{}).Mode
+		}
+
+		It "Should give every catalog entry an id for the base package manager, or a hint" {
+			# The base ships WinGet alone, so an entry without a WinGet id could never be
+			# offered on a vanilla install: it must say how to get the tool instead.
+			$script:BaseConfig.ExternalTools.Tools.Count | Should -BeGreaterThan 0
+			foreach ($tool in $script:BaseConfig.ExternalTools.Tools.Keys) {
+				$entry = $script:BaseConfig.ExternalTools.Tools[$tool]
+				"$($entry.WinGet)$($entry.Hint)" | Should -Not -BeNullOrEmpty -Because "$tool needs a WinGet id or a Hint"
+			}
+		}
+
+		It "Should resolve every catalog entry to an install or a hint" {
+			$helper = Join-Path (Get-RepositoryPath).Modules "Helper\Functions"
+			$application = Join-Path (Get-RepositoryPath).Modules "Application\Functions"
+			. "$helper\Get-ConfigSetting.ps1"
+			. "$application\Get-ExternalToolSettings.ps1"
+			. "$application\Resolve-ExternalToolPackage.ps1"
+
+			foreach ($tool in $script:BaseConfig.ExternalTools.Tools.Keys) {
+				$package = Resolve-ExternalToolPackage -Name $tool -Configuration $script:BaseConfig
+				$package.Hint | Should -Not -BeNullOrEmpty -Because "$tool must tell the user how to get it"
+			}
+		}
+	}
+
 	Context "Transcript defaults" {
 		It "Should ship the Transcript values matching Get-TranscriptSettings' built-ins" {
 			# Compared with what the function returns for an empty configuration, so a default

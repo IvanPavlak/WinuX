@@ -10,5 +10,7 @@ function NpmInstallAndStart {
 	.EXAMPLE
 		NpmInstallAndStart
 	#>
+	Confirm-ExternalTool -Name npm
+
 	npm install; npm start
 }

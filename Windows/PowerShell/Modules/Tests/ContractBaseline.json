@@ -1,5 +1,5 @@
 {
-  "Version": "3.7.0",
+  "Version": "3.8.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -642,6 +642,19 @@
         },
         "WarningMessage": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Confirm-ExternalTool": {
+      "Module": "Application",
+      "Parameters": {
+        "Name": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "PassThru": {
+          "Mandatory": false,
           "Aliases": []
         }
       }
@@ -1786,6 +1799,15 @@
       "Parameters": {
         "MigrationFolderPath": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-ExternalToolSettings": {
+      "Module": "Application",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
           "Aliases": []
         }
       }
@@ -3100,6 +3122,19 @@
           "Aliases": []
         },
         "ProjectFile": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Invoke-ExternalToolInstall": {
+      "Module": "Application",
+      "Parameters": {
+        "Id": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "PackageManager": {
           "Mandatory": true,
           "Aliases": []
         }
@@ -5143,6 +5178,19 @@
         }
       }
     },
+    "Resolve-ExternalToolPackage": {
+      "Module": "Application",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Name": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Resolve-HostingTerminalTab": {
       "Module": "Helper",
       "Parameters": {}
@@ -7140,6 +7188,15 @@
         }
       }
     },
+    "Test-ExternalTool": {
+      "Module": "Application",
+      "Parameters": {
+        "Name": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Test-FancyZonesConfiguration": {
       "Module": "Window",
       "Parameters": {
@@ -7212,6 +7269,10 @@
           "Aliases": []
         }
       }
+    },
+    "Test-InteractiveSession": {
+      "Module": "Helper",
+      "Parameters": {}
     },
     "Test-LogVerbose": {
       "Module": "Logging",
@@ -7699,6 +7760,10 @@
           "Aliases": []
         }
       }
+    },
+    "Update-SessionPath": {
+      "Module": "Helper",
+      "Parameters": {}
     },
     "Update-Win11DebloatVendor": {
       "Module": "Application",
@@ -8382,6 +8447,9 @@
     "DotnetEFVersion",
     "DotnetProjectsSearchPath",
     "ExplorerOptions",
+    "ExternalTools",
+    "ExternalTools.Mode",
+    "ExternalTools.Tools",
     "FancyZonesApplyMethod",
     "FunctionDiscrepancyExclusions",
     "GitConfig",
