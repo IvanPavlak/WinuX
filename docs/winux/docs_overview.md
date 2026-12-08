@@ -152,13 +152,15 @@ The profile (`Microsoft.PowerShell_profile.ps1`) executes this exact sequence. E
 10. Stage Aliases - register aliases
 11. Stage PowerPlan - dot-source System\Functions\{Get-ChassisType, Test-PowerPlan}.ps1, then Test-PowerPlan (chassis type from a per-machine cache)
 12. Stage LogMaintenance - QUEUED
-13. Stage StartupTasks (RepositoryUpdate before 2.12.0) - QUEUED; one PowerShell.OnIdle subscription then runs the queue once the prompt is rendered and the shell
+13. Stage StartupTasks (RepositoryUpdate before 2.12.0) - dot-source Workflow\Functions\{Get-StartupTaskDefinitions,
+    Test-StartupTaskDue, Test-StartupTaskPending, Register-StartupTaskPromptCheck, Invoke-StartupTaskPromptCheck}.ps1, then
+    QUEUED; one PowerShell.OnIdle subscription then runs the queue once the prompt is rendered and the shell
     has been idle ~300 ms: Import-TerminalIcons -RedrawPrompt (Import-Module Terminal-Icons -Global; a torn theme cache file is
     moved aside and the import retried), Invoke-LogMaintenance, Register-StartupTaskPromptCheck (only when a
     TerminalOpen task runs OncePerDay: wraps the prompt so a shell still open the next day runs it at its first
-    prompt), then Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt (every Startup.Tasks entry with the
-    TerminalOpen trigger, inline, each when its Frequency says it is due; no-op while Startup.Tasks is
-    empty). An entry that throws is reported
+    prompt), then - only when Test-StartupTaskPending says a task is due or not valid, so the Workflow module is
+    imported only then - Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt (every Startup.Tasks entry with the
+    TerminalOpen trigger, inline, each when its Frequency says it is due). An entry that throws is reported
     through Write-LogError (console, session log and error log) and the prompt is drawn again (Restore-ShellPrompt)
 ```
 

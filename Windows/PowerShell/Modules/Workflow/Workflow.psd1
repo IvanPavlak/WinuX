@@ -47,6 +47,7 @@
 		'Start-StartupTaskShell',
 		'Test-StartupCondition',
 		'Test-StartupTaskDue',
+		'Test-StartupTaskPending',
 		'Test-TerminalTabsAlreadyOpen',
 		'Wait-StartupTaskResult',
 		'Write-WorkspaceBenchmark'

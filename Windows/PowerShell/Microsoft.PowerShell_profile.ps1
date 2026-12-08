@@ -290,12 +290,25 @@ if (Test-StartupStage -Name "LogMaintenance") {
 # woken from sleep - runs it at its first prompt then. It is registered first: a task whose
 # command asks for Administrator privileges stops the action it runs in, and must not take the
 # prompt check with it.
+#
+# Invoke-StartupTasks lives in the Workflow module, whose import pulls in Helper as well (measured
+# at 1.0-1.7 s), and on most terminals of a day there is nothing to run. So the Workflow functions
+# the check needs are dot-sourced here, like the Helper ones at the top, and the module is imported
+# only when Test-StartupTaskPending says Invoke-StartupTasks has something to do: a task that is
+# due, or a task that is not valid (which it reports in every new terminal). The prompt wrapper
+# Register-StartupTaskPromptCheck installs calls Invoke-StartupTaskPromptCheck, which is why that
+# one rides along too: otherwise the first command typed would pay the import.
 if (Test-StartupStage -Name "StartupTasks") {
+	foreach ($startupTaskFunction in "Get-StartupTaskDefinitions", "Test-StartupTaskDue", "Test-StartupTaskPending", "Register-StartupTaskPromptCheck", "Invoke-StartupTaskPromptCheck") {
+		. (Join-Path $ModulesPath "Workflow\Functions\$startupTaskFunction.ps1")
+	}
 	$deferredStartup.Add(@{
 			Name   = "StartupTasks"
 			Action = {
 				Register-StartupTaskPromptCheck
-				Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt
+				if (Test-StartupTaskPending -Trigger TerminalOpen) {
+					Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt
+				}
 			}
 		})
 	Complete-StartupStage
