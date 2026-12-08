@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-08
+
+### Added
+
+- **A new terminal no longer imports the Workflow module when no startup task has anything to do: `Test-StartupTaskPending`.** The profile's `StartupTasks` stage called `Invoke-StartupTasks -Trigger TerminalOpen` after the first prompt in every new shell, and that call imported the Workflow module and Helper with it (measured at 1.0-1.7 s, during which the shell did not accept typing), although on most terminals of a day no task is due. The stage now dot-sources the five Workflow function files the check needs and calls `Invoke-StartupTasks` only when `Test-StartupTaskPending -Trigger TerminalOpen` returns `$true`: a `Startup.Tasks` entry is not valid (reported in every new terminal, as before), or a valid entry with that trigger is enabled, covers this machine and is due by its own `Frequency`. It decides with `Get-StartupTaskDefinitions` and `Test-StartupTaskDue`, the functions `Invoke-StartupTasks` itself uses, so the two cannot disagree; a shell started to run a startup task never has anything pending. Covered by `Test-StartupTaskPending.Tests.ps1`; documented in the Workflow module reference, a new guide, the docs overview and the subsequent-runs page.
+
 ## [3.8.0] - 2026-12-08
 
 ### Added
@@ -2108,7 +2114,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.8.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.9.0...HEAD
+[3.9.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.8.0...winux/v3.9.0
 [3.8.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.7.0...winux/v3.8.0
 [3.7.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.6.0...winux/v3.7.0
 [3.6.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.2...winux/v3.6.0

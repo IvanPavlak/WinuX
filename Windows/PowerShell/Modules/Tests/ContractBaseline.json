@@ -1,5 +1,5 @@
 {
-  "Version": "3.8.0",
+  "Version": "3.9.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -7523,6 +7523,23 @@
           "Aliases": []
         },
         "StampFile": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Test-StartupTaskPending": {
+      "Module": "Workflow",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Now": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Trigger": {
           "Mandatory": true,
           "Aliases": []
         }

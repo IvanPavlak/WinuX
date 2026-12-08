@@ -159,7 +159,8 @@ Every time you open PowerShell, the profile (`Microsoft.PowerShell_profile.ps1`)
 │     ├─→ Import-TerminalIcons (theme cache repaired)             │
 │     ├─→ Invoke-LogMaintenance                                   │
 │     ├─→ Register-StartupTaskPromptCheck (once-a-day tasks)      │
-│     └─→ Invoke-StartupTasks -Trigger TerminalOpen               │
+│     └─→ Invoke-StartupTasks -Trigger TerminalOpen, only when    │
+│         Test-StartupTaskPending finds a task due or not valid   │
 │         (the startup tasks of a new terminal; none by default)  │
 └─────────────────────────────────────────────────────────────────┘
 ```
