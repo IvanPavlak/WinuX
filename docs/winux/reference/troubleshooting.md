@@ -1734,9 +1734,11 @@ Stage names: `Schema`, `Greeting`, `FastfetchImageLogo`, `OnefetchStyle`, `PSRea
 1. `Core` far above ~400 ms - the two `Import-Module` calls (Logging, Bootstrap) and `Load-PathConfiguration`; a very large `Configuration.local.psd1` shows up here.
 2. `Greeting` far above the fastfetch binary's own time (about 30 ms) - inside a repository it includes onefetch (about 230 ms, inherent to the binary); in Windows Terminal it includes the cell-size query and the sixel logo. `Set-LogLevel Verbose { Show-TerminalGreeting -NoResize }` says which step.
 3. Any stage that suddenly costs 300-500 ms more than its `InShell` column - a function called before the prompt autoloaded a whole module. The profile dot-sources the functions it needs precisely to avoid this; a new call added to the startup path should do the same.
-4. `OhMyPosh` around 150-200 ms - oh-my-posh's own process spawn plus its cached init script; this is the tool's design.
+4. `OhMyPosh` around 150-200 ms - oh-my-posh's own process spawn plus its cached init script; this is the tool's design. Its init line is not cached by WinuX: oh-my-posh keeps each shell's theme under the session id that `init` hands out, so a reused line would draw its default theme.
 
 To time what runs after the first prompt too, `Measure-ShellStartup -IncludeDeferred` runs the deferred queue inline in each child shell (`WINUX_STARTUP_DRAIN=1`; startup tasks as a `-WhatIf` rehearsal) and ends the table with one row per entry of that queue (`Deferred-<Name>`) and one for the first two prompts (`FirstPrompt`), each with its in-shell median from the start where everything ran and no wall time; `-ProfilePath` measures another checkout's profile, for example a worktree.
+
+The profile and the module loaders read their function files from caches under `%LOCALAPPDATA%\WinuX\Cache\<checkout>`, rebuilt whenever their sources change. To rule them out, start one shell without them: `$env:WINUX_NO_MODULE_CACHE = "1"; pwsh`. Deleting the folder is always safe.
 
 **If a stage is not needed at all on a machine**, turn it off in configuration (`TerminalGreeting.*` for the greeting steps, `Logging.Maintenance.Enabled` for the sweep) rather than in the profile.
 

@@ -54,16 +54,10 @@ ModuleName/
 Standard loader pattern - do not modify:
 
 ```powershell
-$ModulesPath = Join-Path -Path $PSScriptRoot -ChildPath "\Functions"
-$Functions = Get-ChildItem -Path (Join-Path $ModulesPath "*.ps1")
-foreach ($Function in $Functions) {
-    . $Function.FullName
-}
-$Functions | ForEach-Object {
-    $FunctionName = $_.BaseName
-    Export-ModuleMember -Function $FunctionName
-}
+. (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath "Helper\Import-FunctionFiles.ps1") -Module $PSScriptRoot
 ```
+
+The shared loader script (`Modules/Helper/Import-FunctionFiles.ps1`) dot-sources every file of the module's `Functions` folder, from one cached bundle when it can, and exports each function. The profile loads the few functions a startup stage needs through the same script: `. $ImportFunctionFiles -Bundle "<Stage>" -From "<Module>" -Function "<Name>", ...`.
 
 ## Function Naming
 

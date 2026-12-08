@@ -38,11 +38,10 @@ ModuleName/
 The `.psm1` loader pattern:
 
 ```powershell
-$ModulesPath = Join-Path -Path $PSScriptRoot -ChildPath "\Functions"
-$Functions = Get-ChildItem -Path (Join-Path $ModulesPath "*.ps1")
-foreach ($Function in $Functions) { . $Function.FullName }
-$Functions | ForEach-Object { Export-ModuleMember -Function $_.BaseName }
+. (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath "Helper\Import-FunctionFiles.ps1") -Module $PSScriptRoot
 ```
+
+The shared loader script dot-sources every file of the module's `Functions` folder (from one cached bundle when it can) and exports each function.
 
 ## Global State
 

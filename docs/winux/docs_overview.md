@@ -128,12 +128,17 @@ decisions behind them, and where the values go. Each module's `README.md` indexe
 
 The profile (`Microsoft.PowerShell_profile.ps1`) executes this exact sequence. Every numbered step from 4 on is a **startup stage**, wrapped in `if (Test-StartupStage -Name "<Stage>") { ...; Complete-StartupStage }` (Helper module), so it is timed on every start (`$WinuXStartupTimings`) and can be left out of one start through `WINUX_STARTUP_SKIP`; `Measure-ShellStartup` (System module) drives the stages to build the strip-then-add-one-at-a-time table (see [Slow Profile Load](reference/troubleshooting.md#slow-profile-load)).
 
+Every group of function files the profile dot-sources (and every module loader's Functions folder) goes through the shared loader script `Modules\Helper\Import-FunctionFiles.ps1`, dot-sourced in one line per module and per stage, which reads them through `Get-FunctionFileBundle` (Helper): one cached bundle file per group, under `%LOCALAPPDATA%\WinuX\Cache\<checkout>\Bundles`, instead of one file at a time (about 7-8 ms each). Below, "dot-source" means "dot-source through a bundle"; `WINUX_NO_MODULE_CACHE=1` loads the files themselves.
+
 ```
 1. Locate Configuration.psd1, resolve the repo from its real path (Get-RepositoryPath), add Modules/ to $env:PSModulePath
-2. Dot-source Helper\Functions\{Test-StartupStage, Complete-StartupStage, Get-ConfigSetting, Test-ConfigValue, Resolve-WorkspaceTemplate, Expand-WorkspaceTemplates, Restore-ShellPrompt}.ps1
+2. Dot-source Helper\Functions\Get-FunctionFileBundle.ps1, then (bundle ProfileCore) Helper\Functions\{Test-StartupStage,
+   Complete-StartupStage, Get-ConfigSetting, Test-ConfigValue, Resolve-WorkspaceTemplate, Expand-WorkspaceTemplates,
+   Restore-ShellPrompt, Get-WinuXCachePath}.ps1
    (the only Helper functions used before the prompt - dot-sourced so the 80+-file Helper module is NOT autoloaded at startup;
-   the two workspace-template functions run inside Load-PathConfiguration's template expansion, and Restore-ShellPrompt lets
-   the deferred work below draw the prompt again without importing Helper from idle time)
+   the two workspace-template functions run inside Load-PathConfiguration's template expansion, Restore-ShellPrompt lets
+   the deferred work below draw the prompt again without importing Helper from idle time, and Get-WinuXCachePath names
+   the cache files)
 3. Stage Core (Required - always runs, always timed)
    ├─ Import Configuration.psd1 → $global:Configuration
    ├─ Import-Module Logging → Import-Module Bootstrap
@@ -150,7 +155,8 @@ The profile (`Microsoft.PowerShell_profile.ps1`) executes this exact sequence. E
    which restores them, runs Import-TerminalIcons (Import-Module Terminal-Icons -Global; a torn theme cache file is moved
    aside and the import retried) and lists - the first listing pays the import, not the shell start
 8. Stage PSReadLineOptions - Initialize-PSReadLine (edit mode, key handlers, history, predictions from Configuration.PSReadLine)
-9. Stage OhMyPosh - . Initialize-OhMyPosh (must stay AFTER PSReadLine: a transient-prompt theme binds Enter, and -EditMode would reset it)
+9. Stage OhMyPosh - . Initialize-OhMyPosh (must stay AFTER PSReadLine: a transient-prompt theme binds Enter, and -EditMode
+   would reset it)
 10. Stage Aliases - register aliases
 11. Stage PowerPlan - dot-source System\Functions\{Get-ChassisType, Test-PowerPlan}.ps1, then Test-PowerPlan (chassis type from a per-machine cache)
 12. Stage LogMaintenance - QUEUED
@@ -167,7 +173,9 @@ The profile (`Microsoft.PowerShell_profile.ps1`) executes this exact sequence. E
     as stage Deferred-<Name>, and the startup tasks run as a -WhatIf rehearsal
 ```
 
-> **Module autoload:** All WinuX modules declare `FunctionsToExport` in their `.psd1` manifests. PowerShell builds an autoload index at startup (no code executed) and imports a module automatically the first time one of its exported functions is called. `Logging` and `Bootstrap` are imported eagerly by the profile (in that order, so Bootstrap and all other modules can log from the start); nothing else is imported before the first prompt - the handful of Helper, Configuration, System and Git functions the profile needs are dot-sourced from their files, because importing a module costs 4-6 ms per function file (Helper and System were measured at 330-500 ms each) and the first autoload adds PowerShell's module discovery on top. The fork-owned `Custom` module autoloads the same way via its `FunctionsToExport` (which the fork maintains, one entry per Custom function; empty on a pure-upstream setup). `Start-Logging`/`Stop-Logging` live in the `Logging` module (moved out of `Helper`).
+The caches under `%LOCALAPPDATA%\WinuX\Cache\<checkout>` (the function bundles) are derived from the checkout's files and keyed on them, so they rebuild themselves after any change; nothing there is committed, and deleting the folder is always safe. `WINUX_NO_MODULE_CACHE=1` turns them off for a shell.
+
+> **Module autoload:** All WinuX modules declare `FunctionsToExport` in their `.psd1` manifests. PowerShell builds an autoload index at startup (no code executed) and imports a module automatically the first time one of its exported functions is called. `Logging` and `Bootstrap` are imported eagerly by the profile (in that order, so Bootstrap and all other modules can log from the start); nothing else is imported before the first prompt - the handful of Helper, Configuration, System and Git functions the profile needs are dot-sourced from their files, because importing a module costs 4-6 ms per function file (Helper and System were measured at 330-500 ms each) and the first autoload adds PowerShell's module discovery on top. When a module is imported, its loader reads its Functions folder through one cached bundle (`Get-FunctionFileBundle`), which cuts most of that per-file cost. The fork-owned `Custom` module autoloads the same way via its `FunctionsToExport` (which the fork maintains, one entry per Custom function; empty on a pure-upstream setup). `Start-Logging`/`Stop-Logging` live in the `Logging` module (moved out of `Helper`).
 
 ---
 ## Bootstrap Execution Flow
