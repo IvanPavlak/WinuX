@@ -146,7 +146,9 @@ The profile (`Microsoft.PowerShell_profile.ps1`) executes this exact sequence. E
 5. Stage Greeting - dot-source the System greeting files (orchestrator, three steps, settings resolver, onefetch restyler,
    and the three image-logo functions the all-hosts fastfetch wrapper calls) + Git\Functions\Test-GitRepository.ps1, then Show-TerminalGreeting -NoResize
 6. Stage PSReadLine - Import-Module PSReadLine (console host only)
-7. Stage Terminal-Icons - QUEUED for after the first prompt (see step 12)
+7. Stage Terminal-Icons - Register-TerminalIconsLazyImport: ls, dir and gci point at Invoke-TerminalIconsFirstListing,
+   which restores them, runs Import-TerminalIcons (Import-Module Terminal-Icons -Global; a torn theme cache file is moved
+   aside and the import retried) and lists - the first listing pays the import, not the shell start
 8. Stage PSReadLineOptions - Initialize-PSReadLine (edit mode, key handlers, history, predictions from Configuration.PSReadLine)
 9. Stage OhMyPosh - . Initialize-OhMyPosh (must stay AFTER PSReadLine: a transient-prompt theme binds Enter, and -EditMode would reset it)
 10. Stage Aliases - register aliases
@@ -155,8 +157,7 @@ The profile (`Microsoft.PowerShell_profile.ps1`) executes this exact sequence. E
 13. Stage StartupTasks (RepositoryUpdate before 2.12.0) - dot-source Workflow\Functions\{Get-StartupTaskDefinitions,
     Test-StartupTaskDue, Test-StartupTaskPending, Register-StartupTaskPromptCheck, Invoke-StartupTaskPromptCheck}.ps1, then
     QUEUED; one PowerShell.OnIdle subscription then runs the queue once the prompt is rendered and the shell
-    has been idle ~300 ms: Import-TerminalIcons -RedrawPrompt (Import-Module Terminal-Icons -Global; a torn theme cache file is
-    moved aside and the import retried), Invoke-LogMaintenance, Register-StartupTaskPromptCheck (only when a
+    has been idle ~300 ms: Invoke-LogMaintenance, Register-StartupTaskPromptCheck (only when a
     TerminalOpen task runs OncePerDay: wraps the prompt so a shell still open the next day runs it at its first
     prompt), then - only when Test-StartupTaskPending says a task is due or not valid, so the Workflow module is
     imported only then - Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt (every Startup.Tasks entry with the

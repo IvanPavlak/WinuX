@@ -1,4 +1,4 @@
-﻿@{
+@{
 	ModuleVersion     = "1.0"
 	Author            = "Ivan Pavlak"
 	Description       = ""
@@ -40,6 +40,7 @@
 		'Invoke-ShellStartupSample',
 		'Invoke-TerminateWindowsTerminalTabsExit',
 		'Invoke-TerminateWindowsTerminalTabsIncludeCurrentCleanup',
+		'Invoke-TerminalIconsFirstListing',
 		'Kill-All',
 		'List-Drives',
 		'Measure-ShellStartup',
@@ -48,6 +49,7 @@
 		'New-WSLSymbolicLink',
 		'Read-ShellStartupTrace',
 		'Rebuild-IconCache',
+		'Register-TerminalIconsLazyImport',
 		'Reload-PowerShellProfile',
 		'Reload-WinuXModules',
 		'Remove-VirtualDesktops',

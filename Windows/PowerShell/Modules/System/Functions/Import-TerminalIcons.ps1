@@ -5,11 +5,12 @@ function Import-TerminalIcons {
 		file is what stops the import.
 
 	.DESCRIPTION
-		Terminal-Icons draws the file and folder glyphs in directory listings. The profile queues
-		this function as the startup stage Terminal-Icons, run after the first prompt from the
-		one PowerShell.OnIdle event, because the import was measured at 165-400 ms and the icons
-		are only needed once something is listed. -Global, because the queue runs in a scope of
-		its own.
+		Terminal-Icons draws the file and folder glyphs in directory listings. The profile does not
+		import it at shell start: its startup stage Terminal-Icons points the listing aliases at
+		Invoke-TerminalIconsFirstListing (Register-TerminalIconsLazyImport), which calls this
+		function on the first listing, because the import was measured at 165-400 ms and the icons
+		are only needed once something is listed. -Global, because the caller is a scope of its
+		own.
 
 		Import-Module Terminal-Icons -Global is the whole happy path. When it throws,
 		Repair-TerminalIconsThemeCache probes the module's theme cache - a file torn by two shells

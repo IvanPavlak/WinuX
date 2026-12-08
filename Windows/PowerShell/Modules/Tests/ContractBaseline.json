@@ -1,5 +1,5 @@
 {
-  "Version": "3.10.0",
+  "Version": "3.11.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -3671,6 +3671,10 @@
         }
       }
     },
+    "Invoke-TerminalIconsFirstListing": {
+      "Module": "System",
+      "Parameters": {}
+    },
     "Invoke-TerminateWindowsTerminalTabsExit": {
       "Module": "System",
       "Parameters": {}
@@ -4812,6 +4816,19 @@
     "Register-StartupTaskPromptCheck": {
       "Module": "Workflow",
       "Parameters": {}
+    },
+    "Register-TerminalIconsLazyImport": {
+      "Module": "System",
+      "Parameters": {
+        "AliasName": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ImportFile": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Reload-PowerShellProfile": {
       "Module": "System",

@@ -1578,15 +1578,15 @@ Repair-TerminalIconsThemeCache      # moves the torn file aside
 Import-TerminalIcons                # loads the module
 ```
 
-A listing typed within the first ~300 ms of a new shell prints without icons by design (the import waits until the prompt has been idle); every later one has them. If `Get-Module -ListAvailable Terminal-Icons` finds nothing, the module is not installed: `Install-PowerShellModules` installs it.
+Since the profile imports Terminal-Icons on the first listing (`Register-TerminalIconsLazyImport`), the first `ls`, `dir` or `gci` of a shell takes the import time (165-400 ms) and already shows the icons; `Get-ChildItem` typed in full before any of them shows none yet. If `Get-Module -ListAvailable Terminal-Icons` finds nothing, the module is not installed: `Install-PowerShellModules` installs it.
 
 ### A Red Deferred Startup Failure Line Under The First Prompt
 
-**Problem:** A new shell prints `=> Deferred startup [Terminal-Icons] failed => ...` (or `[LogMaintenance]`, `[StartupTasks]`) in red right after the first prompt, and the prompt is drawn again under it.
+**Problem:** A new shell prints `=> Deferred startup [LogMaintenance] failed => ...` (or `[StartupTasks]`) in red right after the first prompt, and the prompt is drawn again under it.
 
-**Why it happens:** The three startup stages that run after the first prompt - the Terminal-Icons import, the log maintenance and the startup tasks of a newly opened terminal (the automatic repository update among them) - are queued and run by one `PowerShell.OnIdle` event. An entry that throws is reported this way instead of being swallowed, so a stage that stopped working is noticed at once rather than weeks later.
+**Why it happens:** The two startup stages that run after the first prompt - the log maintenance and the startup tasks of a newly opened terminal (the automatic repository update among them) - are queued and run by one `PowerShell.OnIdle` event. An entry that throws is reported this way instead of being swallowed, so a stage that stopped working is noticed at once rather than weeks later.
 
-**Solution:** The line carries the exception; the session log (`Logs\Session_<date>_<time>_<pid>.log`) has it under `[ERROR]`, and `Logs\Errors.log` adds the stack trace. Run the stage by hand to reproduce it: `Import-TerminalIcons`, `Invoke-LogMaintenance` or `Invoke-StartupTasks -Trigger TerminalOpen` (one task, whatever its frequency says: `Invoke-StartupTask <Name> -Force`). To start one shell without the stage: `$env:WINUX_STARTUP_SKIP = "Terminal-Icons"; pwsh` (see [Slow Profile Load](#slow-profile-load) for the stage names).
+**Solution:** The line carries the exception; the session log (`Logs\Session_<date>_<time>_<pid>.log`) has it under `[ERROR]`, and `Logs\Errors.log` adds the stack trace. Run the stage by hand to reproduce it: `Invoke-LogMaintenance` or `Invoke-StartupTasks -Trigger TerminalOpen` (one task, whatever its frequency says: `Invoke-StartupTask <Name> -Force`). To start one shell without the stage: `$env:WINUX_STARTUP_SKIP = "StartupTasks"; pwsh` (see [Slow Profile Load](#slow-profile-load) for the stage names).
 
 ### A Terminal Tab Ignores Typing And Ctrl+C
 
