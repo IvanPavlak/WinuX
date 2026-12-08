@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-08
+
+### Added
+
+- **`Measure-ShellStartup -IncludeDeferred` times a shell start until typing is accepted, and `-ProfilePath` measures another checkout's profile.** A child started with `-Command` exits before `PowerShell.OnIdle` fires, so the work the profile queues for after the first prompt was never timed. With `-IncludeDeferred` (also on `Invoke-ShellStartupSample`) the child gets `WINUX_STARTUP_DRAIN=1`: the profile runs the deferred queue inline, each entry timed as a `Deferred-<Name>` stage, the startup tasks run as a `-WhatIf` rehearsal so a sample never starts a real task, and the prompt is drawn twice (stage `FirstPrompt`) before the child exits. The table of `Measure-ShellStartup` then ends with one row per deferred entry and one for the prompts: their in-shell medians from the start where everything ran (the full start, in `Cumulative` mode the last row), with no wall time, since no configuration leaves them out one at a time. `-ProfilePath` starts the child with `-NoProfile` and dot-sources the all-hosts `profile.ps1` beside the given file and then the file itself, for example a worktree's copy. Without the switches both functions behave as before. Covered by `Measure-ShellStartup.Tests.ps1`; documented in the System module reference, the profile startup sequence and Slow Profile Load in Troubleshooting.
+
 ## [3.9.0] - 2026-12-08
 
 ### Added
@@ -2114,7 +2120,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.9.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.10.0...HEAD
+[3.10.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.9.0...winux/v3.10.0
 [3.9.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.8.0...winux/v3.9.0
 [3.8.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.7.0...winux/v3.8.0
 [3.7.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.6.0...winux/v3.7.0

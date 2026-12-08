@@ -1736,6 +1736,8 @@ Stage names: `Schema`, `Greeting`, `FastfetchImageLogo`, `OnefetchStyle`, `PSRea
 3. Any stage that suddenly costs 300-500 ms more than its `InShell` column - a function called before the prompt autoloaded a whole module. The profile dot-sources the functions it needs precisely to avoid this; a new call added to the startup path should do the same.
 4. `OhMyPosh` around 150-200 ms - oh-my-posh's own process spawn plus its cached init script; this is the tool's design.
 
+To time what runs after the first prompt too, `Measure-ShellStartup -IncludeDeferred` runs the deferred queue inline in each child shell (`WINUX_STARTUP_DRAIN=1`; startup tasks as a `-WhatIf` rehearsal) and ends the table with one row per entry of that queue (`Deferred-<Name>`) and one for the first two prompts (`FirstPrompt`), each with its in-shell median from the start where everything ran and no wall time; `-ProfilePath` measures another checkout's profile, for example a worktree.
+
 **If a stage is not needed at all on a machine**, turn it off in configuration (`TerminalGreeting.*` for the greeting steps, `Logging.Maintenance.Enabled` for the sweep) rather than in the profile.
 
 ### A Full Test Run Is Suddenly Slower
