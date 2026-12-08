@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-08
+
+### Added
+
+- **Terminal-Icons is imported on the first listing of a shell instead of right after its first prompt: `Register-TerminalIconsLazyImport` and `Invoke-TerminalIconsFirstListing`.** The import (measured at 165-400 ms) ran from the first idle moment of every new shell and held up typing for that long, although the icons are only needed once something is listed. The profile's `Terminal-Icons` stage now points `ls`, `dir` and `gci` (and so the profile's `l`) at `Invoke-TerminalIconsFirstListing`, which restores the aliases exactly as they were, imports the module through `Import-TerminalIcons` (with its theme cache repair) and lists, so the first listing already has its icons. `Get-ChildItem` itself is never redirected, so module code that lists files never pays the import. The differences: the first listing of a shell takes the import time, a listing typed as `Get-ChildItem` in full before any alias was used shows no icons yet, and until the first listing `ls` completes no parameters. Covered by `Register-TerminalIconsLazyImport.Tests.ps1` and `Invoke-TerminalIconsFirstListing.Tests.ps1`; documented in the System module reference, two new guides, the profile startup sequence, the subsequent-runs page and Troubleshooting.
+
 ## [3.10.0] - 2026-12-08
 
 ### Added
@@ -2120,7 +2126,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.10.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.11.0...HEAD
+[3.11.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.10.0...winux/v3.11.0
 [3.10.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.9.0...winux/v3.10.0
 [3.9.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.8.0...winux/v3.9.0
 [3.8.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.7.0...winux/v3.8.0

@@ -477,11 +477,11 @@ Get-WinGetPinnedIds -AppId "Git.Git", "Microsoft.PowerToys"
 
 ## [Import-TerminalIcons](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Import-TerminalIcons.ps1)
 
-- **Description:** Imports `Terminal-Icons` into the global session state - the file and folder glyphs in directory listings - and heals the module's own theme cache when that is what stops the import. The profile queues it as the startup stage `Terminal-Icons`, run after the first prompt from the `PowerShell.OnIdle` queue (the import measured at 165-400 ms, and the icons are only needed once something is listed). Returns `$false` with a Debug line when the module is not installed. When `Import-Module` throws, [Repair-TerminalIconsThemeCache](#repair-terminaliconsthemecache) probes the cache and the import runs again, up to three attempts in all. It retries whether or not this shell moved anything: when several shells start together, another may have moved the torn file aside first or may still be rewriting the cache. A repair this shell made is reported with a success line; a late success without one is only a Debug line; when every attempt fails the error is logged with `Write-LogError` (console, session log and error log) and `$false` returned, so a shell without icons always leaves a trace. `-RedrawPrompt` draws the prompt again through [Restore-ShellPrompt](helper.md#restore-shellprompt) when something was printed, since from the idle-time queue the prompt is already on screen.
+- **Description:** Imports `Terminal-Icons` into the global session state - the file and folder glyphs in directory listings - and heals the module's own theme cache when that is what stops the import. The profile does not import it at shell start: its startup stage `Terminal-Icons` only points `ls`, `dir` and `gci` at [Invoke-TerminalIconsFirstListing](#invoke-terminaliconsfirstlisting) through [Register-TerminalIconsLazyImport](#register-terminaliconslazyimport), so the first listing pays for the import (measured at 165-400 ms) and a shell that lists nothing never does. Returns `$false` with a Debug line when the module is not installed. When `Import-Module` throws, [Repair-TerminalIconsThemeCache](#repair-terminaliconsthemecache) probes the cache and the import runs again, up to three attempts in all. It retries whether or not this shell moved anything: when several shells start together, another may have moved the torn file aside first or may still be rewriting the cache. A repair this shell made is reported with a success line; a late success without one is only a Debug line; when every attempt fails the error is logged with `Write-LogError` (console, session log and error log) and `$false` returned, so a shell without icons always leaves a trace. `-RedrawPrompt` draws the prompt again through [Restore-ShellPrompt](helper.md#restore-shellprompt) when something was printed, since from the idle-time queue the prompt is already on screen.
 - **Parameters:** -RedrawPrompt
-- **Usage:** `Import-TerminalIcons`, `Import-TerminalIcons -RedrawPrompt` (what the profile runs)
+- **Usage:** `Import-TerminalIcons`, `Import-TerminalIcons -RedrawPrompt`
 
-**See also:** [Repair-TerminalIconsThemeCache](#repair-terminaliconsthemecache), [Restore-ShellPrompt](helper.md#restore-shellprompt), [Install-PowerShellModules](application.md#install-powershellmodules)
+**See also:** [Invoke-TerminalIconsFirstListing](#invoke-terminaliconsfirstlisting), [Repair-TerminalIconsThemeCache](#repair-terminaliconsthemecache), [Restore-ShellPrompt](helper.md#restore-shellprompt), [Install-PowerShellModules](application.md#install-powershellmodules)
 
 
 ## [Initialize-OhMyPosh](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Initialize-OhMyPosh.ps1)
@@ -662,6 +662,14 @@ Invoke-PackageManagerCommand -PackageManager WinGet -Arguments "pin", "add", "--
 **See also:** [Measure-ShellStartup](#measure-shellstartup), [Read-ShellStartupTrace](#read-shellstartuptrace)
 
 
+## [Invoke-TerminalIconsFirstListing](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Invoke-TerminalIconsFirstListing.ps1)
+
+- **Description:** The stand-in [Register-TerminalIconsLazyImport](#register-terminaliconslazyimport) points `ls`, `dir` and `gci` at. On the first listing of a shell it takes the saved state from `$global:WinuXTerminalIconsLazy` and clears it, points every alias back at its saved definition with its saved options, dot-sources the saved function files and calls [Import-TerminalIcons](#import-terminalicons). Then it passes its arguments and any pipeline input on to `Get-ChildItem` unchanged, so the listing behaves exactly as the alias would have (parameters, dynamic FileSystem parameters and pipeline input included) and already shows the icons. The aliases are restored before the import, so a failed import leaves the shell without the stand-in: Import-TerminalIcons reports the failure, the listing still runs, and the next listing does not try again. With no saved state (a stale alias) it only lists.
+- **Usage:** `ls -Force` (the first listing of a shell, through an alias)
+
+**See also:** [Register-TerminalIconsLazyImport](#register-terminaliconslazyimport), [Import-TerminalIcons](#import-terminalicons)
+
+
 ## [Invoke-TerminateWindowsTerminalTabsExit](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Invoke-TerminateWindowsTerminalTabsExit.ps1)
 
 - **Description:** Executes the scriptable exit seam used by `Terminate-WindowsTerminalTabs` during `-IncludeCurrent` cleanup. Invokes the configured script-scoped exit action when a test seam is present, otherwise releases stuck keyboard modifiers (via `Reset-KeyboardModifiers`, when available) and exits the current process cleanly with code `0`.
@@ -834,6 +842,15 @@ Rebuild-IconCache
 ```
 
 **See also:** [Configuration: Machine Types](../configuration/machine-types.md)
+
+## [Register-TerminalIconsLazyImport](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Register-TerminalIconsLazyImport.ps1)
+
+- **Description:** Makes the first listing of a shell import `Terminal-Icons` instead of the shell start, which saves the import (measured at 165-400 ms) on every shell that lists nothing. The profile's `Terminal-Icons` stage calls it: it saves the definition and options of each listing alias (`ls`, `dir` and `gci` by default) in `$global:WinuXTerminalIconsLazy` and points them at [Invoke-TerminalIconsFirstListing](#invoke-terminaliconsfirstlisting), which restores them, imports the module and lists. Aliases defined on top of these (the profile's `l`, which points at `ls`) follow along. Only the aliases are redirected, never `Get-ChildItem` itself: module code and scripts that call `Get-ChildItem` by name never trigger the import, and a listing typed as `Get-ChildItem` in full before any alias was used shows no icons yet. Nothing is registered when Terminal-Icons is already imported, and an alias that already points at the stand-in (a profile reload before the first listing) is saved as `Get-ChildItem`, so restoring it never leaves the stand-in behind.
+- **Parameters:** -ImportFile, -AliasName
+- **Usage:** `Register-TerminalIconsLazyImport -ImportFile (Join-Path $functions "Import-TerminalIcons.ps1")`
+
+**See also:** [Invoke-TerminalIconsFirstListing](#invoke-terminaliconsfirstlisting), [Import-TerminalIcons](#import-terminalicons)
+
 
 ## [Reload-PowerShellProfile](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Reload-PowerShellProfile.ps1)
 

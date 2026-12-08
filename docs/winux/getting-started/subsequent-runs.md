@@ -142,7 +142,7 @@ Every time you open PowerShell, the profile (`Microsoft.PowerShell_profile.ps1`)
 │  4. Stage Greeting   → Clear, fastfetch (image logo in WT /     │
 │                        WezTerm), onefetch inside a repository   │
 │  5. Stage PSReadLine → Import-Module PSReadLine                 │
-│  6. Stage Terminal-Icons → queued for after the first prompt    │
+│  6. Stage Terminal-Icons → imported on the first ls/dir/gci     │
 │  7. Stage PSReadLineOptions → history, predictions, key binds   │
 │  8. Stage OhMyPosh   → Initialize-OhMyPosh (prompt theme)       │
 │  9. Stage Aliases                                               │
@@ -156,7 +156,6 @@ Every time you open PowerShell, the profile (`Microsoft.PowerShell_profile.ps1`)
 │                                                                 │
 │  ── first prompt ──                                             │
 │  13. PowerShell.OnIdle (once, ~300 ms after the prompt)         │
-│     ├─→ Import-TerminalIcons (theme cache repaired)             │
 │     ├─→ Invoke-LogMaintenance                                   │
 │     ├─→ Register-StartupTaskPromptCheck (once-a-day tasks)      │
 │     └─→ Invoke-StartupTasks -Trigger TerminalOpen, only when    │
@@ -169,7 +168,7 @@ Every time you open PowerShell, the profile (`Microsoft.PowerShell_profile.ps1`)
 > WinuX modules are **not imported at startup**. Each `.psd1` manifest declares `FunctionsToExport`, enabling PowerShell autoload. A module loads automatically - and silently - the first time one of its exported functions is called; this includes the fork-owned `Custom` module, whose `FunctionsToExport` the fork maintains (empty on a pure-upstream setup). Only `Logging` and `Bootstrap` (imported explicitly by the profile, in that order) are in memory at the first prompt. The few Helper, Configuration, System and Git functions the profile itself needs are dot-sourced from their files, because importing a whole module costs 4-6 ms per function file (Helper and System were measured at 330-500 ms each); the module's own copy replaces the dot-sourced one the first time the module autoloads.
 
 > [!NOTE]
-> `Terminal-Icons`, the log maintenance and the startup tasks of a newly opened terminal run after the first prompt, from a one-shot `PowerShell.OnIdle` event. The only visible difference is a directory listing typed within the first ~300 ms of a new shell, which prints without icons - and, in a shell where a startup task with the `TerminalOpen` trigger is due (`Startup.Tasks`, empty by default), what the task prints below the prompt, with typing held until it is done. The automatic repository update is such a task: on the one shell a day where it runs, its compact summary is printed below the prompt. A shell that stays open into the next day runs its once-a-day tasks at its first prompt after the day starts (the task's `DayStartHour`, default 06:00), the output printed just above that prompt. An entry of the queue that throws is reported with one red line under the prompt (and in the session and error logs), and the prompt is drawn again under it.
+> The log maintenance and the startup tasks of a newly opened terminal run after the first prompt, from a one-shot `PowerShell.OnIdle` event, and `Terminal-Icons` is imported by the first `ls`, `dir` or `gci` of the shell. The visible differences are that first listing, which takes the import time (165-400 ms) and already shows the icons, a `Get-ChildItem` typed in full before any of them, which shows no icons yet - and, in a shell where a startup task with the `TerminalOpen` trigger is due (`Startup.Tasks`, empty by default), what the task prints below the prompt, with typing held until it is done. The automatic repository update is such a task: on the one shell a day where it runs, its compact summary is printed below the prompt. A shell that stays open into the next day runs its once-a-day tasks at its first prompt after the day starts (the task's `DayStartHour`, default 06:00), the output printed just above that prompt. An entry of the queue that throws is reported with one red line under the prompt (and in the session and error logs), and the prompt is drawn again under it.
 >
 > The stage is named `StartupTasks` (it was `RepositoryUpdate` before 2.12.0, which is the name to replace in a `WINUX_STARTUP_SKIP` list).
 

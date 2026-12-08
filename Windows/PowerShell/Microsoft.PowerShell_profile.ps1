@@ -48,8 +48,7 @@ if (-not (Test-Path $ModulesPath)) {
 # same reason: Load-PathConfiguration expands the workspace templates (and the Schema stage reads
 # the result) before the first prompt. Restore-ShellPrompt rides along so the work queued for after
 # the prompt (below) can draw the prompt again without importing Helper from idle time: the
-# Terminal-Icons import, the startup tasks' -RedrawPrompt and the deferred-failure report all
-# call it.
+# startup tasks' -RedrawPrompt and the deferred-failure report call it.
 foreach ($stageFunction in "Test-StartupStage", "Complete-StartupStage", "Get-ConfigSetting", "Test-ConfigValue", "Resolve-WorkspaceTemplate", "Expand-WorkspaceTemplates", "Restore-ShellPrompt") {
 	. (Join-Path $ModulesPath "Helper\Functions\$stageFunction.ps1")
 }
@@ -149,30 +148,26 @@ if (Test-StartupStage -Name "PSReadLine") {
 # one failing never stops the next, and reports a failure under the stage's name.
 $deferredStartup = [System.Collections.Generic.List[hashtable]]::new()
 
-# Import the Terminal-Icons module (if installed) for displaying icons in the console. Deferred:
-# the import was measured at 165-400 ms and the icons are only needed once something is listed, so
-# it runs after the prompt, through Import-TerminalIcons (System): Import-Module -Global, because
-# the OnIdle action is a scope of its own, plus the repair of the module's own theme cache when a
-# torn cache file is what stops the import (two shells importing at the same instant race on the
-# module's rewrite of that cache, and until the file is moved aside every import fails). Its three
-# function files are dot-sourced inside the action, so the stage still costs nothing before the
-# prompt and the System module is not autoloaded for them. Their paths are resolved HERE and
-# captured by GetNewClosure, never read from $ModulesPath inside the action: Reload-PowerShellProfile
-# dot-sources this file from a System module function, so a plain scriptblock created here binds to
-# that module's session state, where $ModulesPath is the loader's own System\Functions. The one
-# observable difference is a listing typed within the first ~300 ms of a new shell, which prints
-# without icons; every later one has them.
+# Import the Terminal-Icons module (if installed) for displaying icons in the console - on the first
+# listing, not at startup. The import was measured at 165-400 ms and the icons are only needed once
+# something is listed, and imported at the first OnIdle it held up typing in every new shell for
+# that long. Register-TerminalIconsLazyImport points the listing aliases (ls, dir, gci - and so `l`)
+# at Invoke-TerminalIconsFirstListing, which restores them, imports the module through
+# Import-TerminalIcons (System: Import-Module -Global, plus the repair of the module's theme cache
+# when a torn cache file is what stops the import - two shells importing at the same instant race on
+# the module's rewrite of that cache) and then lists, so the first listing already has its icons.
+# Get-ChildItem itself is never redirected, so module code that lists files never pays the import;
+# the accepted difference is a listing typed as `Get-ChildItem` in full before any alias was used,
+# which shows no icons yet. The five function files are dot-sourced (the three the import needs only
+# when the first listing runs), so the System module is not autoloaded for them, and their paths are
+# resolved HERE rather than when the listing runs: Reload-PowerShellProfile dot-sources this file
+# from a System module function, where $ModulesPath is the loader's own System\Functions.
 if (Test-StartupStage -Name "Terminal-Icons") {
-	$terminalIconsFiles = @("Import-TerminalIcons", "Repair-TerminalIconsThemeCache", "Test-TerminalIconsCacheFile" | ForEach-Object { Join-Path $ModulesPath "System\Functions\$_.ps1" })
-	$deferredStartup.Add(@{
-			Name   = "Terminal-Icons"
-			Action = {
-				foreach ($iconsFunction in $terminalIconsFiles) {
-					. $iconsFunction
-				}
-				$null = Import-TerminalIcons -RedrawPrompt
-			}.GetNewClosure()
-		})
+	foreach ($lazyIconsFunction in "Register-TerminalIconsLazyImport", "Invoke-TerminalIconsFirstListing") {
+		. (Join-Path $ModulesPath "System\Functions\$lazyIconsFunction.ps1")
+	}
+	$iconsImportFiles = @("Import-TerminalIcons", "Repair-TerminalIconsThemeCache", "Test-TerminalIconsCacheFile").ForEach({ Join-Path $ModulesPath "System\Functions\$_.ps1" })
+	Register-TerminalIconsLazyImport -ImportFile $iconsImportFiles
 	Complete-StartupStage
 }
 
@@ -271,7 +266,7 @@ if (Test-StartupStage -Name "PowerPlan") {
 }
 
 # Background log maintenance - prunes session logs and stale test-run artifacts at most once per
-# Configuration.Logging.Maintenance.IntervalHours. Deferred like Terminal-Icons above. On
+# Configuration.Logging.Maintenance.IntervalHours. Deferred to the first idle moment after the prompt. On
 # already-swept days the fired action hits the stamp-file check inside Invoke-LogMaintenance and
 # returns in ~1ms.
 if (Test-StartupStage -Name "LogMaintenance") {
