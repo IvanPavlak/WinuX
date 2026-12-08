@@ -1,5 +1,5 @@
 {
-  "Version": "3.9.0",
+  "Version": "3.10.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -3481,6 +3481,14 @@
           "Mandatory": false,
           "Aliases": []
         },
+        "IncludeDeferred": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ProfilePath": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Skip": {
           "Mandatory": false,
           "Aliases": []
@@ -3907,11 +3915,19 @@
     "Measure-ShellStartup": {
       "Module": "System",
       "Parameters": {
+        "IncludeDeferred": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Mode": {
           "Mandatory": false,
           "Aliases": []
         },
         "PassThru": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ProfilePath": {
           "Mandatory": false,
           "Aliases": []
         },

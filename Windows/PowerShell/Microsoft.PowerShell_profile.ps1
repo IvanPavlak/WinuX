@@ -304,10 +304,12 @@ if (Test-StartupStage -Name "StartupTasks") {
 	}
 	$deferredStartup.Add(@{
 			Name   = "StartupTasks"
+			# Under WINUX_STARTUP_DRAIN (Measure-ShellStartup -IncludeDeferred) the tasks run as a
+			# rehearsal: the same definitions and due checks are timed, but no task is started.
 			Action = {
 				Register-StartupTaskPromptCheck
 				if (Test-StartupTaskPending -Trigger TerminalOpen) {
-					Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt
+					Invoke-StartupTasks -Trigger TerminalOpen -RedrawPrompt -WhatIf:($env:WINUX_STARTUP_DRAIN -eq "1")
 				}
 			}
 		})
@@ -335,7 +337,25 @@ if (Test-StartupStage -Name "StartupTasks") {
 # caller itself - so the shell's main thread polls forever, PSReadLine never reads another key
 # and the tab ignores typing and Ctrl+C. The queue is taken and cleared first, so even an event
 # that slipped in before the trigger count ran out finds nothing to run.
-if ($deferredStartup.Count -gt 0) {
+#
+# WINUX_STARTUP_DRAIN=1 (set by Measure-ShellStartup -IncludeDeferred) runs the queue inline here
+# instead, each entry timed as a Deferred-<Name> stage, and registers no subscription: a measuring
+# child exits with -Command before OnIdle could fire, and the queue is part of the time until the
+# shell accepts typing.
+if ($deferredStartup.Count -gt 0 -and $env:WINUX_STARTUP_DRAIN -eq "1") {
+	foreach ($deferredEntry in $deferredStartup) {
+		$null = Test-StartupStage -Name "Deferred-$($deferredEntry.Name)" -Required
+		try {
+			# Pipeline output is dropped, as the event system drops it in the OnIdle action.
+			$null = & $deferredEntry.Action
+		}
+		catch {
+			Write-LogError "Deferred startup [$($deferredEntry.Name)] failed => $($_.Exception.Message)" -Exception $_
+		}
+		Complete-StartupStage
+	}
+}
+elseif ($deferredStartup.Count -gt 0) {
 	$global:WinuXDeferredStartup = $deferredStartup
 	Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -SupportEvent -MaxTriggerCount 1 -Action {
 		$deferredQueue = $global:WinuXDeferredStartup

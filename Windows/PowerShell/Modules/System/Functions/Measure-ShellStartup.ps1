@@ -51,8 +51,21 @@ function Measure-ShellStartup {
 		The stages to walk, in the order to add them. Defaults to every guarded stage in profile
 		order. Narrow it to re-measure a few stages quickly.
 
+	.PARAMETER IncludeDeferred
+		Time each start until the shell accepts typing: the deferred startup queue runs inline and the
+		prompt is drawn twice before the child exits (see Invoke-ShellStartupSample). Without it a
+		sample ends where the profile returns, before the work queued for after the prompt. The
+		table then ends with one row per deferred entry (Deferred-<Name>) and one for the prompts
+		(FirstPrompt): their in-shell medians from the start where everything ran, with no wall
+		time, since no configuration leaves them out one at a time.
+
+	.PARAMETER ProfilePath
+		Measure this host profile (and the all-hosts profile.ps1 beside it) instead of the deployed
+		one - a worktree's copy, for example.
+
 	.PARAMETER PassThru
 		Also return the rows as objects (Configuration, Runs, Min, Median, Max, Delta, InShell).
+		The Deferred-<Name> and FirstPrompt rows of -IncludeDeferred carry Runs and InShell only.
 
 	.OUTPUTS
 		Nothing, or with -PassThru one [pscustomobject] per configuration.
@@ -64,6 +77,10 @@ function Measure-ShellStartup {
 	.EXAMPLE
 		Measure-ShellStartup -Mode Isolated -Runs 3
 		Full start, then the full start minus each stage in turn, 3 runs each.
+
+	.EXAMPLE
+		Measure-ShellStartup -Mode Isolated -IncludeDeferred -ProfilePath C:\MyRepo\Windows\PowerShell\Microsoft.PowerShell_profile.ps1
+		A checkout's profile, each start timed until typing is accepted.
 
 	.EXAMPLE
 		Measure-ShellStartup -Stages Greeting, FastfetchImageLogo -PassThru
@@ -86,6 +103,13 @@ function Measure-ShellStartup {
 			"Schema", "Greeting", "FastfetchImageLogo", "OnefetchStyle", "PSReadLine", "Terminal-Icons",
 			"PSReadLineOptions", "OhMyPosh", "Aliases", "PowerPlan", "LogMaintenance", "StartupTasks"
 		),
+
+		[Parameter()]
+		[switch]$IncludeDeferred,
+
+		[Parameter()]
+		[ValidateNotNullOrEmpty()]
+		[string]$ProfilePath,
 
 		[Parameter()]
 		[switch]$PassThru
@@ -118,13 +142,18 @@ function Measure-ShellStartup {
 	$totalRuns = $plan.Count * $Runs
 	Write-LogStep " $Mode => $($plan.Count) configuration(s), $Runs run(s) each: $totalRuns shell starts. The screen is redrawn by every child; the table follows at the end."
 
+	# Options every non-bare child gets.
+	$sampleOptions = @{}
+	if ($IncludeDeferred) { $sampleOptions.IncludeDeferred = $true }
+	if ($ProfilePath) { $sampleOptions.ProfilePath = $ProfilePath }
+
 	# Measure. Each row keeps its wall-time samples and, per stage, the in-shell samples.
 	$rows = [System.Collections.Generic.List[object]]::new()
 	foreach ($entry in $plan) {
 		$wall = [System.Collections.Generic.List[double]]::new()
 		$inShell = @{}
 		for ($run = 1; $run -le $Runs; $run++) {
-			$sample = if ($entry.Bare) { Invoke-ShellStartupSample -Bare } else { Invoke-ShellStartupSample -Skip $entry.Skip }
+			$sample = if ($entry.Bare) { Invoke-ShellStartupSample -Bare } else { Invoke-ShellStartupSample -Skip $entry.Skip @sampleOptions }
 			$wall.Add([double]$sample.Milliseconds)
 			foreach ($name in $sample.Stages.Keys) {
 				if (-not $inShell.ContainsKey($name)) { $inShell[$name] = [System.Collections.Generic.List[double]]::new() }
@@ -181,6 +210,29 @@ function Measure-ShellStartup {
 		$previousMedian = $rowMedian
 	}
 
+	# With -IncludeDeferred the child also traces what runs after the profile returns: every entry
+	# of the deferred queue as Deferred-<Name>, and the first two prompts as FirstPrompt. No
+	# configuration skips them one at a time, so they get no wall time of their own: each is one
+	# more row holding its in-shell median, read from the row where everything ran (the full
+	# start; in Cumulative mode the last row). The queue entries come first, by name, then the
+	# prompts.
+	if ($IncludeDeferred -and $rows.Count -gt 0) {
+		$fullRow = if ($Mode -eq "Isolated") { $rows[0] } else { $rows[$rows.Count - 1] }
+		$afterProfile = @($fullRow.InShell.Keys | Where-Object { $_ -like "Deferred-*" } | Sort-Object)
+		if ($fullRow.InShell.ContainsKey("FirstPrompt")) { $afterProfile += "FirstPrompt" }
+		foreach ($name in $afterProfile) {
+			$results.Add([pscustomobject]@{
+					Configuration = $name
+					Runs          = $fullRow.InShell[$name].Count
+					Min           = $null
+					Median        = $null
+					Max           = $null
+					Delta         = $null
+					InShell       = [math]::Round((& $median $fullRow.InShell[$name]), 0)
+				})
+		}
+	}
+
 	$invariant = [cultureinfo]::InvariantCulture
 	$header = "{0,-24} {1,5} {2,8} {3,8} {4,8} {5,8} {6,8}" -f "Configuration", "Runs", "Min", "Median", "Max", "Delta", "InShell"
 	Write-LogStep " $header"
@@ -191,6 +243,9 @@ function Measure-ShellStartup {
 		Write-LogStep " $line" -NoLeadingNewline
 	}
 	Write-LogStep " All values in milliseconds. Delta => $(if ($Mode -eq 'Cumulative') { 'median minus the previous row: what the added stage costs in wall time' } else { 'median minus the full start: negative is what skipping the stage saves' }). InShell => the stage's own median as the profile measured it."
+	if ($IncludeDeferred) {
+		Write-LogStep " Deferred-<Name> and FirstPrompt => what ran after the profile returned, from the $(if ($Mode -eq 'Cumulative') { 'last row' } else { 'full start' }): the deferred queue and the first two prompts. In-shell time only." -NoLeadingNewline
+	}
 
 	if ($PassThru) { return $results }
 }

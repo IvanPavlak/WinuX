@@ -24,7 +24,7 @@ Describe "Measure-ShellStartup" {
 		# ran (the 10 missing per stage is the harness's own overhead, as in reality).
 		$script:launches = [System.Collections.Generic.List[object]]::new()
 		Mock Invoke-ShellStartupSample {
-			$script:launches.Add([pscustomobject]@{ Skip = $Skip; Bare = [bool]$Bare })
+			$script:launches.Add([pscustomobject]@{ Skip = $Skip; Bare = [bool]$Bare; IncludeDeferred = [bool]$IncludeDeferred; ProfilePath = $ProfilePath })
 			if ($Bare) { return [pscustomobject]@{ Milliseconds = 200; Stages = @{} } }
 
 			$skipped = @("$Skip" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -33,6 +33,13 @@ Describe "Measure-ShellStartup" {
 
 			$stages = @{ Core = 390 }
 			foreach ($name in $ran) { $stages[$name] = 90 }
+			# A child told to drain the deferred queue also traces what runs after the profile:
+			# the queue entries (the startup tasks' one only when that stage ran) and the prompts.
+			if ($IncludeDeferred) {
+				$stages["Deferred-LogMaintenance"] = 10
+				if ($ran -contains "OhMyPosh") { $stages["Deferred-StartupTasks"] = 60 }
+				$stages["FirstPrompt"] = 270
+			}
 			return [pscustomobject]@{ Milliseconds = 400 + 100 * $ran.Count; Stages = $stages }
 		}
 
@@ -85,7 +92,7 @@ Describe "Measure-ShellStartup" {
 			# (or still calls by an old name, like RepositoryUpdate) is skipped by nothing and
 			# measured as zero.
 			$profilePath = Join-Path (Get-RepositoryPath).PowerShell "Microsoft.PowerShell_profile.ps1"
-			$guarded = @([regex]::Matches((Get-Content -LiteralPath $profilePath -Raw), 'Test-StartupStage\s+-Name\s+"([^"]+)"') |
+			$guarded = @([regex]::Matches((Get-Content -LiteralPath $profilePath -Raw), 'Test-StartupStage\s+-Name\s+"([^"$]+)"') |
 					ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne 'Core' })
 
 			$rows = @(Measure-ShellStartup -Runs 1 -PassThru)
@@ -118,6 +125,81 @@ Describe "Measure-ShellStartup" {
 			$rows[1].Median | Should -Be 600
 			$rows[1].Delta | Should -Be -100
 			$rows[1].InShell | Should -Be 90
+		}
+	}
+
+	Context "IncludeDeferred and ProfilePath" {
+		It "passes both to every child that loads a profile, and neither to the bare start" {
+			$null = Measure-ShellStartup -Runs 1 -Stages Schema -IncludeDeferred -ProfilePath "C:\MyRepo\profile.ps1"
+
+			$script:launches[0].Bare | Should -BeTrue
+			$script:launches[0].IncludeDeferred | Should -BeFalse
+			$script:launches[0].ProfilePath | Should -BeNullOrEmpty
+			foreach ($launch in @($script:launches | Select-Object -Skip 1)) {
+				$launch.IncludeDeferred | Should -BeTrue
+				$launch.ProfilePath | Should -Be "C:\MyRepo\profile.ps1"
+			}
+		}
+
+		It "passes neither when they are not given" {
+			$null = Measure-ShellStartup -Mode Isolated -Runs 1 -Stages Schema
+
+			@($script:launches | Where-Object { $_.IncludeDeferred -or $_.ProfilePath }).Count | Should -Be 0
+		}
+
+		It "ends the Isolated table with the deferred entries by name and then the prompts, from the full start" {
+			$rows = @(Measure-ShellStartup -Mode Isolated -Runs 3 -Stages Schema, Greeting, OhMyPosh -IncludeDeferred -PassThru)
+
+			@($rows | ForEach-Object Configuration) | Should -Be @("full", "- Schema", "- Greeting", "- OhMyPosh", "Deferred-LogMaintenance", "Deferred-StartupTasks", "FirstPrompt")
+			$rows[4].InShell | Should -Be 10
+			$rows[5].InShell | Should -Be 60
+			$rows[6].InShell | Should -Be 270
+			$rows[5].Runs | Should -Be 3
+		}
+
+		It "gives those rows no wall time and no delta" {
+			$rows = @(Measure-ShellStartup -Mode Isolated -Runs 1 -Stages Schema, OhMyPosh -IncludeDeferred -PassThru | Where-Object { $_.Configuration -match '^(Deferred-|FirstPrompt)' })
+
+			$rows.Count | Should -Be 3
+			foreach ($row in $rows) {
+				$row.Min | Should -BeNullOrEmpty
+				$row.Median | Should -BeNullOrEmpty
+				$row.Max | Should -BeNullOrEmpty
+				$row.Delta | Should -BeNullOrEmpty
+			}
+		}
+
+		It "reads them from the last row in Cumulative mode, where every stage ran" {
+			# Deferred-StartupTasks is traced only by a child whose last stage ran: the Core row
+			# and the rows before the last stage do not have it.
+			$rows = @(Measure-ShellStartup -Runs 2 -Stages Schema, Greeting, OhMyPosh -IncludeDeferred -PassThru)
+
+			@($rows | ForEach-Object Configuration) | Should -Be @("bare (-NoProfile)", "Core", "+ Schema", "+ Greeting", "+ OhMyPosh", "Deferred-LogMaintenance", "Deferred-StartupTasks", "FirstPrompt")
+			$rows[6].InShell | Should -Be 60
+			$rows[6].Runs | Should -Be 2
+		}
+
+		It "leaves out an entry the full start did not trace" {
+			Mock Invoke-ShellStartupSample {
+				return [pscustomobject]@{ Milliseconds = 500; Stages = @{ Core = 390; "Deferred-LogMaintenance" = 10; FirstPrompt = 270 } }
+			}
+
+			$rows = @(Measure-ShellStartup -Mode Isolated -Runs 1 -Stages Schema, Greeting -IncludeDeferred -PassThru)
+
+			@($rows | ForEach-Object Configuration) | Should -Be @("full", "- Schema", "- Greeting", "Deferred-LogMaintenance", "FirstPrompt")
+		}
+
+		It "adds no such rows without -IncludeDeferred" {
+			$rows = @(Measure-ShellStartup -Mode Isolated -Runs 1 -Stages Schema, Greeting, OhMyPosh -PassThru)
+
+			@($rows | Where-Object { $_.Configuration -match '^(Deferred-|FirstPrompt)' }).Count | Should -Be 0
+		}
+
+		It "prints the rows and says what they are" {
+			$null = Measure-ShellStartup -Mode Isolated -Runs 1 -Stages Schema, OhMyPosh -IncludeDeferred
+
+			Should -Invoke Write-LogStep -Times 3 -ParameterFilter { $Message -match "^\s+(Deferred-LogMaintenance|Deferred-StartupTasks|FirstPrompt)\s" }
+			Should -Invoke Write-LogStep -Times 1 -ParameterFilter { $Message -match "what ran after the profile returned" }
 		}
 	}
 
