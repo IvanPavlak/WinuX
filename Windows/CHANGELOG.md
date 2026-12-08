@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-08
+
+### Added
+
+- **Module loaders and the profile read one cached bundle per group of function files instead of dot-sourcing each file: `Get-FunctionFileBundle` and `Get-WinuXCachePath`.** Each dot-sourced file costs about 7-8 ms whatever its size, so a module of 80 files loads several times faster from one joined file. Every module loader and every group of function files the profile dot-sources is now one line that dot-sources the shared loader script `Modules\Helper\Import-FunctionFiles.ps1` (`-Module $PSScriptRoot` for a module: every file of its `Functions` folder, each exported; `-Bundle <name> -From <module> -Function <names>` for a startup stage), so no loader repeats the listing, dot-sourcing and export. The script reads the files through `Get-FunctionFileBundle` (Helper), which returns the bundle at `%LOCALAPPDATA%\WinuX\Cache\<checkout>\Bundles\<Name>.ps1` (named by `Get-WinuXCachePath`) when it can and the files themselves otherwise. The bundle's first line is a SHA256 key of the files' paths, sizes and write times, so any change rebuilds it; `$PSScriptRoot` is replaced with each file's own folder, a bundle that does not parse is never used, and every write is atomic. Nothing generated is committed, deleting the cache folder is always safe, and `WINUX_NO_MODULE_CACHE=1` loads the files themselves for one shell (error positions, breakpoints and code coverage then name the real files). Covered by `Get-FunctionFileBundle.Tests.ps1`, `Get-WinuXCachePath.Tests.ps1` and `Import-FunctionFiles.Tests.ps1`; documented in the Helper module reference, two new guides, the profile startup sequence and Slow Profile Load in Troubleshooting.
+
 ## [3.11.0] - 2026-12-08
 
 ### Added
@@ -2126,7 +2132,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.11.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.0...HEAD
+[3.12.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.11.0...winux/v3.12.0
 [3.11.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.10.0...winux/v3.11.0
 [3.10.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.9.0...winux/v3.10.0
 [3.9.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.8.0...winux/v3.9.0

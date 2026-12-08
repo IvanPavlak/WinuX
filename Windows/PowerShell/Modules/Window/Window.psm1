@@ -19,15 +19,6 @@ if (([System.Management.Automation.PSTypeName]'WindowModule.Native').Type) {
 # Module-scoped state (delays, tolerances, caches) - see WindowModuleState.ps1.
 . (Join-Path -Path $PSScriptRoot -ChildPath "WindowModuleState.ps1")
 
-$ModulesPath = Join-Path -Path $PSScriptRoot -ChildPath "\Functions"
-
-$Functions = Get-ChildItem -Path (Join-Path $ModulesPath "*.ps1")
-
-foreach ($Function in $Functions) {
-	. $Function.FullName
-}
-
-$Functions | ForEach-Object {
-	$FunctionName = $_.BaseName
-	Export-ModuleMember -Function $FunctionName
-}
+# Every file of the Functions folder, each exported - through the loader all modules share
+# (Helper\Import-FunctionFiles.ps1), which reads them from one cached bundle when it can.
+. (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath "Helper\Import-FunctionFiles.ps1") -Module $PSScriptRoot

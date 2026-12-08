@@ -1,5 +1,5 @@
 {
-  "Version": "3.11.0",
+  "Version": "3.12.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -1934,6 +1934,27 @@
         }
       }
     },
+    "Get-FunctionFileBundle": {
+      "Module": "Helper",
+      "Parameters": {
+        "CacheRoot": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "File": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Name": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Source": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Get-InsetWindowBounds": {
       "Module": "Window",
       "Parameters": {
@@ -2608,6 +2629,23 @@
       "Parameters": {
         "AppId": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-WinuXCachePath": {
+      "Module": "Helper",
+      "Parameters": {
+        "Name": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Root": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Source": {
+          "Mandatory": false,
           "Aliases": []
         }
       }

@@ -48,10 +48,18 @@ if (-not (Test-Path $ModulesPath)) {
 # same reason: Load-PathConfiguration expands the workspace templates (and the Schema stage reads
 # the result) before the first prompt. Restore-ShellPrompt rides along so the work queued for after
 # the prompt (below) can draw the prompt again without importing Helper from idle time: the
-# startup tasks' -RedrawPrompt and the deferred-failure report call it.
-foreach ($stageFunction in "Test-StartupStage", "Complete-StartupStage", "Get-ConfigSetting", "Test-ConfigValue", "Resolve-WorkspaceTemplate", "Expand-WorkspaceTemplates", "Restore-ShellPrompt") {
-	. (Join-Path $ModulesPath "Helper\Functions\$stageFunction.ps1")
-}
+# startup tasks' -RedrawPrompt and the deferred-failure report call it. Get-WinuXCachePath rides
+# along: it names the cache files.
+#
+# Every group of function files the profile dot-sources goes through the loader the modules use
+# too (Helper\Import-FunctionFiles.ps1): one line per stage, -From naming the module the files are
+# in. It reads them from one cached bundle per group instead of one file at a time (about 7-8 ms
+# each; Get-FunctionFileBundle, Helper) and from the files themselves when the cache cannot be used
+# (or WINUX_NO_MODULE_CACHE is 1), so the profile works without it. One bundle per stage keeps each
+# stage's cost in its own stage, and a skipped stage loads nothing. The loader is read once, as a
+# script block: dot-sourcing its file again in every stage would cost a file load each time.
+$ImportFunctionFiles = (Get-Command -Name (Join-Path $ModulesPath "Helper\Import-FunctionFiles.ps1")).ScriptBlock
+. $ImportFunctionFiles -Bundle "ProfileCore" -From "Helper" -Function "Test-StartupStage", "Complete-StartupStage", "Get-ConfigSetting", "Test-ConfigValue", "Resolve-WorkspaceTemplate", "Expand-WorkspaceTemplates", "Restore-ShellPrompt", "Get-WinuXCachePath"
 $null = Test-StartupStage -Name "Core" -Required
 
 try {
@@ -98,9 +106,7 @@ Complete-StartupStage
 # warnings are muted during the Bootstrap import above. Dot-sourced with its one helper so the
 # check does not autoload the Configuration module before the prompt.
 if (Test-StartupStage -Name "Schema") {
-	foreach ($schemaFunction in "Test-ConfigurationKeyPath", "Test-ConfigurationSchema") {
-		. (Join-Path $ModulesPath "Configuration\Functions\$schemaFunction.ps1")
-	}
+	. $ImportFunctionFiles -Bundle "ProfileSchema" -From "Configuration" -Function "Test-ConfigurationKeyPath", "Test-ConfigurationSchema"
 	Test-ConfigurationSchema -WarningAction Continue
 	Complete-StartupStage
 }
@@ -122,10 +128,8 @@ if (Test-StartupStage -Name "Schema") {
 # files, 350-500 ms - before the first prompt), and the repository test the onefetch step is gated
 # on.
 if (Test-StartupStage -Name "Greeting") {
-	foreach ($greetingFunction in "Resolve-TerminalGreetingSettings", "Invoke-Clear", "Invoke-Fastfetch", "Invoke-Onefetch", "Format-OnefetchPanel", "Show-TerminalGreeting", "Get-FastfetchLogoArgument", "Get-TerminalCellSize", "New-SixelImage") {
-		. (Join-Path $ModulesPath "System\Functions\$greetingFunction.ps1")
-	}
-	. (Join-Path $ModulesPath "Git\Functions\Test-GitRepository.ps1")
+	. $ImportFunctionFiles -Bundle "ProfileGreeting" -From "System" -Function "Resolve-TerminalGreetingSettings", "Invoke-Clear", "Invoke-Fastfetch", "Invoke-Onefetch", "Format-OnefetchPanel", "Show-TerminalGreeting", "Get-FastfetchLogoArgument", "Get-TerminalCellSize", "New-SixelImage"
+	. $ImportFunctionFiles -Bundle "ProfileGreetingGit" -From "Git" -Function "Test-GitRepository"
 	Show-TerminalGreeting -NoResize
 	Complete-StartupStage
 }
@@ -163,11 +167,9 @@ $deferredStartup = [System.Collections.Generic.List[hashtable]]::new()
 # resolved HERE rather than when the listing runs: Reload-PowerShellProfile dot-sources this file
 # from a System module function, where $ModulesPath is the loader's own System\Functions.
 if (Test-StartupStage -Name "Terminal-Icons") {
-	foreach ($lazyIconsFunction in "Register-TerminalIconsLazyImport", "Invoke-TerminalIconsFirstListing") {
-		. (Join-Path $ModulesPath "System\Functions\$lazyIconsFunction.ps1")
-	}
+	. $ImportFunctionFiles -Bundle "ProfileTerminalIcons" -From "System" -Function "Register-TerminalIconsLazyImport", "Invoke-TerminalIconsFirstListing"
 	$iconsImportFiles = @("Import-TerminalIcons", "Repair-TerminalIconsThemeCache", "Test-TerminalIconsCacheFile").ForEach({ Join-Path $ModulesPath "System\Functions\$_.ps1" })
-	Register-TerminalIconsLazyImport -ImportFile $iconsImportFiles
+	Register-TerminalIconsLazyImport -ImportFile (Get-FunctionFileBundle -File $iconsImportFiles -Name "TerminalIconsImport" -Source $ModulesPath)
 	Complete-StartupStage
 }
 
@@ -258,9 +260,7 @@ if (Test-StartupStage -Name "Aliases") {
 # | ------------------------------ < Startup Checks > ------------------------------ | #
 
 if (Test-StartupStage -Name "PowerPlan") {
-	foreach ($powerPlanFunction in "Get-ChassisType", "Test-PowerPlan") {
-		. (Join-Path $ModulesPath "System\Functions\$powerPlanFunction.ps1")
-	}
+	. $ImportFunctionFiles -Bundle "ProfilePowerPlan" -From "System" -Function "Get-ChassisType", "Test-PowerPlan"
 	Test-PowerPlan
 	Complete-StartupStage
 }
@@ -287,16 +287,14 @@ if (Test-StartupStage -Name "LogMaintenance") {
 # prompt check with it.
 #
 # Invoke-StartupTasks lives in the Workflow module, whose import pulls in Helper as well (measured
-# at 1.0-1.7 s), and on most terminals of a day there is nothing to run. So the Workflow functions
-# the check needs are dot-sourced here, like the Helper ones at the top, and the module is imported
-# only when Test-StartupTaskPending says Invoke-StartupTasks has something to do: a task that is
-# due, or a task that is not valid (which it reports in every new terminal). The prompt wrapper
-# Register-StartupTaskPromptCheck installs calls Invoke-StartupTaskPromptCheck, which is why that
-# one rides along too: otherwise the first command typed would pay the import.
+# at 1.0-1.7 s), and on most terminals of a day there is nothing to run. So the five Workflow
+# functions the check needs are dot-sourced here, like the Helper ones at the top, and the module
+# is imported only when Test-StartupTaskPending says Invoke-StartupTasks has something to do: a
+# task that is due, or a task that is not valid (which it reports in every new terminal). The
+# prompt wrapper Register-StartupTaskPromptCheck installs calls Invoke-StartupTaskPromptCheck,
+# which is why that one rides along too: otherwise the first command typed would pay the import.
 if (Test-StartupStage -Name "StartupTasks") {
-	foreach ($startupTaskFunction in "Get-StartupTaskDefinitions", "Test-StartupTaskDue", "Test-StartupTaskPending", "Register-StartupTaskPromptCheck", "Invoke-StartupTaskPromptCheck") {
-		. (Join-Path $ModulesPath "Workflow\Functions\$startupTaskFunction.ps1")
-	}
+	. $ImportFunctionFiles -Bundle "ProfileStartupTasks" -From "Workflow" -Function "Get-StartupTaskDefinitions", "Test-StartupTaskDue", "Test-StartupTaskPending", "Register-StartupTaskPromptCheck", "Invoke-StartupTaskPromptCheck"
 	$deferredStartup.Add(@{
 			Name   = "StartupTasks"
 			# Under WINUX_STARTUP_DRAIN (Measure-ShellStartup -IncludeDeferred) the tasks run as a

@@ -1,12 +1,6 @@
 $script:ConfigurationPath = Join-Path $PSScriptRoot "..\..\Configuration.psd1"
 $script:LayoutsPath = Join-Path $PSScriptRoot "..\Window\Layouts"
 
-$ModulesPath = Join-Path -Path $PSScriptRoot -ChildPath "\Functions"
-$Functions = Get-ChildItem -Path (Join-Path $ModulesPath "*.ps1")
-foreach ($Function in $Functions) {
-	. $Function.FullName
-}
-$Functions | ForEach-Object {
-	$FunctionName = $_.BaseName
-	Export-ModuleMember -Function $FunctionName
-}
+# Every file of the Functions folder, each exported - through the loader all modules share
+# (Helper\Import-FunctionFiles.ps1), which reads them from one cached bundle when it can.
+. (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath "Helper\Import-FunctionFiles.ps1") -Module $PSScriptRoot
