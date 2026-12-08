@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-08
+
+### Added
+
+- **`Get-VideoTranscript` (alias `transcript`) writes the transcript of a video as Markdown.** `transcript <url>` fetches the video's captions with `yt-dlp` and writes `<title>_<yyyyMMdd>_<HHmmss>.md` to the Desktop; an existing file is never overwritten. The run is reported like every other command (the title `[Video Transcript]`, the video with its caption track, the path of the saved file), and `-PassThru` also outputs the path for a script. The saved line carries the word count and the length of the video. `-Copy` also puts the transcript on the clipboard and `-Open` opens the saved file. Called without a link, it asks for one, offering a link found on the clipboard as the default. `-Print` outputs the transcript lines instead, writes no file and reports nothing else, so the text can be piped (`transcript <url> -Print | Set-Clipboard`). The transcript starts with a header (title, channel, link, video id, upload date; `-NoHeader` leaves it out), carries a `## <chapter>` heading where the video has chapters, and joins the captions into paragraphs: a new one after a pause in speech, at a change of speaker the captions mark with `>>`, and at the first sentence end after a word limit. A manual caption track in the language is preferred (`-Language`, default `en`); the automatic track is used only in the video's own language, never one of the site's machine translations, and a language without a track is an error that names the video's language and the languages with manual captions. Everything is configurable in the new `Transcript` section (`OutputRoot`, absolute or relative to the Desktop; `Language`; `IncludeHeader`; `ParagraphGapSeconds`; `ParagraphMaxWords`), where a block named after a site (`YouTube = @{ ... }`) overrides any of them for that site only. Any site `yt-dlp` supports works as long as it offers captions in the json3 format. `yt-dlp` is not part of the base app lists: when it is missing the command stops with the install command. New exported helpers in the Helper module: `Get-TranscriptSettings`, `Resolve-TranscriptTrack`, `ConvertTo-TranscriptText`, `Get-TranscriptFileName`, `Get-TranscriptHeader`, `Get-TranscriptStats` and `Get-TranscriptToolError`. Covered by `Get-VideoTranscript.Tests.ps1`, the helpers' tests and `VanillaConfiguration.Tests.ps1`; documented in the Helper module reference, the configuration reference and new guides.
+
 ## [3.6.0] - 2026-12-07
 
 ### Added
@@ -2092,7 +2098,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.6.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.7.0...HEAD
+[3.7.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.6.0...winux/v3.7.0
 [3.6.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.2...winux/v3.6.0
 [3.5.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.1...winux/v3.5.2
 [3.5.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.0...winux/v3.5.1

@@ -147,6 +147,7 @@
 # → LoadingSpinners, DefaultSpinner : Loading-Spinner
 # → FunctionDiscrepancyExclusions   : List-Functions
 # → DefaultTranslateLanguages       : Invoke-GoogleTranslate
+# → Transcript                      : Get-VideoTranscript, Get-TranscriptSettings
 #
 # Window Management & FancyZones:
 # → LayoutNumbers                : Apply-FancyZones (keyboard shortcut mapping)
@@ -3431,6 +3432,48 @@
 	# ==========================================================================
 	DefaultTranslateLanguages     = @{
 		OutputLanguage = "English"
+	}
+
+	# ==========================================================================
+	# Get-VideoTranscript Configuration
+	# ==========================================================================
+	# Settings of Get-VideoTranscript (alias: transcript), which writes the transcript of a
+	# video as Markdown, or prints it with -Print. Needs yt-dlp.
+	# → Consumers: Get-VideoTranscript, through Get-TranscriptSettings
+	#
+	# - OutputRoot          : Where the transcript file lands: absolute, or relative to the
+	#                         Desktop. Empty => the Desktop. Created when it does not exist.
+	# - Language            : The caption language code. -Language overrides it for one call.
+	#                         A manual track is preferred; the automatic track is used only in
+	#                         the video's own language, never a machine translation.
+	# - IncludeHeader       : Start the transcript with the title, the channel and the link.
+	#                         -NoHeader turns it off for one call.
+	# - ParagraphGapSeconds : A pause in speech this long starts a new paragraph. 0 => never.
+	# - ParagraphMaxWords   : A paragraph ends at the first sentence end after this many words
+	#                         (after one and a half times as many when no sentence end comes).
+	#
+	# Any other key that holds a hashtable is a site block: it is named after the site as
+	# yt-dlp reports it (compared case-insensitively) and overrides any of the five keys for
+	# videos of that site only. A site without a block uses the keys above.
+	#
+	# Example (Configuration.local.psd1):
+	#   Transcript = @{
+	#       OutputRoot = "Transcripts"
+	#       YouTube    = @{ ParagraphMaxWords = 80 }
+	#   }
+	#
+	# Usage:
+	#   transcript https://www.youtube.com/watch?v=VIDEO_ID          => writes the file, reports where
+	#   transcript https://www.youtube.com/watch?v=VIDEO_ID -Print   => outputs the text, no file
+	#   transcript https://www.youtube.com/watch?v=VIDEO_ID -PassThru => also outputs the path of the file
+	# ==========================================================================
+	Transcript                    = @{
+		OutputRoot          = ""
+		Language            = "en"
+		IncludeHeader       = $true
+		ParagraphGapSeconds = 2
+		ParagraphMaxWords   = 120
+		YouTube             = @{}
 	}
 
 	# ==========================================================================

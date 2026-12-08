@@ -1943,6 +1943,49 @@ See [Invoke-StartupTasks](guides/workflow/Invoke-StartupTasks.md) for the walkth
 
 ---
 
+## Video Transcript
+
+The settings of `Get-VideoTranscript` (alias `transcript`), which writes the transcript of a video as a Markdown file, or prints it with `-Print`. It needs the external tool `yt-dlp` on PATH (`winget install yt-dlp.yt-dlp`), which is not part of the base app lists.
+
+**Key:** `Transcript` → Hashtable
+
+```powershell
+Transcript = @{
+    OutputRoot          = ""       # where the file lands: "" => the Desktop
+    Language            = "en"     # the caption language code
+    IncludeHeader       = $true    # start with the title, the channel and the link
+    ParagraphGapSeconds = 2        # a pause this long starts a new paragraph; 0 => never
+    ParagraphMaxWords   = 120      # a paragraph ends at the first sentence end after this many words
+    YouTube             = @{}      # a site block: overrides any of the five keys for that site
+}
+```
+
+| Key | Type | Default | What it controls |
+| --- | ---- | ------- | ---------------- |
+| `OutputRoot` | string | `""` | Where the transcript file lands: an absolute path, or a path relative to the Desktop (`"Transcripts"`). Empty is the Desktop. No placeholders. The folder is created when it does not exist. The file is named `<title>_<yyyyMMdd>_<HHmmss>.md` and an existing file is never overwritten. Not used with `-Print`. |
+| `Language` | string | `"en"` | The caption language code. A manual track in the language is preferred; the automatic track is used only in the video's own language, never one of the site's machine translations. Must not be empty. `Get-VideoTranscript -Language` overrides it for one call. |
+| `IncludeHeader` | bool | `$true` | Start the transcript with the title, the channel and the link. `Get-VideoTranscript -NoHeader` turns it off for one call. Anything but a boolean throws. |
+| `ParagraphGapSeconds` | number | `2` | A pause in speech this long starts a new paragraph. `0` turns the rule off. From 0 to 3600. |
+| `ParagraphMaxWords` | int | `120` | A paragraph ends at the first sentence end after this many words, or after one and a half times as many when no sentence end comes. A whole number from 1 to 100000. |
+| `<Site>` | hashtable | `YouTube = @{}` | A site block. Any other key that holds a hashtable is one: it is named after the site as `yt-dlp` reports it (compared case-insensitively, so `YouTube` matches the reported `Youtube`) and overrides any of the five keys above for videos of that site only. A site without a block uses the keys above. |
+
+Only the json3 caption format (YouTube's) is read, so a video of another site works only when that site offers its captions in json3.
+
+**Consumer functions:** `Get-VideoTranscript`, through `Get-TranscriptSettings` (merges the built-in defaults, the top-level keys and the site block, and validates them)
+
+**Example (`Configuration.local.psd1`):**
+
+```powershell
+Transcript = @{
+    OutputRoot = "Transcripts"
+    YouTube    = @{ ParagraphMaxWords = 80 }
+}
+```
+
+See [Get-VideoTranscript](guides/helper/Get-VideoTranscript.md) for the walkthrough.
+
+---
+
 ## PSReadLine (Interactive Shell Options)
 
 Every editing, history and prediction option the profile applies to PSReadLine on shell start, in one section. Applied by `Initialize-PSReadLine` (System module), which the profile calls after `Import-Module PSReadLine` and **before** `Initialize-OhMyPosh` - `EditMode` installs a whole key map, and applying it after a theme has bound `Enter` for its transient prompt would reset that binding.
