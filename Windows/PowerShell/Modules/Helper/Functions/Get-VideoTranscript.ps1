@@ -32,9 +32,10 @@ function Get-VideoTranscript {
 		Any site yt-dlp supports works as long as it offers captions in the json3 format. One
 		video per call: a link into a playlist gives that one video. Called without -Url, the
 		command asks for the link (Custom-ReadHost). When the clipboard holds a link, that link
-		is offered as the default and Enter takes it; otherwise an empty answer is an error. Needs yt-dlp on PATH and
-		stops with the install command when it is missing. A failure writes an error and
-		returns nothing.
+		is offered as the default and Enter takes it; otherwise an empty answer is an error. Needs yt-dlp on PATH: when
+		it is missing, Confirm-ExternalTool offers to install it and the command carries on
+		after a Yes; otherwise it stops with the install command. A failure writes an error
+		and returns nothing.
 
 	.PARAMETER Url
 		The link of the video. Asked for when it is left out.
@@ -111,10 +112,7 @@ function Get-VideoTranscript {
 	# -Print leaves the console to the transcript: no title, no progress.
 	if (-not $Print) { Write-LogTitle "Video Transcript" }
 
-	if (-not (Get-Command -Name yt-dlp -ErrorAction SilentlyContinue)) {
-		Write-LogError "yt-dlp is not installed => winget install yt-dlp.yt-dlp"
-		return
-	}
+	Confirm-ExternalTool -Name yt-dlp
 
 	if ([string]::IsNullOrWhiteSpace($Url)) {
 		# A link on the clipboard is the usual case: it is offered, and Enter takes it.

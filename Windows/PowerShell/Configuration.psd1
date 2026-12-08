@@ -133,6 +133,7 @@
 #
 # Bootstrap Process:
 # → PackageManagers              : Resolve-PackageManagers → Bootstrap, Upgrade-All
+# → ExternalTools                : Get-ExternalToolSettings, Resolve-ExternalToolPackage → Confirm-ExternalTool (Get-VideoTranscript)
 # → BootstrapConfig              : Bootstrap, Install-Bootstrap
 #
 # Machine Type Detection:
@@ -1175,6 +1176,62 @@
 	PackageManagers               = @(
 		"WinGet"
 	)
+
+	# ==========================================================================
+	# External Tools Configuration
+	# ==========================================================================
+	# A command that needs an external tool does not need that tool in an app list: it
+	# checks for it when it is called (Confirm-ExternalTool) and, when the tool is missing,
+	# asks whether to install it now. On Yes it is installed and the command carries on.
+	#
+	# Mode   "Ask"   - offer the install (Enter means No).
+	#        "Never" - never offer; a missing tool is reported with its install command.
+	# Tools  the catalog: the executable name, and the package id in each package manager
+	#        that has one (WinGet, Scoop, Chocolatey). The manager used is the first one in
+	#        PackageManagers above that has an id here and is installed on the machine.
+	#        An optional Hint replaces the install command shown for a missing tool; an entry
+	#        with a Hint and no id is reported, never offered.
+	#
+	# The catalog lists every external tool a command of this repository calls, so each one
+	# can be offered on demand; the base app lists install almost none of them. An entry does
+	# nothing until a command asks for its tool with Confirm-ExternalTool.
+	#
+	# A tool installed this way is the latest version, is never pinned and is added to no app
+	# list. A tool you want version-locked or installed by Bootstrap belongs in your app list.
+	# With no question possible (redirected input, an unattended run) nothing is installed.
+	# → Consumers: Get-ExternalToolSettings, Resolve-ExternalToolPackage, Confirm-ExternalTool
+	#
+	# Example (Configuration.local.psd1):
+	#   ExternalTools = @{
+	#       Mode  = "Never"
+	#       Tools = @{
+	#           'yt-dlp' = @{ Scoop = 'yt-dlp' }                    # merged into the base entry
+	#           'mytool' = @{ Hint = 'see https://example.com/mytool' }
+	#       }
+	#   }
+	# ==========================================================================
+	ExternalTools                 = @{
+		Mode  = "Ask"
+		Tools = @{
+			'claude'     = @{ WinGet = 'Anthropic.ClaudeCode' }                   # the Deploy-Ai* commands, Initialize-AiProfile
+			'code'       = @{ WinGet = 'Microsoft.VisualStudioCode' }             # Deploy-VSCodeProfiles, Export-VSCodeProfile
+			'conda'      = @{ WinGet = 'Anaconda.Miniconda3' }                    # Create-CondaEnvironments
+			'docker'     = @{ WinGet = 'Docker.DockerDesktop' }                   # Start-Containers, DockerWizard, Docker-Cleanup
+			'dotnet'     = @{ WinGet = 'Microsoft.DotNet.SDK.10' }                # DotnetRun, DotnetPublish, Publish-Project, Install-DotnetEf
+			'dotnet-ef'  = @{ Hint = 'dotnet tool install --global dotnet-ef' }   # EfCoreMigrationWizard (Install-DotnetEf installs it)
+			'fastfetch'  = @{ WinGet = 'Fastfetch-cli.Fastfetch' }                # the terminal greeting (Invoke-Fastfetch)
+			'gh'         = @{ WinGet = 'GitHub.cli' }                             # Initialize-AiProfile, Update-AiArtifacts
+			'git'        = @{ WinGet = 'Git.Git' }                                # the Git module, Update-Repositories
+			'magick'     = @{ WinGet = 'ImageMagick.ImageMagick' }                # the image logo of the greeting (New-SixelImage)
+			'npm'        = @{ WinGet = 'OpenJS.NodeJS.LTS' }                      # NpmInstallAndStart, NpmRunBuild, Publish-Project
+			'obsidian'   = @{ WinGet = 'Obsidian.Obsidian' }                      # Open-Obsidian (its command line)
+			'oh-my-posh' = @{ WinGet = 'JanDeDobbeleer.OhMyPosh' }                # the prompt (Initialize-OhMyPosh)
+			'onefetch'   = @{ WinGet = 'o2sh.onefetch' }                          # the greeting inside a repository (Invoke-Onefetch)
+			'pwsh'       = @{ WinGet = 'Microsoft.PowerShell' }                   # Set-StartupTasks, Install-Bootstrap
+			'wt'         = @{ WinGet = 'Microsoft.WindowsTerminal' }              # Open-Terminal, Open-ProjectTerminals
+			'yt-dlp'     = @{ WinGet = 'yt-dlp.yt-dlp' }                          # Get-VideoTranscript
+		}
+	}
 
 	# ==========================================================================
 	# Bootstrap Configuration

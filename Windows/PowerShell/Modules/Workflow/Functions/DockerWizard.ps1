@@ -85,8 +85,8 @@ function DockerWizard {
 	$stopTimeoutSeconds = if ($dockerTimeouts -and $dockerTimeouts.StopSeconds) { [int]$dockerTimeouts.StopSeconds } else { 60 }
 	$cleanupTimeoutSeconds = if ($dockerTimeouts -and $dockerTimeouts.CleanupSeconds) { [int]$dockerTimeouts.CleanupSeconds } else { 30 }
 
-	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-		Write-LogWarning "Docker is not installed!"
+	# A step of Start-Containers and of a workspace open: it reports, never ends the flow.
+	if (-not (Confirm-ExternalTool -Name docker -PassThru)) {
 		if ($PassThru) { return & $newStatus $false $null }
 		return
 	}

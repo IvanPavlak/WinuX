@@ -62,10 +62,8 @@ function Start-Containers {
 		$Stop = $true
 	}
 
-	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-		Write-LogWarning "Docker is not installed!"
-		return
-	}
+	# A step of Run-Project and of a workspace open: it ends itself, never the flow around it.
+	if (-not (Confirm-ExternalTool -Name docker -PassThru)) { return }
 
 	$composeStacks = Get-ConfigSetting -Path 'DockerComposeFiles'
 	if (-not $composeStacks -or $composeStacks.Count -eq 0) {

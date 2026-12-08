@@ -10,5 +10,7 @@ function DotnetRun {
 	.EXAMPLE
 		DotnetRun
 	#>
+	Confirm-ExternalTool -Name dotnet
+
 	& dotnet run
 }

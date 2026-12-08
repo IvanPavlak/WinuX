@@ -1943,9 +1943,66 @@ See [Invoke-StartupTasks](guides/workflow/Invoke-StartupTasks.md) for the walkth
 
 ---
 
+## External Tools
+
+A command that needs an external tool does not need that tool in an app list. It checks for the tool when it is called ([`Confirm-ExternalTool`](../modules/application.md#confirm-externaltool)) and, when the tool is missing, asks whether to install it now; on Yes the tool is installed and the command carries on. This keeps the base app lists minimal: a tool only one command needs is installed the first time that command is used.
+
+**Key:** `ExternalTools` → Hashtable
+
+```powershell
+ExternalTools = @{
+    Mode  = "Ask"
+    Tools = @{
+        'claude'     = @{ WinGet = 'Anthropic.ClaudeCode' }
+        'code'       = @{ WinGet = 'Microsoft.VisualStudioCode' }
+        'conda'      = @{ WinGet = 'Anaconda.Miniconda3' }
+        'docker'     = @{ WinGet = 'Docker.DockerDesktop' }
+        'dotnet'     = @{ WinGet = 'Microsoft.DotNet.SDK.10' }
+        'dotnet-ef'  = @{ Hint = 'dotnet tool install --global dotnet-ef' }
+        'fastfetch'  = @{ WinGet = 'Fastfetch-cli.Fastfetch' }
+        'gh'         = @{ WinGet = 'GitHub.cli' }
+        'git'        = @{ WinGet = 'Git.Git' }
+        'magick'     = @{ WinGet = 'ImageMagick.ImageMagick' }
+        'npm'        = @{ WinGet = 'OpenJS.NodeJS.LTS' }
+        'obsidian'   = @{ WinGet = 'Obsidian.Obsidian' }
+        'oh-my-posh' = @{ WinGet = 'JanDeDobbeleer.OhMyPosh' }
+        'onefetch'   = @{ WinGet = 'o2sh.onefetch' }
+        'pwsh'       = @{ WinGet = 'Microsoft.PowerShell' }
+        'wt'         = @{ WinGet = 'Microsoft.WindowsTerminal' }
+        'yt-dlp'     = @{ WinGet = 'yt-dlp.yt-dlp' }
+    }
+}
+```
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `Mode` | string | `"Ask"` | `"Ask"` offers the install with one Yes/No question (Enter means No). `"Never"` never offers: a missing tool is reported with its install command and the command stops. Compared case-insensitively; anything else throws. |
+| `Tools` | hashtable | the block above | The catalog, keyed by the executable name: every external tool a command of the repository calls, so each can be offered on demand while the base app lists install almost none of them. An entry does nothing until a command asks for its tool with `Confirm-ExternalTool`. A tool that is not listed is reported as missing and never offered. |
+| `Tools.<name>.WinGet`, `.Scoop`, `.Chocolatey` | string | - | The package id of the tool in that package manager. The manager used is the first one in [`PackageManagers`](#packagemanagers) that has an id here and is installed on the machine; a manager that is not in `PackageManagers` never installs a tool. |
+| `Tools.<name>.Hint` | string | - | Optional. Replaces the install command shown when the tool is missing (by default `winget install <id>`, `scoop install <id>` or `choco install <id>`). An entry with a `Hint` and no id is reported, never offered. |
+
+Nothing is installed without a Yes: with redirected input or in an unattended run no question can be asked, so the tool is reported with its install command and the command stops, exactly as with `"Never"`. When a command needs several tools, one question names all the missing ones, and none is installed unless every one of them can be. A tool installed this way is the latest version, is never pinned and is added to no app list; no elevation is requested (a package that needs it raises its own prompt). A tool you want version-locked, or installed by Bootstrap, belongs in your own app list instead. After the install the session PATH is brought up to date from the registry; a tool that still cannot be found is reported with "open a new terminal".
+
+**Consumer functions:** `Confirm-ExternalTool`, through `Get-ExternalToolSettings` (the mode, the catalog) and `Resolve-ExternalToolPackage` (the package manager, the id and the hint for one tool). Called by `Get-VideoTranscript`.
+
+**Example (`Configuration.local.psd1`):**
+
+```powershell
+ExternalTools = @{
+    Tools = @{
+        'yt-dlp' = @{ Scoop = 'yt-dlp' }                          # merged into the shipped entry
+        'mytool' = @{ Hint = 'see https://example.com/mytool' }
+    }
+}
+```
+
+See [Confirm-ExternalTool](guides/application/Confirm-ExternalTool.md) for the walkthrough.
+
+---
+
 ## Video Transcript
 
-The settings of `Get-VideoTranscript` (alias `transcript`), which writes the transcript of a video as a Markdown file, or prints it with `-Print`. It needs the external tool `yt-dlp` on PATH (`winget install yt-dlp.yt-dlp`), which is not part of the base app lists.
+The settings of `Get-VideoTranscript` (alias `transcript`), which writes the transcript of a video as a Markdown file, or prints it with `-Print`. It needs the external tool `yt-dlp` on PATH, which is not part of the base app lists: the first call that misses it offers to install it (see [External Tools](#external-tools)).
 
 **Key:** `Transcript` → Hashtable
 

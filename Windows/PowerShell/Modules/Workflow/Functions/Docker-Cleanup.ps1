@@ -55,10 +55,7 @@ function Docker-Cleanup {
 		[string[]]$Action
 	)
 
-	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-		Write-LogWarning "Docker is not installed!"
-		return
-	}
+	Confirm-ExternalTool -Name docker
 
 	# Filtered, not just wrapped: an absent DockerCleanupActions yields @($null), whose
 	# Count is 1, which would sail past the guard and offer a blank menu entry

@@ -33,10 +33,17 @@ BeforeAll {
 		return $OptionList | Select-Object -First 1
 	}
 	function Custom-ReadHost { 'TestMigration' }
+
+	# The tool check lives in the Application module and has its own tests; a stand-in here
+	# lets Mock attach without loading it.
+	if (-not (Get-Command Confirm-ExternalTool -ErrorAction SilentlyContinue)) {
+		function Confirm-ExternalTool { param([string[]]$Name, [switch]$PassThru) }
+	}
 }
 
 Describe "EfCoreMigrationWizard" {
 	BeforeEach {
+		Mock Confirm-ExternalTool { }
 		$script:invokeExpressions = @()
 		$script:pushLocationPath = $null
 		$script:popLocationCount = 0
@@ -685,5 +692,16 @@ Describe "EfCoreMigrationWizard" {
 		$script:invokeExpressions.Count | Should -Be 2
 		@($script:invokeExpressions | Where-Object { $_ -match 'dotnet ef migrations add Initial --project "src\\App.OracleMigrations"' }).Count | Should -Be 1
 		@($script:invokeExpressions | Where-Object { $_ -match 'dotnet ef migrations add Initial --project "src\\App.SqlServerMigrations"' }).Count | Should -Be 1
+	}
+
+	It "asks for dotnet and dotnet-ef and runs nothing when the tool check fails" {
+		# The real check stops the pipeline, which no test can observe: a plain error stands in.
+		Mock Confirm-ExternalTool { throw "tool check stopped the command" }
+
+		{ EfCoreMigrationWizard } | Should -Throw "tool check stopped the command"
+
+		Should -Invoke Confirm-ExternalTool -Times 1 -Exactly -ParameterFilter { ($Name -join ',') -eq "dotnet,dotnet-ef" }
+		Should -Invoke Find-Item -Times 0 -Exactly
+		$script:invokeExpressions.Count | Should -Be 0
 	}
 }

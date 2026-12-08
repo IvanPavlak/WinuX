@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-08
+
+### Added
+
+- **A command that needs an external tool now offers to install it: `Confirm-ExternalTool` and the new `ExternalTools` section.** A tool only one command needs no longer has to be in an app list. The command calls `Confirm-ExternalTool -Name <tool>` on a line of its own, with no `if` and no `return`, and, when the tool is missing, one Yes/No question (Enter means No) offers the install; on Yes the tool is installed, the session PATH is refreshed and the command carries on. On No, with `ExternalTools.Mode = "Never"`, or where no question can be asked (redirected input, an unattended run), nothing is installed and the command stops with the install command, as before: the function ends the calling command itself, the way `Test-AdminPrivileges` does, and `-PassThru` returns `$true` or `$false` instead for a function that is one step of a larger flow. The catalog `ExternalTools.Tools` maps a tool to its package id per package manager (`WinGet`, `Scoop`, `Chocolatey`) with an optional `Hint`; the manager used is the first one in `PackageManagers` that has an id and is installed, and a tool the catalog does not list is reported, never offered. Several missing tools get one question, and none is installed unless all can be. A tool installed this way is the latest version, is not pinned and is added to no app list. The base catalog lists every external tool a command of the repository calls (`claude`, `code`, `conda`, `docker`, `dotnet`, `fastfetch`, `gh`, `git`, `magick`, `npm`, `obsidian`, `oh-my-posh`, `onefetch`, `pwsh`, `wt`, `yt-dlp` with their WinGet ids, `dotnet-ef` with a hint), so each can be offered on demand while the base app lists install almost none of them; `Get-VideoTranscript` is the first command to use it: `transcript <url>` on a machine without `yt-dlp` asks, installs and writes the transcript. New exported functions: `Confirm-ExternalTool`, `Get-ExternalToolSettings`, `Resolve-ExternalToolPackage`, `Invoke-ExternalToolInstall` and `Test-ExternalTool` (Application), `Update-SessionPath` and `Test-InteractiveSession` (Helper). `Update-SessionPath` appends the registry PATH entries the session lacks and removes nothing. Only a program or a script on PATH counts as the tool: a function or an alias named `yt-dlp` no longer satisfies `Get-VideoTranscript`. Covered by the tests of each function, `Get-VideoTranscript.Tests.ps1` and `VanillaConfiguration.Tests.ps1`; documented in the Application and Helper module references, the configuration reference (External Tools), new guides and two troubleshooting entries.
+
+### Changed
+
+- **The commands that stopped on a missing tool, or ran into PowerShell's own "not recognized" error, now offer to install it.** `Docker-Cleanup`, `DockerWizard` and `Start-Containers` (`docker`), `DotnetRun`, `DotnetBuildAndRun` and the API part of `Publish-Project` (`dotnet`), `NpmInstallAndStart` (`npm`) and `EfCoreMigrationWizard` (`dotnet`, and `dotnet-ef` reported with its install command) call `Confirm-ExternalTool` before they run anything (`DockerWizard` and `Start-Containers` with `-PassThru`: the first is a step of `Run-Project`, the second an action of a workspace open, and neither may end the flow around it). The three Docker commands used to warn `Docker is not installed!`; without a Yes they now stop with an error that names the install command, and `DockerWizard -PassThru` still returns a not-started status. Where no question can be asked nothing is installed, as before. Each command's test covers the failing check; documented in the Helper and Workflow module references.
+
 ## [3.7.0] - 2026-12-08
 
 ### Added
@@ -2098,7 +2108,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.7.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.8.0...HEAD
+[3.8.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.7.0...winux/v3.8.0
 [3.7.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.6.0...winux/v3.7.0
 [3.6.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.2...winux/v3.6.0
 [3.5.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.5.1...winux/v3.5.2
