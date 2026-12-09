@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.12.1] - 2026-12-09
+
+### Fixed
+
+- **`Publish-Project` no longer stalls for minutes after a successful `dotnet publish`, or behind a process an npm command leaves running.** `Invoke-DotnetPublishCommand`, `Invoke-NpmInstallCommand` and `Invoke-NpmBuildCommand` started their command with `Start-Process -Wait`, which waits for every process the command started as well. A build leaves its MSBuild nodes and compiler server running for reuse, so after "Build succeeded" the run sat until those timed out (10-15 minutes) before the UI build and the packaging went on; an npm script that leaves a process running would hold the run the same way. All three now wait for the command alone (`WaitForExit` on the started process) and still return its exit code; the build servers stay up for the next build. Covered by `Invoke-DotnetPublishCommand.Tests.ps1`, `Invoke-NpmInstallCommand.Tests.ps1` and `Invoke-NpmBuildCommand.Tests.ps1`.
+
 ## [3.12.0] - 2026-12-08
 
 ### Added
@@ -2132,7 +2138,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.1...HEAD
+[3.12.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.0...winux/v3.12.1
 [3.12.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.11.0...winux/v3.12.0
 [3.11.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.10.0...winux/v3.11.0
 [3.10.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.9.0...winux/v3.10.0

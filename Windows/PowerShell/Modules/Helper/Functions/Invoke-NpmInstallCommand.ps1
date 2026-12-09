@@ -7,7 +7,8 @@ function Invoke-NpmInstallCommand {
 		The one place Publish-Project installs npm dependencies, so tests mock this function
 		instead of running npm. Runs -Command (for example "npm ci" or "npm install") through
 		cmd.exe with -WorkingDirectory as the current folder - npm is npm.cmd on Windows - with
-		the output shown on the console, and returns the exit code.
+		the output shown on the console, and returns the exit code as soon as the command itself
+		exits: a process it leaves running is not waited for.
 
 	.PARAMETER Command
 		The install command line.
@@ -28,6 +29,9 @@ function Invoke-NpmInstallCommand {
 		[string]$WorkingDirectory
 	)
 
-	$process = Start-Process -FilePath "cmd.exe" -ArgumentList "/d /s /c `"$Command`"" -WorkingDirectory $WorkingDirectory -NoNewWindow -Wait -PassThru
+	# Not Start-Process -Wait: it waits for every process the command started as well, so a
+	# script that leaves one running would hold the run. WaitForExit waits for cmd.exe alone.
+	$process = Start-Process -FilePath "cmd.exe" -ArgumentList "/d /s /c `"$Command`"" -WorkingDirectory $WorkingDirectory -NoNewWindow -PassThru
+	$process.WaitForExit()
 	return [int]$process.ExitCode
 }
