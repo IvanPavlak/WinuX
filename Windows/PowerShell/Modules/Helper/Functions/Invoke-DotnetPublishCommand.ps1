@@ -53,10 +53,8 @@ function Invoke-DotnetPublishCommand {
 
 	# Not Start-Process -Wait: it waits for every process dotnet started as well, and a build
 	# leaves its MSBuild nodes and compiler server running for reuse, minutes after dotnet has
-	# exited. WaitForExit waits for dotnet alone. Reading the handle while dotnet runs is a guard
-	# for PowerShell versions that otherwise return no exit code without -Wait.
+	# exited. WaitForExit waits for dotnet alone.
 	$process = Start-Process -FilePath "dotnet" -ArgumentList $arguments -NoNewWindow -PassThru
-	$null = $process.Handle
 	$process.WaitForExit()
 	return [int]$process.ExitCode
 }

@@ -13,7 +13,7 @@ Describe "Invoke-DotnetPublishCommand" {
 		# Start-Process is mocked, so the real dotnet CLI never runs.
 		$script:WaitedForExit = 0
 		Mock Start-Process {
-			$process = [pscustomobject]@{ Handle = 1; ExitCode = $script:ExitCode }
+			$process = [pscustomobject]@{ ExitCode = $script:ExitCode }
 			$process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { $script:WaitedForExit++ }
 			$process
 		}

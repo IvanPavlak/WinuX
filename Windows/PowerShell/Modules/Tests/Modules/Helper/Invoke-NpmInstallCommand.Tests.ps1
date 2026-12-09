@@ -13,7 +13,7 @@ Describe "Invoke-NpmInstallCommand" {
 		$script:WaitedForExit = 0
 		# Start-Process is mocked, so npm never runs.
 		Mock Start-Process {
-			$process = [pscustomobject]@{ Handle = 1; ExitCode = $script:ExitCode }
+			$process = [pscustomobject]@{ ExitCode = $script:ExitCode }
 			$process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { $script:WaitedForExit++ }
 			$process
 		}

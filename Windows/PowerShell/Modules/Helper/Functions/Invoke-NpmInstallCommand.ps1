@@ -31,10 +31,7 @@ function Invoke-NpmInstallCommand {
 
 	# Not Start-Process -Wait: it waits for every process the command started as well, so a
 	# script that leaves one running would hold the run. WaitForExit waits for cmd.exe alone.
-	# Reading the handle while it runs is a guard for PowerShell versions that otherwise return
-	# no exit code without -Wait.
 	$process = Start-Process -FilePath "cmd.exe" -ArgumentList "/d /s /c `"$Command`"" -WorkingDirectory $WorkingDirectory -NoNewWindow -PassThru
-	$null = $process.Handle
 	$process.WaitForExit()
 	return [int]$process.ExitCode
 }
