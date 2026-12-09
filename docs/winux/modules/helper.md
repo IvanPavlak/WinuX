@@ -1049,7 +1049,7 @@ Initialize-Directory -Path "C:\Temp\MyApp\Data"
 
 ## [Invoke-DotnetPublishCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-DotnetPublishCommand.ps1)
 
-- **Description:** The one place [Publish-Project](#publish-project) starts dotnet (tests mock it instead of running a real build). Runs `dotnet publish <ProjectFile> -p:PublishProfile=<Profile> -o <OutputPath> -c <Configuration>` with the build output shown on the console and returns dotnet's exit code. The output folder overrides the profile's `PublishUrl`. The configuration (default `Release`) is always passed: the dotnet CLI does not read it from the profile, and its own default is `Debug` for a project that targets a framework older than `net8.0`.
+- **Description:** The one place [Publish-Project](#publish-project) starts dotnet (tests mock it instead of running a real build). Runs `dotnet publish <ProjectFile> -p:PublishProfile=<Profile> -o <OutputPath> -c <Configuration>` with the build output shown on the console and returns dotnet's exit code as soon as dotnet itself exits: the MSBuild nodes and compiler server a build leaves running for reuse are not waited for. The output folder overrides the profile's `PublishUrl`. The configuration (default `Release`) is always passed: the dotnet CLI does not read it from the profile, and its own default is `Debug` for a project that targets a framework older than `net8.0`.
 - **Parameters:** -ProjectFile, -Profile, -OutputPath, -Configuration
 - **Usage:** `Invoke-DotnetPublishCommand -ProjectFile $csproj -Profile "my-client-test" -OutputPath $staging`
 

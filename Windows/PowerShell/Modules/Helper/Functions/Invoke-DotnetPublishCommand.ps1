@@ -9,7 +9,8 @@ function Invoke-DotnetPublishCommand {
 
 			dotnet publish <ProjectFile> -p:PublishProfile=<Profile> -o <OutputPath> -c <Configuration>
 
-		with the build output shown on the console, and returns dotnet's exit code. The output
+		with the build output shown on the console, and returns dotnet's exit code as soon as
+		dotnet itself exits: the build servers it leaves running are not waited for. The output
 		folder overrides the profile's PublishUrl. The configuration is always passed: the dotnet
 		CLI does not read it from the profile, and its own default is Debug for a project that
 		targets a framework older than net8.0.
@@ -49,6 +50,13 @@ function Invoke-DotnetPublishCommand {
 	# Started in this console, not piped: redirected output makes MSBuild drop its colors and its
 	# live terminal view. A trailing backslash would escape the closing quote, so it is trimmed.
 	$arguments = 'publish "{0}" "-p:PublishProfile={1}" -o "{2}" -c "{3}"' -f $ProjectFile, $Profile, $OutputPath.TrimEnd('\'), $Configuration
-	$process = Start-Process -FilePath "dotnet" -ArgumentList $arguments -NoNewWindow -Wait -PassThru
+
+	# Not Start-Process -Wait: it waits for every process dotnet started as well, and a build
+	# leaves its MSBuild nodes and compiler server running for reuse, minutes after dotnet has
+	# exited. WaitForExit waits for dotnet alone. Reading the handle while dotnet runs is a guard
+	# for PowerShell versions that otherwise return no exit code without -Wait.
+	$process = Start-Process -FilePath "dotnet" -ArgumentList $arguments -NoNewWindow -PassThru
+	$null = $process.Handle
+	$process.WaitForExit()
 	return [int]$process.ExitCode
 }
