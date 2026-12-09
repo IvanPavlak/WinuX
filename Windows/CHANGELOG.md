@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- **`Publish-Project` no longer stalls for minutes after a successful `dotnet publish`.** `Invoke-DotnetPublishCommand` started dotnet with `Start-Process -Wait`, which waits for every process dotnet started as well. A build leaves its MSBuild nodes and compiler server running for reuse, so after "Build succeeded" the run sat until those timed out (10-15 minutes) before the UI build and the packaging went on. The function now waits for dotnet alone (`WaitForExit` on the started process) and still returns its exit code; the build servers stay up for the next build. Covered by `Invoke-DotnetPublishCommand.Tests.ps1`.
+- **`Publish-Project` no longer stalls for minutes after a successful `dotnet publish`, or behind a process an npm command leaves running.** `Invoke-DotnetPublishCommand`, `Invoke-NpmInstallCommand` and `Invoke-NpmBuildCommand` started their command with `Start-Process -Wait`, which waits for every process the command started as well. A build leaves its MSBuild nodes and compiler server running for reuse, so after "Build succeeded" the run sat until those timed out (10-15 minutes) before the UI build and the packaging went on; an npm script that leaves a process running would hold the run the same way. All three now wait for the command alone (`WaitForExit` on the started process) and still return its exit code; the build servers stay up for the next build. Covered by `Invoke-DotnetPublishCommand.Tests.ps1`, `Invoke-NpmInstallCommand.Tests.ps1` and `Invoke-NpmBuildCommand.Tests.ps1`.
 
 ## [3.12.0] - 2026-12-08
 

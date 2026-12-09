@@ -1084,13 +1084,13 @@ Invoke-GoogleTranslate -InputLanguage German -OutputLanguage English -Text guten
 
 ## [Invoke-NpmBuildCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-NpmBuildCommand.ps1)
 
-- **Description:** The one place [Publish-Project](#publish-project) builds a UI (tests mock it instead of running npm). Runs the expanded `UiBuild` command through `cmd.exe /d /s /c` in `-WorkingDirectory` (npm is `npm.cmd` on Windows, and the command is never evaluated as PowerShell), with the output shown on the console, and returns the exit code. Because the line goes through `cmd.exe`, characters cmd treats specially (`&`, `|`, `<`, `>`, `^`, `%`) in a profile name reach cmd unescaped.
+- **Description:** The one place [Publish-Project](#publish-project) builds a UI (tests mock it instead of running npm). Runs the expanded `UiBuild` command through `cmd.exe /d /s /c` in `-WorkingDirectory` (npm is `npm.cmd` on Windows, and the command is never evaluated as PowerShell), with the output shown on the console, and returns the exit code as soon as the command itself exits: a process it leaves running is not waited for. Because the line goes through `cmd.exe`, characters cmd treats specially (`&`, `|`, `<`, `>`, `^`, `%`) in a profile name reach cmd unescaped.
 - **Parameters:** -Command, -WorkingDirectory
 - **Usage:** `Invoke-NpmBuildCommand -Command "npm run build -- --mode my-client-test" -WorkingDirectory "C:\Repos\MyProject-UI"`
 
 ## [Invoke-NpmInstallCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Invoke-NpmInstallCommand.ps1)
 
-- **Description:** The one place [Publish-Project](#publish-project) installs npm dependencies (tests mock it instead of running npm). Runs the install command (`npm ci` or `npm install`, from [Resolve-NpmInstallCommand](#resolve-npminstallcommand)) through `cmd.exe` in `-WorkingDirectory`, with the output shown on the console, and returns the exit code.
+- **Description:** The one place [Publish-Project](#publish-project) installs npm dependencies (tests mock it instead of running npm). Runs the install command (`npm ci` or `npm install`, from [Resolve-NpmInstallCommand](#resolve-npminstallcommand)) through `cmd.exe` in `-WorkingDirectory`, with the output shown on the console, and returns the exit code as soon as the command itself exits: a process it leaves running is not waited for.
 - **Parameters:** -Command, -WorkingDirectory
 - **Usage:** `Invoke-NpmInstallCommand -Command "npm ci" -WorkingDirectory "C:\Repos\MyProject-UI"`
 
