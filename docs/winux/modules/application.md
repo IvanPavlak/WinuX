@@ -537,12 +537,12 @@ Open-Browser GroupName -Override
 
 ## [Open-ClaudeDesktop](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Open-ClaudeDesktop.ps1)
 
-- **Description:** Opens Claude Desktop via `Start-Application` using its local electron launcher under `%LOCALAPPDATA%\AnthropicClaude`. Does nothing if Claude Desktop is already running. The running check is scoped to the Claude Desktop install directory so it is not tripped by the Claude Code CLI, which also runs as a process named `claude`, and it requires a visible main window (`-RequireMainWindow`), because Claude Desktop keeps windowless background processes alive after its window is closed.
+- **Description:** Opens Claude Desktop via `Start-Application` by activating its MSIX package (`Claude`) through its AppUserModelID. Does nothing if Claude Desktop is already running. The running check is scoped to the package's install folder (`*\WindowsApps\Claude_*`) so it is not tripped by the Claude Code CLI, which also runs as a process named `claude`, and it requires a visible main window (`-RequireMainWindow`), because Claude Desktop keeps windowless background processes alive after its window is closed.
 - **Usage:** `Open-ClaudeDesktop`
 
-Launches `claude.exe` from `%LOCALAPPDATA%\AnthropicClaude` via `Start-Application -StartMethod DirectPath`, with no arguments. The `-ProcessPathFilter` restricts the "already running" detection to processes under the Claude Desktop install path, so the desktop app is distinguished from the `claude` CLI. `-RequireMainWindow` further limits it to a process that owns a visible window: after its window is closed, Claude Desktop keeps several `claude.exe` processes running under that same path with no window, which used to report "Claude is already running!" while nothing was on screen. Starting the launcher while those processes run hands over to the existing instance, which shows its window again.
+Activates the `Claude` package via `Start-Application -StartMethod AppxPackage -PackageName Claude`, which resolves the AppUserModelID (`PackageFamilyName!AppId`) from the package manifest and starts `shell:AppsFolder\<AUMID>`. Claude Desktop is an MSIX package installed under the ACL-locked `WindowsApps` folder, so its executable cannot be started directly. The earlier Squirrel install under `%LOCALAPPDATA%\AnthropicClaude` is removed when the app moves to MSIX, which made the old direct launch fail with "Claude not found at expected location".
 
-That launcher is a Squirrel stub executable: it resolves the newest `app-*` install directory on its own, then re-executes the real Electron binary with whatever arguments it was given. Arguments must therefore be omitted - an earlier version passed `--processStart claude.exe` (an `Update.exe` flag the stub does not consume), which was forwarded through to Electron and parsed as a file path, so every launch opened an "Attach `claude.exe` to this session?" prompt.
+The `-ProcessPathFilter` restricts the "already running" detection to processes under `*\WindowsApps\Claude_*`, so the desktop app is distinguished from the `claude` CLI, which runs from the user profile. `-RequireMainWindow` further limits it to a process that owns a visible window: after its window is closed, Claude Desktop keeps several `claude.exe` processes running with no window, which used to report "Claude is already running!" while nothing was on screen. Activating the package while those processes run hands over to the existing instance, which shows its window again.
 
 ```powershell
 # Open Claude Desktop (no-op if already running)
@@ -860,8 +860,8 @@ Start-Application -AppName "Docker Desktop" -ProcessName "Docker Desktop" `
 # Scope the "already running" check to a specific install location so a
 # same-named process (e.g. the Claude Code CLI) does not block the launch
 Start-Application -AppName "Claude" -ProcessName "claude" `
-    -ProcessPathFilter "$env:LOCALAPPDATA\AnthropicClaude\*" `
-    -StartMethod DirectPath -ExecutablePath "$env:LOCALAPPDATA\AnthropicClaude\claude.exe"
+    -ProcessPathFilter "*\WindowsApps\Claude_*" `
+    -StartMethod AppxPackage -PackageName "Claude"
 
 # Require a visible window so a windowless background host under the same
 # process name (e.g. WhatsApp's push notification host) does not block the launch
