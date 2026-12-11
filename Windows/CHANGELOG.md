@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.12.2] - 2026-12-11
+
+### Fixed
+
+- **`Open-ClaudeDesktop` opens Claude Desktop again after its move to an MSIX package.** Claude Desktop now installs as the MSIX package `Claude` under `WindowsApps`, and the update removes the Squirrel install under `%LOCALAPPDATA%\AnthropicClaude`, so the direct launch of `claude.exe` there failed with "Claude not found at expected location". The function now activates the package through its AppUserModelID (`Start-Application -StartMethod AppxPackage -PackageName Claude`), and its running check is scoped to `*\WindowsApps\Claude_*`, which still leaves out the Claude Code CLI. Covered by `Open-ClaudeDesktop.Tests.ps1`; documented in the Application module reference and the function's guide.
+
 ## [3.12.1] - 2026-12-09
 
 ### Fixed
@@ -2138,7 +2144,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.1...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.2...HEAD
+[3.12.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.1...winux/v3.12.2
 [3.12.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.0...winux/v3.12.1
 [3.12.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.11.0...winux/v3.12.0
 [3.11.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.10.0...winux/v3.11.0

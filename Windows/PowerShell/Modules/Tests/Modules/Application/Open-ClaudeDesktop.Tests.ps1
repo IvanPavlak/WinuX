@@ -10,23 +10,26 @@ Describe "Open-ClaudeDesktop" {
 		Mock Start-Application { }
 	}
 
-	It "delegates to Start-Application with the Claude Desktop launcher, without arguments" {
+	It "delegates to Start-Application activating the Claude MSIX package, without arguments" {
 		Open-ClaudeDesktop
 
 		Should -Invoke Start-Application -Times 1 -Exactly -ParameterFilter {
 			$AppName -eq 'Claude' -and
 			$ProcessName -eq 'claude' -and
-			$StartMethod -eq 'DirectPath' -and
-			$ExecutablePath -eq "$env:LOCALAPPDATA\AnthropicClaude\claude.exe" -and
+			$StartMethod -eq 'AppxPackage' -and
+			$PackageName -eq 'Claude' -and
+			-not $ExecutablePath -and
 			-not $Arguments
 		}
 	}
 
-	It "scopes the running check to the Claude Desktop install directory so the Claude Code CLI is ignored" {
+	It "scopes the running check to the package install folder so the Claude Code CLI is ignored" {
 		Open-ClaudeDesktop
 
 		Should -Invoke Start-Application -Times 1 -Exactly -ParameterFilter {
-			$ProcessPathFilter -eq "$env:LOCALAPPDATA\AnthropicClaude\*"
+			$ProcessPathFilter -and
+			'C:\Program Files\WindowsApps\Claude_1.0.0.0_x64__abc\app\Claude.exe' -like $ProcessPathFilter -and
+			-not ('C:\Users\me\AppData\Roaming\Claude\claude-code\2.0.0\claude.exe' -like $ProcessPathFilter)
 		}
 	}
 

@@ -1,6 +1,6 @@
 # Open-ClaudeDesktop
 
-Opens Claude Desktop via `Start-Application` using its local electron launcher under `%LOCALAPPDATA%\AnthropicClaude`.
+Opens Claude Desktop via `Start-Application` by activating its MSIX package (`Claude`) through its AppUserModelID.
 
 ## Configuration Keys
 
