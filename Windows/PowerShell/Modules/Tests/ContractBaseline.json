@@ -1,5 +1,5 @@
 {
-  "Version": "3.13.0",
+  "Version": "3.14.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -6200,6 +6200,39 @@
         }
       }
     },
+    "Set-AutoLock": {
+      "Module": "System",
+      "Parameters": {
+        "Auto": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "DynamicLock": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "InactivityLockSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "RequireSignInOnBattery": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "RequireSignInPluggedIn": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ScreenSaver": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ScreenSaverLock": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Set-ClaudeSettingsEnv": {
       "Module": "AI",
       "Parameters": {
@@ -8497,6 +8530,7 @@
     "AiProfiles.Shared",
     "AutoElevate",
     "AutoEnvironmentVariables",
+    "AutoLock",
     "AutoPathAdditions",
     "Backups",
     "Backups.Retention",

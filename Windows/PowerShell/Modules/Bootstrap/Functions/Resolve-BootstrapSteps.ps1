@@ -76,6 +76,7 @@ function Resolve-BootstrapSteps {
 		ClassicContextMenu         = $false
 		PowerPlan                  = $true
 		PowerButtonActions         = $true
+		AutoLock                   = $true
 		SystemTheme                = $true
 		Locale                     = $true
 		DisplayLanguage            = $true

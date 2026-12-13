@@ -1204,6 +1204,37 @@ DefaultWakeOnLanMachine = "MyMachine"  # what pressing Enter at the menu wakes
 
 **See also:** [Test-MachineOnline](system.md#test-machineonline)
 
+## [Set-AutoLock](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-AutoLock.ps1)
+
+- **Description:** Controls whether Windows locks the machine or asks for sign-in on its own: sign-in after waking from sleep, plugged in and on battery (powercfg `CONSOLELOCK`, written into every power scheme so a plan switch keeps it), the screen saver and its lock on resume, the machine inactivity limit policy (`InactivityTimeoutSecs`) and Dynamic Lock. With `-Auto` it reads the settings for the current machine type from `AutoLock` in `Configuration.psd1`, and explicit parameters override them; without `-Auto` it applies only the parameters passed. A setting left out is not managed, and with nothing to apply (the empty base default, no entry for the machine type, or no parameter) it warns and changes nothing. Requires administrator privileges.
+- **Parameters:** -Auto, -RequireSignInPluggedIn, -RequireSignInOnBattery, -ScreenSaver, -ScreenSaverLock, -InactivityLockSeconds, -DynamicLock
+- **Usage:** `Set-AutoLock -Auto`, `Set-AutoLock -RequireSignInPluggedIn $false -RequireSignInOnBattery $false`, `Set-AutoLock -Auto -DynamicLock $true`
+
+The two sign-in settings set `CONSOLELOCK` in the `SUB_NONE` group (AC for plugged in, DC for battery) with `powercfg /SETACVALUEINDEX` and `/SETDCVALUEINDEX` in every scheme, then re-activate the current scheme. Modern standby machines read "If you've been away, when should Windows require you to sign in again?" from `DelayLockInterval` under `HKCU:\Control Panel\Desktop` instead, so when both are `$false` that value is set to Never (`0xFFFFFFFF`) as well; when either is `$true` and it was Never, it goes back to Every time (`0`), and any other interval is kept. `ScreenSaver` and `ScreenSaverLock` write `ScreenSaveActive` and `ScreenSaverIsSecure` for the current user, `InactivityLockSeconds` writes the machine-wide policy value under `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, and `DynamicLock` writes `EnableGoodbye` under the user's `Winlogon` key. An unknown configuration key or a value of the wrong type is warned about and skipped; a failed write is reported as an error. A Group Policy that enforces a screen saver or an inactivity lock still wins over these values.
+
+| Parameter                 | Description                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `-Auto`                   | Reads the settings for the current machine type from `AutoLock` in `Configuration.psd1`.          |
+| `-RequireSignInPluggedIn` | `[bool]` Ask for sign-in after waking from sleep while plugged in.                                |
+| `-RequireSignInOnBattery` | `[bool]` Ask for sign-in after waking from sleep on battery.                                      |
+| `-ScreenSaver`            | `[bool]` Turn the screen saver on or off.                                                         |
+| `-ScreenSaverLock`        | `[bool]` Show the sign-in screen on resume from the screen saver.                                 |
+| `-InactivityLockSeconds`  | `[int]` Machine inactivity limit in seconds, `0` = off, at most `599940`.                         |
+| `-DynamicLock`            | `[bool]` Lock the machine when a paired phone goes out of range.                                  |
+
+```powershell
+# Apply the AutoLock settings configured for this machine type
+Set-AutoLock -Auto
+
+# Never ask for sign-in after sleep; every other setting stays as it is
+Set-AutoLock -RequireSignInPluggedIn $false -RequireSignInOnBattery $false
+
+# Read from config but turn Dynamic Lock on
+Set-AutoLock -Auto -DynamicLock $true
+```
+
+**See also:** [Set-PowerPlan](system.md#set-powerplan), [Set-PowerButtonActions](system.md#set-powerbuttonactions)
+
 ## [Set-CustomExecutionPolicy](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-CustomExecutionPolicy.ps1)
 
 - **Description:** Sets the PowerShell execution policy to `Bypass` for a specified scope by calling `Set-ExecutionPolicy -ExecutionPolicy Bypass`, allowing unsigned scripts to run within that scope without user prompts.

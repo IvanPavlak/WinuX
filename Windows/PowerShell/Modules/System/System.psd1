@@ -65,6 +65,7 @@
 		'Restart-Machine',
 		'Send-TerminalFontKey',
 		'Send-WakeOnLan',
+		'Set-AutoLock',
 		'Set-CustomExecutionPolicy',
 		'Set-DisplayLanguage',
 		'Set-EnvironmentVariables',

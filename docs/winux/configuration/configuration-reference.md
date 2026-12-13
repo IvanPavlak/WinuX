@@ -1113,6 +1113,31 @@ The base ships `PowerButtonActions` empty; `Set-PowerButtonActions -Auto` warns 
 power settings as-is until you set it in `Configuration.local.psd1` (it no longer applies
 hardcoded defaults).
 
+### Automatic Lock
+
+What locks the machine or asks for sign-in on its own, per machine type.
+
+**Key:** `AutoLock.{MachineType}` â†’ Hashtable of `RequireSignInPluggedIn`, `RequireSignInOnBattery`, `ScreenSaver`, `ScreenSaverLock`, `DynamicLock` (`$true` / `$false`) and `InactivityLockSeconds` (seconds, `0` = off, at most `599940`)
+
+**Consumer function:** `Set-AutoLock` (`-Auto`)
+
+`RequireSignInPluggedIn` / `RequireSignInOnBattery` are written as powercfg `CONSOLELOCK` into every power scheme, so a plan switch keeps them; when both are `$false`, "If you've been away" (`DelayLockInterval`, read by modern standby machines) is set to Never too. `ScreenSaver` and `ScreenSaverLock` are the current user's screen saver and its "On resume, display logon screen" box, `InactivityLockSeconds` is the machine inactivity limit policy (`InactivityTimeoutSecs`) and `DynamicLock` is the lock that follows a paired phone. A key left out is not managed; an unknown key or a value of the wrong type is warned about and skipped. The base ships `AutoLock` empty, so nothing changes until you set it in `Configuration.local.psd1`.
+
+**Example (a machine that must never lock or ask for sign-in on its own):**
+
+```powershell
+AutoLock = @{
+    PC = @{
+        RequireSignInPluggedIn = $false
+        RequireSignInOnBattery = $false
+        ScreenSaver            = $false
+        ScreenSaverLock        = $false
+        InactivityLockSeconds  = 0
+        DynamicLock            = $false
+    }
+}
+```
+
 ### Taskbar Configuration
 
 Pinned apps, applied by `Configure-Taskbar`. A flat, ordered array (entry order sets pin order);
