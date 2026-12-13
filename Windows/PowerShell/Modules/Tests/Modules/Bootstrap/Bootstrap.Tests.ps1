@@ -37,6 +37,8 @@ BeforeAll {
 	# The startup tasks step, on by default; dot-sourced so it exists to Mock in every session.
 	# It must ALWAYS be mocked here: unmocked, a Bootstrap run would register real scheduled tasks.
 	. "$BootstrapFunctionsPath\Set-StartupTasks.ps1"
+	# The login items step, on by default; unmocked it would write to the real Run key.
+	. "$BootstrapFunctionsPath\Set-LoginItems.ps1"
 }
 
 AfterAll {
@@ -104,6 +106,7 @@ Describe "Bootstrap" {
 		Mock Initialize-WSLEnvironment { }
 		Mock SymbolicLinkMaker { }
 		Mock Set-StartupTasks { }
+		Mock Set-LoginItems { }
 		Mock Configure-WSLSSH { }
 		Mock Set-ItemProperty { }
 		Mock Restart-Machine { }
@@ -252,6 +255,32 @@ Describe "Bootstrap" {
 		Bootstrap
 
 		Should -Invoke Set-StartupTasks -Times 0 -Exactly
+	}
+
+	It "adds the login items by default, with no switch of its own" {
+		$global:MachineType = 'Laptop'
+
+		Bootstrap
+
+		Should -Invoke Set-LoginItems -Times 1 -Exactly -ParameterFilter { -not $List -and -not $DryRun }
+	}
+
+	It "skips the login items when BootstrapConfig.Steps.LoginItems is off, and says so" {
+		$global:MachineType = 'Laptop'
+		$global:Configuration.BootstrapConfig = @{ Steps = @{ LoginItems = $false } }
+
+		Bootstrap
+
+		Should -Invoke Set-LoginItems -Times 0 -Exactly
+		Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -like "*BootstrapConfig.Steps.LoginItems*" }
+	}
+
+	It "skips the login items with -Skip LoginItems" {
+		$global:MachineType = 'Laptop'
+
+		Bootstrap -Skip LoginItems
+
+		Should -Invoke Set-LoginItems -Times 0 -Exactly
 	}
 
 	It "checks the configuration schema once before the steps run" {

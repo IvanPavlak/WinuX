@@ -69,6 +69,7 @@ These are not suggestions. A session that breaks any of them has damaged somethi
     | `WorkspaceActions`, `WorkspaceTemplates` | `workspaces.conf`, `workspace-templates.conf` |
     | `Modules\Window\Layouts\<Type>\<Workspace>_<Type>.psd1` | `Unix/config/layouts/<Type>/<Workspace>_<Type>.conf`, one per layout set |
     | `HostnameToMachineType`, `BasePaths` | `machines.conf` |
+    | `LoginItems` | `login-items.conf` (`Path` is the app's executable, `item` takes the `.app`; an `Arguments` quiet-start switch is `hidden` there) |
     | `WakeOnLanConfig`, `AcrobatPdfGroups`, `Obsidian` | `wake-on-lan.conf`, `pdfs.conf`, `obsidian.conf` |
     | the app-list overlays (`*.local.csv`) | `Unix/Brewfile.local`, for a package the Mac has a cask or formula for |
 
