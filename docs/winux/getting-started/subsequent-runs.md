@@ -29,6 +29,7 @@ Bootstrap is **idempotent** - safe to run multiple times:
 | **Upgrade-All**           | Updates packages of every manager in play (opt-in via `Steps.UpgradeAll`) |
 | **Symbolic Links**        | Re-creates (safe if already exist)             |
 | **Startup Tasks**         | `Set-StartupTasks` registers the scheduled tasks the configured startup tasks need and removes the ones nothing needs any more (step `StartupTasks`, on by default; nothing while `Startup.Tasks` is empty) |
+| **Login Items**           | `Set-LoginItems` adds the `LoginItems` apps that do not start at sign-in yet to the user's Run key, never removing one (step `LoginItems`, on by default; nothing while `LoginItems` is empty) |
 | **Environment Variables** | Re-applies (no-op if already set)              |
 | **Taskbar**               | Reconfigures pinned apps                       |
 

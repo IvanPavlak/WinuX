@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-13
+
+### Added
+
+- **`Set-LoginItems` makes the apps listed in the new `LoginItems` key start at sign-in, the Windows twin of Foundation's `Set-LoginItems`.** Each entry names an app by `Path` (with `{User}`, `{Dev}`, `{MachineType}` and `%VARIABLES%`), with optional `Arguments`, `Name` (default: the file name without extension) and `Machine` scope. A missing app is added as a value of the user's Run key, `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, so it shows in Task Manager's Startup apps and needs no Administrator privileges. Items are only added, never removed or changed: an app that already starts at sign-in under the same name (any Run key or Startup folder) is left alone, an app that is not installed is skipped with a warning, and an entry with an unknown key or no `Path` is reported and skipped. Windows has no generic hidden start, so a quiet start is the app's own switch in `Arguments`. `-List` shows every entry's state and the apps that start at sign-in without being listed; `-DryRun` shows what would be added. Bootstrap runs it as the new step `LoginItems`, on by default and right after `StartupTasks`; the base list is empty, so a vanilla configuration adds nothing. Covered by `Set-LoginItems.Tests.ps1`, `Bootstrap.Tests.ps1` and `Resolve-BootstrapSteps.Tests.ps1`; documented in the Bootstrap module reference, a new guide, the configuration reference and the first-run and subsequent-runs pages.
+
 ## [3.12.2] - 2026-12-11
 
 ### Fixed

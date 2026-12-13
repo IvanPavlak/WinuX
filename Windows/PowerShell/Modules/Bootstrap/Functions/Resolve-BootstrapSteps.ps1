@@ -96,6 +96,7 @@ function Resolve-BootstrapSteps {
 		Taskbar                    = $true
 		SymbolicLinks              = $true
 		StartupTasks               = $true
+		LoginItems                 = $true
 		AiArtifacts                = $false
 		AiMarketplaces             = $false
 		AiMcpServers               = $false

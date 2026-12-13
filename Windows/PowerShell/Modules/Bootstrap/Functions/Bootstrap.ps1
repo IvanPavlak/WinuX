@@ -33,7 +33,8 @@ function Bootstrap {
 		   Set-TaskbarSettings and Set-VisualEffects (no step toggle - both no-op until their
 		   configuration sections are set)
 		10. WSL environment initialization, symbolic links, the scheduled tasks of the configured
-		    startup tasks (Set-StartupTasks; nothing while Startup.Tasks is empty), AI artifacts - skills, mods, rules,
+		    startup tasks (Set-StartupTasks; nothing while Startup.Tasks is empty), the login items
+		    (Set-LoginItems; nothing while LoginItems is empty), AI artifacts - skills, mods, rules,
 		    prompts and agents, on Windows and in WSL (opt-in via Steps.AiArtifacts), Claude Code
 		    plugin marketplaces and their plugins (opt-in via Steps.AiMarketplaces), the MCP servers of Claude Code and
 		    Codex (opt-in via Steps.AiMcpServers), the AI profile's one-time sign-ins through
@@ -279,6 +280,10 @@ function Bootstrap {
 		# unlock and wake, and removes the ones nothing needs any more. The base lists no startup
 		# task, so on a vanilla configuration this registers nothing.
 		if ($steps.StartupTasks) { Set-StartupTasks } else { Write-LogWarning "Startup tasks skipped (BootstrapConfig.Steps.StartupTasks)" }
+
+		# Login items (LoginItems) - adds the listed apps to the user's Run key so they start at
+		# sign-in; never removes one. The base lists none, so on a vanilla configuration this adds nothing.
+		if ($steps.LoginItems) { Set-LoginItems } else { Write-LogWarning "Login items skipped (BootstrapConfig.Steps.LoginItems)" }
 
 		# Machine-global AI artifacts (docs/winux/ai/artifacts.md) - links the skills, mods, rules, prompts
 		# and agents under AiArtifacts.Root into the apps AiArtifacts.Deploy names, on Windows and in WSL.

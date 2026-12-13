@@ -1,5 +1,5 @@
 {
-  "Version": "3.12.2",
+  "Version": "3.13.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -6313,6 +6313,19 @@
         }
       }
     },
+    "Set-LoginItems": {
+      "Module": "Bootstrap",
+      "Parameters": {
+        "DryRun": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "List": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Set-LogLevel": {
       "Module": "Logging",
       "Parameters": {
@@ -8595,6 +8608,7 @@
     "Logging.DefaultLevel",
     "Logging.FileLogging",
     "Logging.Maintenance",
+    "LoginItems",
     "MachineOverrides",
     "MachineOverrides.Machine",
     "MachineOverrides.Test",

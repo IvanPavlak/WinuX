@@ -1370,7 +1370,7 @@ Anything other than the three valid values is reported as unknown rather than si
   names, which reaches outside this repository the moment it runs - forks that want the previous
   always-on behaviour set it `$true`; how each repository is updated, including whether the default
   branch is fast-forwarded too, follows [`RepositoryUpdate`](#repository-update)), `LockedStartLayout`.
-  `StartupTasks` is one of the steps that default on: right after `SymbolicLinks` it runs `Set-StartupTasks`, which registers the scheduled tasks behind the [startup tasks](#startup-tasks) of the `SignIn`, `Unlock` and `Wake` triggers and removes the ones nothing needs any more - nothing at all while `Startup.Tasks` is empty. Per invocation,
+  `StartupTasks` is one of the steps that default on: right after `SymbolicLinks` it runs `Set-StartupTasks`, which registers the scheduled tasks behind the [startup tasks](#startup-tasks) of the `SignIn`, `Unlock` and `Wake` triggers and removes the ones nothing needs any more - nothing at all while `Startup.Tasks` is empty. `LoginItems`, also on by default, follows it and runs `Set-LoginItems`, which adds the [login items](#login-items) to the user's Run key - nothing while `LoginItems` is empty. Per invocation,
   `Bootstrap -Skip <steps>` / `-Include <steps>` override this config. The full step list in execution
   order is documented next to the section in `Configuration.psd1`. Every
   deprecated key or step name still in use is reported by `Test-ConfigurationSchema` at every
@@ -1940,6 +1940,34 @@ Startup = @{
 ```
 
 See [Invoke-StartupTasks](guides/workflow/Invoke-StartupTasks.md) for the walkthrough, from a first task to checking that it ran, and [Set-StartupTasks](guides/bootstrap/Set-StartupTasks.md) for the scheduled tasks.
+
+---
+
+## Login Items
+
+Apps that start when this user signs in - the Windows twin of Foundation's `login-items.conf`. The base ships `LoginItems = @()`, so nothing is added until `Configuration.local.psd1` lists an app. The array replaces wholesale.
+
+| Key | Type | Default | What it does |
+| --- | ---- | ------- | ------------ |
+| `Path` | string | required | The executable. Takes `{User}`, `{Dev}`, `{MachineType}` and `%VARIABLES%`. |
+| `Arguments` | string | none | Appended after the quoted path. Windows has no generic hidden start, so a quiet start is the app's own switch (`--tray`, `--minimized`, `-silent`). |
+| `Name` | string | file name of `Path` without extension | The Run value's name, and what "already starts at sign-in" is checked by. |
+| `Machine` | string | every machine | A machine scope (`"PC/Laptop"`), checked by `Test-MachineTypeScope`. |
+
+Each missing app becomes a value of `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Items are only added, never removed or changed: an app that already starts at sign-in under the same name (any Run key or Startup folder) is left alone, an app that is not installed is skipped with a warning, and an entry with an unknown key or no `Path` is reported and skipped.
+
+**Consumer functions:** `Set-LoginItems` (bootstrap step `LoginItems`)
+
+**Example (opt-in via `Configuration.local.psd1`):**
+
+```powershell
+LoginItems = @(
+    @{ Path = "C:\Program Files\MyApp\MyApp.exe"; Arguments = "--minimized" }
+    @{ Path = "{User}\AppData\Local\MyTool\MyTool.exe"; Name = "MyTool"; Machine = "PC/Laptop" }
+)
+```
+
+See [Set-LoginItems](guides/bootstrap/Set-LoginItems.md) for the walkthrough.
 
 ---
 

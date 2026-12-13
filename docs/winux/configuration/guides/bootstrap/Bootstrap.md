@@ -212,5 +212,6 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 - [`Update-Win11DebloatVendor`](../application/Update-Win11DebloatVendor.md) - reads the same configuration
 - [`Invoke-PersonalSteps`](Invoke-PersonalSteps.md) - reads the same configuration
 - [`Set-StartupTasks`](Set-StartupTasks.md) - what the `StartupTasks` step runs
+- [`Set-LoginItems`](Set-LoginItems.md) - what the `LoginItems` step runs
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you
 - [Configuration reference](../../configuration-reference.md) - every key, section by section

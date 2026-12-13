@@ -1347,6 +1347,8 @@
 		# - StartupTasks               : Set-StartupTasks (registers the scheduled tasks behind the
 		#                                SignIn / Unlock / Wake startup tasks and removes the ones no
 		#                                longer needed; nothing while Startup.Tasks is empty)
+		# - LoginItems                 : Set-LoginItems (adds the LoginItems apps to the user's Run
+		#                                key; nothing while LoginItems is empty)
 		# - AiArtifacts                : Deploy-AiArtifacts (OFF by default - links the skills, mods,
 		#                                rules, prompts and agents under AiArtifacts.Root into the
 		#                                AiHarnesses AiArtifacts.Deploy names, see docs/winux/ai/artifacts.md)
@@ -2214,6 +2216,33 @@
 		}
 		FailureReport = "Tab"
 	}
+
+	# ==========================================================================
+	# Login Items Configuration
+	# ==========================================================================
+	# Apps that start when this user signs in - the Windows twin of Foundation's login-items.conf.
+	# Ships EMPTY; the array replaces wholesale in Configuration.local.psd1.
+	# → Consumer: Set-LoginItems (bootstrap step LoginItems)
+	#
+	# Set-LoginItems adds each missing app as a value of the user's Run key
+	# (HKCU\Software\Microsoft\Windows\CurrentVersion\Run). Items are only added, never removed or
+	# changed: an app that already starts at sign-in under the same Name (any Run key or Startup
+	# folder) is left alone, and an app that is not installed is skipped with a warning.
+	#
+	# KEYS (per entry):
+	# - Path      : Required. The executable; takes {User}, {Dev}, {MachineType} and %VARIABLES%.
+	# - Arguments : Optional. Windows has no generic hidden start, so pass the app's own switch
+	#               ("--tray", "--minimized", "-silent").
+	# - Name      : Optional. The Run value name; defaults to the file name of Path without extension.
+	# - Machine   : Optional machine scope ("PC/Laptop"), as everywhere else. Absent => every machine.
+	#
+	# Example (Configuration.local.psd1):
+	#   LoginItems = @(
+	#       @{ Path = "C:\Program Files\MyApp\MyApp.exe"; Arguments = "--minimized" }
+	#       @{ Path = "{User}\AppData\Local\MyTool\MyTool.exe"; Name = "MyTool"; Machine = "PC/Laptop" }
+	#   )
+	# ==========================================================================
+	LoginItems                    = @()
 
 	# ==========================================================================
 	# Open-Project Configuration
