@@ -21,8 +21,8 @@ function Set-LoginItems {
 		Path takes the configuration tokens ({User}, {Dev}, {MachineType}) and environment
 		variables (%LOCALAPPDATA%). Name defaults to the file name of Path without its extension.
 		Machine is a machine scope ("PC/Laptop", validated by Test-MachineTypeScope); absent, the
-		entry applies to every machine. An entry with an unknown key or without Path is reported
-		and skipped. Writing to HKCU needs no Administrator privileges. Bootstrap calls this as
+		entry applies to every machine. An entry with an unknown key or without Path, an entry
+		that is not a hashtable, and entries that share one Name are reported and skipped. Writing to HKCU needs no Administrator privileges. Bootstrap calls this as
 		the step LoginItems; on the empty base list it adds nothing.
 
 	.PARAMETER List
@@ -103,6 +103,7 @@ function Set-LoginItems {
 	$entries = @(foreach ($entry in @(Get-ConfigSetting -Path 'LoginItems' -Default @())) {
 			if ($entry -isnot [hashtable]) {
 				Write-LogError "LoginItems entry is not a hashtable, skipped => $entry"
+				[pscustomobject]@{ Name = [string]$entry; Path = $null; Command = ''; State = 'Invalid' }
 				continue
 			}
 
@@ -152,6 +153,16 @@ function Set-LoginItems {
 			}
 		})
 
+	# Two entries with one Name would write the same Run value, the last one silently winning:
+	# report the clash and add neither.
+	$duplicateNames = @($entries | Where-Object { $_.State -ne 'Invalid' -and $_.Name } | Group-Object Name | Where-Object Count -gt 1 | ForEach-Object Name)
+	foreach ($entry in $entries) {
+		if ($entry.Name -in $duplicateNames -and $entry.State -ne 'Invalid') {
+			Write-LogError "LoginItems: more than one entry has the Name [$($entry.Name)] - give each a Name of its own => $($entry.Path)"
+			$entry.State = 'Invalid'
+		}
+	}
+
 	if ($List) {
 		foreach ($entry in $entries) {
 			$source = if ($entry.State -eq 'Present') { $present[$entry.Name].Source } else { $null }
@@ -171,7 +182,7 @@ function Set-LoginItems {
 	}
 
 	if ($toAdd.Count -eq 0) {
-		Write-LogStep "Every login item of this machine already starts at sign-in"
+		Write-LogStep "No login items to add on this machine"
 		return
 	}
 

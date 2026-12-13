@@ -195,7 +195,30 @@ Describe "Set-LoginItems" {
 		Set-LoginItems
 
 		Should -Invoke New-ItemProperty -Times 0 -Exactly
-		Should -Invoke Write-LogStep -Times 1 -Exactly -ParameterFilter { $Message -like '*already starts at sign-in*' }
+		Should -Invoke Write-LogStep -Times 1 -Exactly -ParameterFilter { $Message -like 'No login items to add*' }
+	}
+
+	It "reports two entries with one Name and adds neither" {
+		$global:Configuration.LoginItems = @(
+			@{ Path = 'C:\One\tool.exe' }
+			@{ Path = 'C:\Two\tool.exe' }
+		)
+		$script:Installed = @('C:\One\tool.exe', 'C:\Two\tool.exe')
+
+		Set-LoginItems
+
+		Should -Invoke New-ItemProperty -Times 0 -Exactly
+		Should -Invoke Write-LogError -Times 2 -Exactly -ParameterFilter { $Message -like '*more than one entry has the Name `[tool`]*' }
+	}
+
+	It "lists an entry that is not a hashtable as Invalid" {
+		$global:Configuration.LoginItems = @('C:\Tools\tool.exe')
+
+		$result = @(Set-LoginItems -List)
+
+		$result.Count | Should -Be 1
+		$result[0].State | Should -Be 'Invalid'
+		Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like '*not a hashtable*' }
 	}
 
 	It "reports an item it could not add and goes on with the next" {

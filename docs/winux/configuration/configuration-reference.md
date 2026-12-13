@@ -1954,7 +1954,7 @@ Apps that start when this user signs in - the Windows twin of Foundation's `logi
 | `Name` | string | file name of `Path` without extension | The Run value's name, and what "already starts at sign-in" is checked by. |
 | `Machine` | string | every machine | A machine scope (`"PC/Laptop"`), checked by `Test-MachineTypeScope`. |
 
-Each missing app becomes a value of `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Items are only added, never removed or changed: an app that already starts at sign-in under the same name (any Run key or Startup folder) is left alone, an app that is not installed is skipped with a warning, and an entry with an unknown key or no `Path` is reported and skipped.
+Each missing app becomes a value of `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Items are only added, never removed or changed: an app that already starts at sign-in under the same name (any Run key or Startup folder) is left alone, an app that is not installed is skipped with a warning, and an entry with an unknown key or no `Path`, or a `Name` another entry also has, is reported and skipped.
 
 **Consumer functions:** `Set-LoginItems` (bootstrap step `LoginItems`)
 
