@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-12-13
+
+### Fixed
+
+- **The `Invoke-ProcessWithTimeout` test that stops a timed-out process tree no longer fails when the freed process ID is reused.** It checked that the stopped child was gone by its process ID alone, 500 ms after the timeout. Under a loaded full-suite run, another worker's process could be handed that ID within the wait, so the test failed although the child had been stopped. The child now reports its start time with its ID, and it counts as still running only when a process with that ID also has that start time. Test-only change: `Invoke-ProcessWithTimeout.Tests.ps1`.
+
 ## [3.14.0] - 2026-12-13
 
 ### Added
@@ -2156,7 +2162,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.14.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.14.1...HEAD
+[3.14.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.14.0...winux/v3.14.1
 [3.14.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.13.0...winux/v3.14.0
 [3.13.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.2...winux/v3.13.0
 [3.12.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.1...winux/v3.12.2
