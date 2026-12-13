@@ -1,5 +1,5 @@
 {
-  "Version": "3.14.0",
+  "Version": "3.14.1",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
