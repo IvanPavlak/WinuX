@@ -182,6 +182,7 @@ function Bootstrap {
 
 		if ($steps.PowerPlan) { Set-PowerPlan -Auto } else { Write-LogWarning "Power plan skipped (BootstrapConfig.Steps.PowerPlan)" }
 		if ($steps.PowerButtonActions) { Set-PowerButtonActions -Auto } else { Write-LogWarning "Power button actions skipped (BootstrapConfig.Steps.PowerButtonActions)" }
+		if ($steps.AutoLock) { Set-AutoLock -Auto } else { Write-LogWarning "Automatic lock skipped (BootstrapConfig.Steps.AutoLock)" }
 
 		if ($steps.SystemTheme) { Set-SystemTheme -Auto -KeepTerminalOpen } else { Write-LogWarning "System theme skipped (BootstrapConfig.Steps.SystemTheme)" }
 

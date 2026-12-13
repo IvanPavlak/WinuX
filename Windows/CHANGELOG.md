@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-13
+
+### Added
+
+- **`Set-AutoLock` keeps a machine type from locking or asking for sign-in on its own, from the new `AutoLock` configuration section.** Per machine type, `RequireSignInPluggedIn` / `RequireSignInOnBattery` set whether Windows asks for sign-in after waking from sleep (powercfg `CONSOLELOCK`, written into every power scheme so a plan switch keeps it; with both off, "If you've been away" on modern standby machines is set to Never too), `ScreenSaver` and `ScreenSaverLock` turn the screen saver and its sign-in screen on resume on or off, `InactivityLockSeconds` sets the machine inactivity limit policy (`0` = off) and `DynamicLock` turns the lock that follows a paired phone on or off. A key left out is not managed, an unknown key or a value of the wrong type is warned about and skipped, and explicit parameters override the configured values. `AutoLock` ships empty, so nothing changes until it is set in `Configuration.local.psd1`. Bootstrap runs it as the new default-on step `AutoLock`, right after `PowerButtonActions`. Covered by `Set-AutoLock.Tests.ps1` and the Bootstrap step tests; documented in the System module reference, a new guide, the configuration reference and the Bootstrap step lists.
+
 ## [3.13.0] - 2026-12-13
 
 ### Added
@@ -2150,7 +2156,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.13.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.14.0...HEAD
+[3.14.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.13.0...winux/v3.14.0
 [3.13.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.2...winux/v3.13.0
 [3.12.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.1...winux/v3.12.2
 [3.12.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.12.0...winux/v3.12.1

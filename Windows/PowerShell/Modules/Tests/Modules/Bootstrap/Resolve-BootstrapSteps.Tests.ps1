@@ -29,7 +29,7 @@ Describe "Resolve-BootstrapSteps" {
 			$states = Resolve-BootstrapSteps
 
 			foreach ($name in @(
-					"RenameMachine", "ExecutionPolicy", "PowerPlan", "PowerButtonActions", "SystemTheme",
+					"RenameMachine", "ExecutionPolicy", "PowerPlan", "PowerButtonActions", "AutoLock", "SystemTheme",
 					"Locale", "DisplayLanguage", "KeyboardLayouts", "NerdFont", "PowerShellModules",
 					"SpecialFolders", "WSL", "WinGetApps", "ScoopApps", "ChocolateyApps",
 					"DotnetEf", "EnvironmentVariables", "CondaEnvironments", "Taskbar", "SymbolicLinks", "StartupTasks", "LoginItems")) {
@@ -74,7 +74,7 @@ Describe "Resolve-BootstrapSteps" {
 		It "Should list the steps in Bootstrap execution order" {
 			$states = Resolve-BootstrapSteps
 
-			@($states.Keys) -join "," | Should -Be "RenameMachine,MicrosoftActivationScripts,Win11Debloat,RepositoryUpdate,ExecutionPolicy,DeveloperMode,ClassicContextMenu,PowerPlan,PowerButtonActions,SystemTheme,Locale,DisplayLanguage,KeyboardLayouts,NerdFont,PowerShellModules,SpecialFolders,WSL,WinGetApps,ScoopApps,ChocolateyApps,UpgradeAll,DotnetEf,EnvironmentVariables,CondaEnvironments,NuGetConfig,NpmConfig,Taskbar,SymbolicLinks,StartupTasks,LoginItems,AiArtifacts,AiMarketplaces,AiMcpServers,AiProfileInit,ObsidianCli,VSCodeProfiles,LockedStartLayout"
+			@($states.Keys) -join "," | Should -Be "RenameMachine,MicrosoftActivationScripts,Win11Debloat,RepositoryUpdate,ExecutionPolicy,DeveloperMode,ClassicContextMenu,PowerPlan,PowerButtonActions,AutoLock,SystemTheme,Locale,DisplayLanguage,KeyboardLayouts,NerdFont,PowerShellModules,SpecialFolders,WSL,WinGetApps,ScoopApps,ChocolateyApps,UpgradeAll,DotnetEf,EnvironmentVariables,CondaEnvironments,NuGetConfig,NpmConfig,Taskbar,SymbolicLinks,StartupTasks,LoginItems,AiArtifacts,AiMarketplaces,AiMcpServers,AiProfileInit,ObsidianCli,VSCodeProfiles,LockedStartLayout"
 		}
 
 		It "Should return the defaults when Configuration itself is null" {

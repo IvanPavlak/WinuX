@@ -59,6 +59,7 @@ the [Configuration Reference](configuration-reference.md).
 | `NpmRegistries`, `PathTemplates.NpmConfig` | npm registries and the user npmrc | `Configure-NpmConfig` |
 | `Themes`                   | Dark/Light per machine           | `Set-SystemTheme`               |
 | `PowerButtonActions`       | Button & lid actions per machine | `Set-PowerButtonActions`        |
+| `AutoLock`                 | Lock and sign-in per machine     | `Set-AutoLock`                  |
 | `WallpaperStyles`          | Fill, Fit, Stretch, etc.         | `Set-Wallpaper`                 |
 | `WallpaperDarkSettings`    | Dark wallpaper per machine       | `Set-Wallpaper`                 |
 | `WallpaperLightSettings`   | Light wallpaper per machine      | `Set-Wallpaper`                 |

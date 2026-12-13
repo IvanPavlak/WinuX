@@ -49,6 +49,7 @@ Every step is individually toggleable via `BootstrapConfig.Steps` (or per invoca
 │  ├─→ Enable-ClassicContextMenu (opt-in via Steps; classic right click menu) │
 │  ├─→ Set-PowerPlan -Auto                                                    │
 │  ├─→ Set-PowerButtonActions -Auto                                           │
+│  ├─→ Set-AutoLock -Auto                                                     │
 │  ├─→ Set-SystemTheme -Auto (Dark/Light based on Themes config)              │
 │  ├─→ Set-Locale (from Locales config)                                       │
 │  ├─→ Set-DisplayLanguage (from DisplayLanguages config)                     │
@@ -154,7 +155,7 @@ execution order):
 | `VSCodeProfiles`     | Links VS Code profile files from the repository and installs their extensions | Off - opt in via `BootstrapConfig.Steps` |
 | `LockedStartLayout`  | Locks the taskbar layout via registry policy                    | Off - opt in via `BootstrapConfig.Steps`      |
 
-Every other step defaults on, because its function no-ops while its configuration section is empty: `RenameMachine`, `ExecutionPolicy`, `PowerPlan`, `PowerButtonActions`, `SystemTheme`, `Locale`, `DisplayLanguage`, `KeyboardLayouts`, `NerdFont`, `PowerShellModules`, `SpecialFolders`, `WSL`, `WinGetApps`, `ScoopApps`, `ChocolateyApps`, `DotnetEf`, `EnvironmentVariables`, `CondaEnvironments`, `Taskbar`, `SymbolicLinks`, `StartupTasks` and `LoginItems`. The base `Configuration.psd1` spells `RepositoryUpdate` and `UpgradeAll` out as `$false` and sets `WSL` per machine type.
+Every other step defaults on, because its function no-ops while its configuration section is empty: `RenameMachine`, `ExecutionPolicy`, `PowerPlan`, `PowerButtonActions`, `AutoLock`, `SystemTheme`, `Locale`, `DisplayLanguage`, `KeyboardLayouts`, `NerdFont`, `PowerShellModules`, `SpecialFolders`, `WSL`, `WinGetApps`, `ScoopApps`, `ChocolateyApps`, `DotnetEf`, `EnvironmentVariables`, `CondaEnvironments`, `Taskbar`, `SymbolicLinks`, `StartupTasks` and `LoginItems`. The base `Configuration.psd1` spells `RepositoryUpdate` and `UpgradeAll` out as `$false` and sets `WSL` per machine type.
 
 `StartupTasks` runs right after `SymbolicLinks`: `Set-StartupTasks` registers the Windows scheduled tasks that run your [startup tasks](../configuration/guides/workflow/Invoke-StartupTasks.md) at sign-in, unlock and wake, and removes the ones nothing needs any more. `Startup.Tasks` ships empty, so a vanilla run registers nothing. Keeping the repositories current between Bootstrap runs is one such task, if you add it: `Update-Repositories -All -NoClone -Quiet`, once a day, when a terminal opens.
 

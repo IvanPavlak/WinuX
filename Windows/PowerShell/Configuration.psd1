@@ -99,6 +99,7 @@
 # → SystemTheme.Steps                    : Resolve-SystemThemeSteps → Set-SystemTheme
 # → PowerButtonActions                  : Set-PowerButtonActions
 # → PowerPlans                          : Set-PowerPlan
+# → AutoLock                            : Set-AutoLock
 # → WallpaperStyles, SetWallpaper*Settings : Set-Wallpaper
 # → TaskbarConfiguration*               : Configure-Taskbar, Unpin-TaskbarApps, Clear-TaskbarPins
 #
@@ -1317,6 +1318,7 @@
 		# - ClassicContextMenu         : Enable-ClassicContextMenu (OFF by default)
 		# - PowerPlan                  : Set-PowerPlan -Auto
 		# - PowerButtonActions         : Set-PowerButtonActions -Auto
+		# - AutoLock                   : Set-AutoLock -Auto
 		# - SystemTheme                : Set-SystemTheme -Auto (theme + wallpapers)
 		# - Locale                     : Set-Locale
 		# - DisplayLanguage            : Set-DisplayLanguage
@@ -1937,6 +1939,36 @@
 	# Ships empty - Set-PowerPlan -Auto changes no timeout until you opt in via
 	# Configuration.local.psd1.
 	PowerTimeouts                 = @{}
+
+	# ==========================================================================
+	# Automatic Lock
+	# ==========================================================================
+	# What locks the machine or asks for sign-in on its own, per machine type.
+	# Used by Set-AutoLock -Auto. A key left out is not managed.
+	# Keys:
+	#   RequireSignInPluggedIn, RequireSignInOnBattery : ask for sign-in after waking from
+	#       sleep ($true / $false; powercfg CONSOLELOCK in every power scheme). Both $false also
+	#       sets "If you've been away" to Never on modern standby machines.
+	#   ScreenSaver           : screen saver on / off ($true / $false)
+	#   ScreenSaverLock       : sign-in screen on resume from the screen saver ($true / $false)
+	#   InactivityLockSeconds : machine inactivity limit in seconds (0 = off, at most 599940)
+	#   DynamicLock           : lock when a paired phone goes out of range ($true / $false)
+	#
+	# Example - a machine that must never lock or ask for sign-in on its own:
+	#   AutoLock = @{
+	#       "PC" = @{
+	#           RequireSignInPluggedIn = $false
+	#           RequireSignInOnBattery = $false
+	#           ScreenSaver            = $false
+	#           ScreenSaverLock        = $false
+	#           InactivityLockSeconds  = 0
+	#           DynamicLock            = $false
+	#       }
+	#   }
+	# ==========================================================================
+	# Ships empty - Set-AutoLock -Auto changes nothing until you opt in via
+	# Configuration.local.psd1.
+	AutoLock                      = @{}
 
 	# ==========================================================================
 	# SetWallpaper Configuration

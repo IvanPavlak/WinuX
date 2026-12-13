@@ -24,6 +24,7 @@ Describe "Vanilla Configuration (empty-by-default contract)" {
 			@{ Key = "PowerPlans" }
 			@{ Key = "PowerTimeouts" }
 			@{ Key = "PowerButtonActions" }
+			@{ Key = "AutoLock" }
 			@{ Key = "KeyboardLayouts" }
 			@{ Key = "DisplayLanguages" }
 			@{ Key = "AutoEnvironmentVariables" }
