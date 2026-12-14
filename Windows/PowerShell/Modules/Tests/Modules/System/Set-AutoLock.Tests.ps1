@@ -19,6 +19,8 @@ Describe "Set-AutoLock" {
 		Mock Write-LogSuccess { }
 		Mock Write-LogError { }
 		Mock DetermineMachineType { "Laptop" }
+		# A mocked powercfg sets no exit code, so start every test from a clean one.
+		$global:LASTEXITCODE = 0
 		Mock powercfg {
 			if ($args[0] -eq "/list") {
 				"Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced) *"
@@ -149,12 +151,30 @@ Describe "Set-AutoLock" {
 		Should -Invoke Write-LogWarning -Times 1 -ParameterFilter { $Message -like "No lock setting passed*" }
 	}
 
-	It "reports a failed write as an error instead of throwing" {
-		Mock Set-ItemProperty { throw "Access denied" }
+	It "reports a failed write as an error instead of logging success" {
+		# The real cmdlet reports a failed write as a non-terminating error.
+		Mock Set-ItemProperty { Write-Error "Access denied" }
 
 		{ Set-AutoLock -ScreenSaver $false } | Should -Not -Throw
 
 		Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like "*Access denied*" }
+		Should -Invoke Write-LogSuccess -Times 0
+	}
+
+	It "reports a failed powercfg call as an error instead of logging success" {
+		Mock powercfg {
+			if ($args[0] -eq "/list") {
+				"Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced) *"
+			}
+			elseif ($args[0] -eq "/SETACVALUEINDEX") {
+				$global:LASTEXITCODE = 1
+				"Access denied."
+			}
+		}
+
+		Set-AutoLock -RequireSignInPluggedIn $false
+
+		Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like "*RequireSignInPluggedIn*exit code 1*Access denied*" }
 		Should -Invoke Write-LogSuccess -Times 0
 	}
 
