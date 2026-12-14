@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.15.1] - 2026-12-14
+
+### Fixed
+
+- **`Set-AutoLock` reports a failed write as an error instead of logging "Automatic lock settings applied!".** `New-Item` and `Set-ItemProperty` report a failure, such as a denied registry write, as a non-terminating error, so the function's error handling never ran and the run ended with the success line; a `powercfg` call that failed was not checked at all. Both cmdlets now stop on error, and a `powercfg` call that sets `CONSOLELOCK` and exits non-zero is reported with its exit code and output; either way the function logs the error and stops. The test for a failed write now fails the write the way the real cmdlet does, which the old throwing mock hid. Covered by `Set-AutoLock.Tests.ps1`.
+
 ## [3.15.0] - 2026-12-14
 
 ### Added

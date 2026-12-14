@@ -166,10 +166,13 @@ function Set-AutoLock {
 				$index = [int]$settings[$key]
 				foreach ($guid in $schemeGuids) {
 					if ($signInTypes[$key] -eq "AC") {
-						powercfg /SETACVALUEINDEX $guid SUB_NONE CONSOLELOCK $index 2>&1 | Out-Null
+						$output = powercfg /SETACVALUEINDEX $guid SUB_NONE CONSOLELOCK $index 2>&1
 					}
 					else {
-						powercfg /SETDCVALUEINDEX $guid SUB_NONE CONSOLELOCK $index 2>&1 | Out-Null
+						$output = powercfg /SETDCVALUEINDEX $guid SUB_NONE CONSOLELOCK $index 2>&1
+					}
+					if ($LASTEXITCODE -ne 0) {
+						throw "powercfg could not set $key in scheme $guid (exit code $LASTEXITCODE): $(($output | Out-String).Trim())"
 					}
 				}
 				Write-LogStep " $key => $(if ($settings[$key]) { 'on wake' } else { 'never' })"
@@ -213,9 +216,9 @@ function Set-AutoLock {
 
 		foreach ($write in $writes) {
 			if (-not (Test-Path $write.Path)) {
-				New-Item -Path $write.Path -Force | Out-Null
+				New-Item -Path $write.Path -Force -ErrorAction Stop | Out-Null
 			}
-			Set-ItemProperty -Path $write.Path -Name $write.Name -Value $write.Value -Type $write.Type -Force
+			Set-ItemProperty -Path $write.Path -Name $write.Name -Value $write.Value -Type $write.Type -Force -ErrorAction Stop
 			Write-LogStep " $($write.Label)"
 		}
 
