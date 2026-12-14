@@ -48,6 +48,7 @@ The [System module reference](../../../modules/system.md) is the authority on wh
 | `Set-TaskbarSettings` | `TaskbarSettings` | [Set-TaskbarSettings](Set-TaskbarSettings.md) |
 | `Set-VisualEffects` | `VisualEffects` | [Set-VisualEffects](Set-VisualEffects.md) |
 | `Set-Wallpaper` | `WallpaperDarkSettings`, `WallpaperLightSettings`, `WallpaperStyles`, `PathTemplates.Projects.Self.Wallpapers` | [Set-Wallpaper](Set-Wallpaper.md) |
+| `Set-WindowsUpdate` | `WindowsUpdate` | [Set-WindowsUpdate](Set-WindowsUpdate.md) |
 | `Show-TerminalGreeting` | `TerminalGreeting` | [Show-TerminalGreeting](Show-TerminalGreeting.md) |
 | `SymbolicLinkMaker` | `PathTemplates.SymbolicLinks`, `DefaultWSLDistribution` | [SymbolicLinkMaker](SymbolicLinkMaker.md) |
 | `Sync-AppPins` | `BootstrapConfig.DataFiles` | [Sync-AppPins](Sync-AppPins.md) |

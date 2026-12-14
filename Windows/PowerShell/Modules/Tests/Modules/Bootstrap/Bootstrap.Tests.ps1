@@ -79,6 +79,7 @@ Describe "Bootstrap" {
 		Mock Set-PowerPlan { }
 		Mock Set-PowerButtonActions { }
 		Mock Set-AutoLock { }
+		Mock Set-WindowsUpdate { }
 		Mock Set-SystemTheme { param([switch]$Auto, [switch]$KeepTerminalOpen) }
 		Mock Set-Locale { }
 		Mock Set-DisplayLanguage { }
@@ -300,6 +301,7 @@ Describe "Bootstrap" {
 		Should -Invoke Set-PowerPlan -Times 0
 		Should -Invoke Set-PowerButtonActions -Times 1 -Exactly
 		Should -Invoke Set-AutoLock -Times 1 -Exactly -ParameterFilter { $Auto }
+		Should -Invoke Set-WindowsUpdate -Times 1 -Exactly -ParameterFilter { $Auto }
 	}
 
 	It "skips a config-disabled step (plain boolean in Steps)" {

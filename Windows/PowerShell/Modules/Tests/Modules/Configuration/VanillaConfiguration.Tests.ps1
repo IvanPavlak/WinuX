@@ -25,6 +25,7 @@ Describe "Vanilla Configuration (empty-by-default contract)" {
 			@{ Key = "PowerTimeouts" }
 			@{ Key = "PowerButtonActions" }
 			@{ Key = "AutoLock" }
+			@{ Key = "WindowsUpdate" }
 			@{ Key = "KeyboardLayouts" }
 			@{ Key = "DisplayLanguages" }
 			@{ Key = "AutoEnvironmentVariables" }

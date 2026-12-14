@@ -194,7 +194,7 @@ Phase 2 (Repos):                 Git identity guarantee (restored from GitConfig
 Phase 3 (System Config):         Set-CustomExecutionPolicy → Enable-DeveloperMode
                                  → Enable-ClassicContextMenu (opt-in via BootstrapConfig.Steps.ClassicContextMenu)
                                  → Set-PowerPlan → Set-PowerButtonActions → Set-AutoLock
-                                 → Set-SystemTheme
+                                 → Set-WindowsUpdate → Set-SystemTheme
                                  → Set-Locale → Set-DisplayLanguage → Set-KeyboardLayouts
                                  → Display-SystemLanguageSettings → Configure-NerdFont
                                  → Install-PowerShellModules → Set-SpecialFolders

@@ -60,6 +60,7 @@ the [Configuration Reference](configuration-reference.md).
 | `Themes`                   | Dark/Light per machine           | `Set-SystemTheme`               |
 | `PowerButtonActions`       | Button & lid actions per machine | `Set-PowerButtonActions`        |
 | `AutoLock`                 | Lock and sign-in per machine     | `Set-AutoLock`                  |
+| `WindowsUpdate`            | Update install and restart       | `Set-WindowsUpdate`             |
 | `WallpaperStyles`          | Fill, Fit, Stretch, etc.         | `Set-Wallpaper`                 |
 | `WallpaperDarkSettings`    | Dark wallpaper per machine       | `Set-Wallpaper`                 |
 | `WallpaperLightSettings`   | Light wallpaper per machine      | `Set-Wallpaper`                 |

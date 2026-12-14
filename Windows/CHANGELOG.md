@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-12-14
+
+### Added
+
+- **`Set-WindowsUpdate` controls when Windows Update installs updates and restarts the machine on its own, from the new `WindowsUpdate` configuration section.** Per machine type, with a `Default` entry for every type that has none, `Mode` writes the Windows Update policy: `Notify` lets Windows check and say updates are waiting while nothing downloads, installs or restarts until you start it, `Scheduled` installs on `InstallDay` at `InstallHour`, `Disabled` turns automatic updates off and `Automatic` removes these values so Windows decides again. `ActiveHoursStart` / `ActiveHoursEnd` set the window Windows never restarts in, with any mode; it may wrap past midnight and must be 1 to 18 hours long. A present machine-type entry wins over `Default`, a key left out is not managed, an unknown key or an invalid value is warned about and skipped, and explicit parameters override the configured values. `Notify` does not stop the restart that follows an install you start, so restart right after installing. `WindowsUpdate` ships empty, so nothing changes until it is set in `Configuration.local.psd1`. Bootstrap runs it as the new default-on step `WindowsUpdate`, right after `AutoLock`. Covered by `Set-WindowsUpdate.Tests.ps1` and the Bootstrap step tests; documented in the System module reference, a new guide, the configuration reference and the Bootstrap step lists.
+
 ## [3.14.1] - 2026-12-13
 
 ### Fixed

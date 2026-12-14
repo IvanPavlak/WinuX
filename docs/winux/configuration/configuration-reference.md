@@ -1117,7 +1117,7 @@ hardcoded defaults).
 
 What locks the machine or asks for sign-in on its own, per machine type.
 
-**Key:** `AutoLock.{MachineType}` â†’ Hashtable of `RequireSignInPluggedIn`, `RequireSignInOnBattery`, `ScreenSaver`, `ScreenSaverLock`, `DynamicLock` (`$true` / `$false`) and `InactivityLockSeconds` (seconds, `0` = off, at most `599940`)
+**Key:** `AutoLock.{MachineType}` → Hashtable of `RequireSignInPluggedIn`, `RequireSignInOnBattery`, `ScreenSaver`, `ScreenSaverLock`, `DynamicLock` (`$true` / `$false`) and `InactivityLockSeconds` (seconds, `0` = off, at most `599940`)
 
 **Consumer function:** `Set-AutoLock` (`-Auto`)
 
@@ -1135,6 +1135,25 @@ AutoLock = @{
         InactivityLockSeconds  = 0
         DynamicLock            = $false
     }
+}
+```
+
+### Windows Update
+
+When Windows Update installs updates and restarts the machine on its own, per machine type.
+
+**Key:** `WindowsUpdate.{MachineType}` (or `WindowsUpdate.Default`, used when the machine type has no entry) → Hashtable of `Mode` (`"Automatic"`, `"Notify"`, `"Scheduled"`, `"Disabled"`), `InstallDay` (`"Everyday"`, `"Sunday"` ... `"Saturday"`) and `InstallHour` (`0`-`23`) for `Scheduled`, and `ActiveHoursStart` / `ActiveHoursEnd` (`0`-`23`, both or neither, a window of 1 to 18 hours that may wrap past midnight)
+
+**Consumer function:** `Set-WindowsUpdate` (`-Auto`)
+
+The values are the machine-wide Windows Update policy under `HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate`. `Notify` lets Windows check and say updates are waiting while nothing downloads, installs or restarts until you start it; `Scheduled` installs on `InstallDay` at `InstallHour`; `Disabled` turns automatic updates off; `Automatic` removes the values these modes write, and without active hours the active hours policy too. A present machine-type entry wins over `Default`. A key left out is not managed; an unknown key or an invalid value is warned about and skipped. `Notify` does not stop the restart that follows an install you start: restart right after installing. The base ships `WindowsUpdate` empty, so nothing changes until you set it in `Configuration.local.psd1`.
+
+**Example (nothing installs on its own, the Work machine installs on Sundays):**
+
+```powershell
+WindowsUpdate = @{
+    Default = @{ Mode = "Notify" }
+    Work    = @{ Mode = "Scheduled"; InstallDay = "Sunday"; InstallHour = 3; ActiveHoursStart = 7; ActiveHoursEnd = 19 }
 }
 ```
 

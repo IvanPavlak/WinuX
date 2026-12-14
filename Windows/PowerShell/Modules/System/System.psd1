@@ -81,6 +81,7 @@
 		'Set-TaskbarSettings',
 		'Set-VisualEffects',
 		'Set-Wallpaper',
+		'Set-WindowsUpdate',
 		'Show-PinnedAppsWarning',
 		'Show-TerminalGreeting',
 		'SymbolicLinkMaker',

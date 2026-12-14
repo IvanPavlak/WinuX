@@ -1625,6 +1625,41 @@ Set-LogLevel Verbose { Set-Wallpaper -Auto }
 
 **See also:** [Set-LockScreenWallpaper](system.md#set-lockscreenwallpaper), [Set-SystemTheme](system.md#set-systemtheme)
 
+## [Set-WindowsUpdate](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-WindowsUpdate.ps1)
+
+- **Description:** Controls when Windows Update installs updates and restarts the machine on its own, by writing the Windows Update policy for one of four modes: `Automatic` (Windows decides), `Notify` (Windows says updates are waiting; nothing downloads, installs or restarts until you start it), `Scheduled` (installs on a day and hour you pick) and `Disabled` (no automatic checking, download or install), plus optional active hours, the window Windows never restarts in. With `-Auto` it reads the settings for the current machine type from `WindowsUpdate` in `Configuration.psd1`, falling back to its `Default` entry, and explicit parameters override them; without `-Auto` it applies only the parameters passed. With nothing to apply (the empty base default, no entry, or no parameter) it warns and changes nothing. Requires administrator privileges.
+- **Parameters:** -Auto, -Mode, -InstallDay, -InstallHour, -ActiveHoursStart, -ActiveHoursEnd
+- **Usage:** `Set-WindowsUpdate -Auto`, `Set-WindowsUpdate -Mode Notify`, `Set-WindowsUpdate -Mode Scheduled -InstallDay Sunday -InstallHour 3`
+
+The mode is written under `HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU`: `Notify` sets `NoAutoUpdate = 0` and `AUOptions = 2`, `Scheduled` sets `NoAutoUpdate = 0`, `AUOptions = 4`, `ScheduledInstallDay` (`0` every day, `1` Sunday to `7` Saturday) and `ScheduledInstallTime`, and `Disabled` sets `NoAutoUpdate = 1`; each removes the values of the other modes. `Automatic` removes all four, and without active hours also `SetActiveHours`, `ActiveHoursStart` and `ActiveHoursEnd` under the `WindowsUpdate` key, including values another tool wrote there. Active hours are written as those three values; both hours or neither, and the window may wrap past midnight but must be 1 to 18 hours long. `NoAutoRebootWithLoggedOnUsers` is never touched. A machine-type entry that is present wins over `Default`, even when its values are invalid; an unknown key or an invalid value is warned about and skipped, `Scheduled` without both `InstallDay` and `InstallHour` is skipped, an explicit `-Mode` other than `Scheduled` drops a configured schedule, and a failed write is reported as an error. Windows Update reads the policy at its next scan, and Settings then shows "Some settings are managed by your organization". An MDM Update policy, when the machine has one, wins over these values.
+
+`Notify` stops Windows from installing on its own, not from restarting after an install: an update you install, or one that was already waiting for a restart when the policy was applied, still restarts the machine outside active hours. Restart right after installing.
+
+| Parameter           | Description                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `-Auto`             | Reads the settings for the current machine type, or `Default`, from `WindowsUpdate` in `Configuration.psd1`. |
+| `-Mode`             | `Automatic`, `Notify`, `Scheduled` or `Disabled`.                                                             |
+| `-InstallDay`       | `Scheduled` only: `Everyday` or `Sunday` to `Saturday`.                                                       |
+| `-InstallHour`      | `[int]` `Scheduled` only: the hour of the day, `0` to `23`.                                                   |
+| `-ActiveHoursStart` | `[int]` First hour, `0` to `23`, of the window Windows never restarts in.                                     |
+| `-ActiveHoursEnd`   | `[int]` Hour, `0` to `23`, the window ends at; 1 to 18 hours after `-ActiveHoursStart`.                       |
+
+```powershell
+# Apply the WindowsUpdate settings configured for this machine type
+Set-WindowsUpdate -Auto
+
+# Nothing installs or restarts until you start it
+Set-WindowsUpdate -Mode Notify
+
+# Install on Sundays at 03:00 and never restart between 07:00 and 23:00
+Set-WindowsUpdate -Mode Scheduled -InstallDay Sunday -InstallHour 3 -ActiveHoursStart 7 -ActiveHoursEnd 23
+
+# Hand control back to Windows
+Set-WindowsUpdate -Mode Automatic
+```
+
+**See also:** [Set-AutoLock](system.md#set-autolock), [Set-PowerPlan](system.md#set-powerplan)
+
 ## [Show-PinnedAppsWarning](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Show-PinnedAppsWarning.ps1)
 
 - **Description:** Prints a yellow warning listing apps that are pinned (version-locked) to a specific version and will be skipped by the upgrade functions. Helper used by the upgrade routines (e.g. `Upgrade-All`).
