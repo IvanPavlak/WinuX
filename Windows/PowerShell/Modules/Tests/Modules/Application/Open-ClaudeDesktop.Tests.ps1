@@ -28,7 +28,7 @@ Describe "Open-ClaudeDesktop" {
 
 		Should -Invoke Start-Application -Times 1 -Exactly -ParameterFilter {
 			$ProcessPathFilter -and
-			'C:\Program Files\WindowsApps\Claude_1.0.0.0_x64__abc\app\Claude.exe' -like $ProcessPathFilter -and
+			'C:\Program Files\WindowsApps\AnthropicPBC.Claude_1.0.0.0_x64__abc\app\Claude.exe' -like $ProcessPathFilter -and
 			-not ('C:\Users\me\AppData\Roaming\Claude\claude-code\2.0.0\claude.exe' -like $ProcessPathFilter)
 		}
 	}

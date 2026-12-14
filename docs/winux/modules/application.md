@@ -537,12 +537,12 @@ Open-Browser GroupName -Override
 
 ## [Open-ClaudeDesktop](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Open-ClaudeDesktop.ps1)
 
-- **Description:** Opens Claude Desktop via `Start-Application` by activating its MSIX package (`Claude`) through its AppUserModelID. Does nothing if Claude Desktop is already running. The running check is scoped to the package's install folder (`*\WindowsApps\Claude_*`) so it is not tripped by the Claude Code CLI, which also runs as a process named `claude`, and it requires a visible main window (`-RequireMainWindow`), because Claude Desktop keeps windowless background processes alive after its window is closed.
+- **Description:** Opens Claude Desktop via `Start-Application` by activating its MSIX package (`AnthropicPBC.Claude`, matched by `-PackageName Claude`) through its AppUserModelID. Does nothing if Claude Desktop is already running. The running check is scoped to the package's install folder (`*\WindowsApps\AnthropicPBC.Claude_*`) so it is not tripped by the Claude Code CLI, which also runs as a process named `claude`, and it requires a visible main window (`-RequireMainWindow`), because Claude Desktop keeps windowless background processes alive after its window is closed.
 - **Usage:** `Open-ClaudeDesktop`
 
 Activates the `Claude` package via `Start-Application -StartMethod AppxPackage -PackageName Claude`, which resolves the AppUserModelID (`PackageFamilyName!AppId`) from the package manifest and starts `shell:AppsFolder\<AUMID>`. Claude Desktop is an MSIX package installed under the ACL-locked `WindowsApps` folder, so its executable cannot be started directly. The earlier Squirrel install under `%LOCALAPPDATA%\AnthropicClaude` is removed when the app moves to MSIX, which made the old direct launch fail with "Claude not found at expected location".
 
-The `-ProcessPathFilter` restricts the "already running" detection to processes under `*\WindowsApps\Claude_*`, so the desktop app is distinguished from the `claude` CLI, which runs from the user profile. `-RequireMainWindow` further limits it to a process that owns a visible window: after its window is closed, Claude Desktop keeps several `claude.exe` processes running with no window, which used to report "Claude is already running!" while nothing was on screen. Activating the package while those processes run hands over to the existing instance, which shows its window again.
+The `-ProcessPathFilter` restricts the "already running" detection to processes under `*\WindowsApps\AnthropicPBC.Claude_*`, so the desktop app is distinguished from the `claude` CLI, which runs from the user profile. `-RequireMainWindow` further limits it to a process that owns a visible window: after its window is closed, Claude Desktop keeps several `claude.exe` processes running with no window, which used to report "Claude is already running!" while nothing was on screen. Activating the package while those processes run hands over to the existing instance, which shows its window again.
 
 ```powershell
 # Open Claude Desktop (no-op if already running)
@@ -860,7 +860,7 @@ Start-Application -AppName "Docker Desktop" -ProcessName "Docker Desktop" `
 # Scope the "already running" check to a specific install location so a
 # same-named process (e.g. the Claude Code CLI) does not block the launch
 Start-Application -AppName "Claude" -ProcessName "claude" `
-    -ProcessPathFilter "*\WindowsApps\Claude_*" `
+    -ProcessPathFilter "*\WindowsApps\AnthropicPBC.Claude_*" `
     -StartMethod AppxPackage -PackageName "Claude"
 
 # Require a visible window so a windowless background host under the same
