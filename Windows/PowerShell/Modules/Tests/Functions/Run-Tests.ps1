@@ -51,6 +51,11 @@ function Run-Tests {
         The ref -Changed compares against (its merge base with HEAD). Defaults to the main branch:
         master, falling back to origin/master, main, then origin/main - the first that exists.
 
+    .PARAMETER ListOnly
+        With -Changed: print every test file the selection would run, with every reason it was
+        picked, and stop without running Pester. Cannot be combined with -BuildImpactMap or
+        -UpdateContractBaseline.
+
     .PARAMETER BuildImpactMap
         Run the full suite while recording which functions each test file actually invokes, into
         Results/impact-map.json; -Changed then also selects by what ran, not only by what the code
@@ -93,6 +98,10 @@ function Run-Tests {
         The fastest everyday loop: the affected files, without the Integration tier unless the change is its subject
 
     .EXAMPLE
+        Run-Tests -Changed -ListOnly
+        Lists the test files -Changed would run and why, without running any
+
+    .EXAMPLE
         Run-Tests -BuildImpactMap
         Full run that also refreshes the runtime impact map -Changed uses as its backstop
     #>
@@ -123,6 +132,9 @@ function Run-Tests {
 		[string]$Since,
 
 		[Parameter()]
+		[switch]$ListOnly,
+
+		[Parameter()]
 		[switch]$BuildImpactMap,
 
 		[Parameter()]
@@ -135,7 +147,8 @@ function Run-Tests {
 		return
 	}
 
-	if (-not $UpdateContractBaseline) { Write-LogTitle "Running Pester Tests" }
+	if ($ListOnly) { Write-LogTitle "Listing Pester Tests" }
+	elseif (-not $UpdateContractBaseline) { Write-LogTitle "Running Pester Tests" }
 
 	# Splatted rather than passed positionally so an unset filter stays unset - the harness
 	# treats an empty -TestName as "no filter", but being explicit keeps the two in step.
@@ -148,6 +161,7 @@ function Run-Tests {
 	if ($Quick) { $HarnessArguments.Quick = $true }
 	if ($Changed) { $HarnessArguments.Changed = $true }
 	if ($Since) { $HarnessArguments.Since = $Since }
+	if ($ListOnly) { $HarnessArguments.ListOnly = $true }
 	if ($BuildImpactMap) { $HarnessArguments.BuildImpactMap = $true }
 	if ($UpdateContractBaseline) { $HarnessArguments.UpdateContractBaseline = $true }
 
