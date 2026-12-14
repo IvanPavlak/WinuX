@@ -73,6 +73,10 @@
 	The ref -Changed compares against (its merge base with HEAD). Defaults to master. With -CI it
 	does not narrow the run; it adds the selector audit (what -Changed would have run vs. what failed).
 
+.PARAMETER ListOnly
+	With -Changed: print every file the selection would run, with every reason, and exit 0
+	without running Pester. Cannot be combined with -CI, -BuildImpactMap or -UpdateContractBaseline.
+
 .PARAMETER BuildImpactMap
 	Full run that records, per test file, which functions it invoked (Results\impact-map.json),
 	the runtime backstop -Changed unions with its static analysis. About twice as slow.
@@ -164,6 +168,9 @@ param(
 
 	[Parameter(ParameterSetName = 'Orchestrate')]
 	[string]$Since,
+
+	[Parameter(ParameterSetName = 'Orchestrate')]
+	[switch]$ListOnly,
 
 	[Parameter(ParameterSetName = 'Orchestrate')]
 	[switch]$BuildImpactMap,
@@ -466,7 +473,7 @@ foreach ($helper in @(
 		'Get-ExpectedTestCount', 'Get-MedianTestDuration', 'Get-TestFileWeight',
 		'Get-AdaptiveWorkerCount', 'Read-WorkerHistory', 'Write-WorkerHistory', 'Test-WorkerSampleRecordable',
 		'Start-RunConditionSampler', 'Stop-RunConditionSampler', 'Get-RunConditionSummary',
-		'Get-ChangedPaths', 'Get-TestReferenceMap', 'Get-TestImpact', 'Read-ImpactMap', 'Get-WorkingTreeFingerprint', 'Get-SelectorMisses',
+		'Get-ChangedPaths', 'Get-TestReferenceMap', 'Get-ConfigurationKeyChanges', 'Get-TestImpact', 'Read-ImpactMap', 'Get-WorkingTreeFingerprint', 'Get-SelectorMisses',
 		'Get-ChangelogReleases', 'Get-ContractSnapshot', 'New-ContractBaseline')) {
 	. (Join-Path -Path $PSScriptRoot -ChildPath "$helper.ps1")
 }
@@ -484,7 +491,7 @@ try { $script:RequiredPester = (Get-Content -LiteralPath (Join-Path $PSScriptRoo
 # -UpdateContractBaseline is the release step that records the contract the Infrastructure-Contract
 # gate holds every later change to. It runs no tests, so it combines with nothing.
 if ($UpdateContractBaseline) {
-	if ($CI -or $TestName -or $Path -or $Changed -or $Quick -or $BuildImpactMap) {
+	if ($CI -or $TestName -or $Path -or $Changed -or $Quick -or $BuildImpactMap -or $ListOnly) {
 		Write-Host -ForegroundColor Red "`n=> -UpdateContractBaseline runs no tests; it cannot be combined with any other switch."
 		exit 2
 	}
@@ -511,6 +518,13 @@ if ($UpdateContractBaseline) {
 # full suite, and a selection is pointless when every file runs anyway.
 if ($BuildImpactMap -and ($CI -or $TestName -or $Path -or $Changed -or $Quick)) {
 	Write-Host -ForegroundColor Red "`n=> -BuildImpactMap records what the FULL suite executes; it cannot be combined with -CI, -TestName, -Path, -Changed or -Quick."
+	exit 2
+}
+
+# -ListOnly prints what -Changed would run: it has nothing to list without -Changed, and CI and
+# -BuildImpactMap always run everything.
+if ($ListOnly -and (-not $Changed -or $CI -or $BuildImpactMap)) {
+	Write-Host -ForegroundColor Red "`n=> -ListOnly lists what -Changed would run; it needs -Changed and cannot be combined with -CI or -BuildImpactMap."
 	exit 2
 }
 
@@ -582,9 +596,24 @@ if ($changedRun -or $auditRun) {
 	else {
 		$selectionBase = $changes
 		$impactMap = Read-ImpactMap -Path $script:ImpactMapFile -RepositoryRoot $changes.Root -PesterVersion $script:RequiredPester
+		# The base version of a changed Configuration.psd1, so the selector can follow its keys. A
+		# file git cannot show is left out, and the selector then runs everything for it.
+		# git writes the file's bytes (UTF-8), so they are decoded as UTF-8 whatever the console's
+		# code page; otherwise every key holding non-ASCII text would look changed.
+		$baseContent = @{}
+		$consoleEncoding = [Console]::OutputEncoding
+		try {
+			[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+			foreach ($changedPath in @($changes.Paths | Where-Object { (Split-Path -Path $_ -Leaf) -eq 'Configuration.psd1' -and $changes.Added -notcontains $_ })) {
+				$baseLines = @(git -C $changes.Root show "$($changes.Base):$changedPath" 2>$null)
+				if ($LASTEXITCODE -eq 0) { $baseContent[$changedPath] = $baseLines -join "`n" }
+			}
+		}
+		catch { }
+		finally { try { [Console]::OutputEncoding = $consoleEncoding } catch { } }
 		$selection = Get-TestImpact -ChangedPaths $changes.Paths -AddedPaths $changes.Added -DeletedPaths $changes.Deleted `
 			-RepositoryRoot $changes.Root -PowerShellRoot $script:PowerShellRoot -TestFiles $allTestFiles `
-			-CachePath $script:DependencyMapFile -ImpactMap $impactMap.Map
+			-CachePath $script:DependencyMapFile -ImpactMap $impactMap.Map -BaseContent $baseContent
 		if ($impactMap.Note) { $selection.Notes = @($selection.Notes) + $impactMap.Note }
 	}
 
@@ -608,17 +637,25 @@ if ($changedRun -or $auditRun) {
 		}
 		else {
 			Write-Host -ForegroundColor DarkCyan " -Changed against $against - $(@($selection.Files.Keys).Count) test file(s) selected:"
+			# -ListOnly is the whole answer, so it shows every file and every reason.
 			$shown = 0
+			$shownLimit = if ($ListOnly) { [int]::MaxValue } else { 40 }
+			$reasonLimit = if ($ListOnly) { [int]::MaxValue } else { 3 }
 			foreach ($file in $selection.Files.Keys) {
-				if ($shown -ge 40) { Write-Host -ForegroundColor DarkGray "   ... and $(@($selection.Files.Keys).Count - 40) more - the run log lists every file and why."; break }
+				if ($shown -ge $shownLimit) { Write-Host -ForegroundColor DarkGray "   ... and $(@($selection.Files.Keys).Count - $shownLimit) more - the run log lists every file and why."; break }
 				$reasons = @($selection.Files[$file])
-				$shownReasons = ($reasons | Select-Object -First 3) -join '; '
-				if ($reasons.Count -gt 3) { $shownReasons += "; +$($reasons.Count - 3) more" }
+				$shownReasons = ($reasons | Select-Object -First $reasonLimit) -join '; '
+				if ($reasons.Count -gt $reasonLimit) { $shownReasons += "; +$($reasons.Count - $reasonLimit) more" }
 				Write-Host -ForegroundColor DarkGray ("   {0}  <- {1}" -f (Split-Path -Path $file -Leaf), $shownReasons)
 				$shown++
 			}
 		}
 		foreach ($note in @($selection.Notes)) { Write-Host -ForegroundColor DarkGray "   note: $note" }
+
+		if ($ListOnly) {
+			Write-Host -ForegroundColor DarkCyan "`n -ListOnly: $($testFiles.Count) of $($allTestFiles.Count) test file(s) would run - nothing was run."
+			exit 0
+		}
 
 		if ($testFiles.Count -eq 0) {
 			Write-Host -ForegroundColor Yellow "`n No test file is affected by the changes - nothing to run."

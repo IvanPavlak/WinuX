@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-14
+
+### Added
+
+- `Run-Tests -Changed -ListOnly` prints every test file `-Changed` would run, with every reason, and stops before Pester starts.
+
+### Changed
+
+- `Run-Tests -Changed` runs the full suite only for paths every test depends on. `Configuration.psd1` now selects whatever reads the top-level keys that changed (compared on the syntax tree, never run), and `Configuration.local.psd1` only the tests that read it. `ContractBaseline.json` and paths outside `Windows/PowerShell` select the Infrastructure tests. The profile, window layouts, module `Data/` files and other data files select what names them.
+
 ## [3.15.2] - 2026-12-14
 
 ### Fixed
@@ -2180,7 +2190,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.2...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.16.0...HEAD
+[3.16.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.2...winux/v3.16.0
 [3.15.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.1...winux/v3.15.2
 [3.15.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.0...winux/v3.15.1
 [3.15.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.14.1...winux/v3.15.0

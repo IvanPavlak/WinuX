@@ -103,6 +103,7 @@ Run-Tests -TestName "Resize-Windows"       # scoped (matches *<pattern>*.Tests.p
 Run-Tests -TestName "Resize-Windows" -Detailed   # per-test diagnostics
 Run-Tests -Changed                         # only what your branch's changes can affect
 Run-Tests -Changed -Quick                  # the same, without the Integration (real git) tier
+Run-Tests -Changed -ListOnly               # only list what -Changed would run, and why
 ```
 
 `-Changed` and `-Quick` are for the edit-test loop: `-Changed` prints each file it selected and why, and runs everything when it meets a change it cannot trace. Neither replaces the full `Run-Tests`, which is what CI runs and what must be green before you open a PR.

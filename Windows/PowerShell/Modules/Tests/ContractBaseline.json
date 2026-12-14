@@ -1,5 +1,5 @@
 {
-  "Version": "3.15.2",
+  "Version": "3.16.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -5895,6 +5895,10 @@
           "Aliases": []
         },
         "Detailed": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ListOnly": {
           "Mandatory": false,
           "Aliases": []
         },
