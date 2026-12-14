@@ -77,6 +77,7 @@ function Resolve-BootstrapSteps {
 		PowerPlan                  = $true
 		PowerButtonActions         = $true
 		AutoLock                   = $true
+		WindowsUpdate              = $true
 		SystemTheme                = $true
 		Locale                     = $true
 		DisplayLanguage            = $true

@@ -1,5 +1,5 @@
 {
-  "Version": "3.14.1",
+  "Version": "3.15.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -6620,6 +6620,35 @@
         }
       }
     },
+    "Set-WindowsUpdate": {
+      "Module": "System",
+      "Parameters": {
+        "ActiveHoursEnd": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ActiveHoursStart": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Auto": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "InstallDay": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "InstallHour": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Mode": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Set-WorkspaceRerunCommand": {
       "Module": "Window",
       "Parameters": {
@@ -8768,6 +8797,7 @@
     "WallpaperStyles.Span",
     "WallpaperStyles.Stretch",
     "WallpaperStyles.Tile",
+    "WindowsUpdate",
     "WorkspaceActions",
     "WorkspaceBenchmark",
     "WorkspaceBenchmark.Display",

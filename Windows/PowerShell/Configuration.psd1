@@ -100,6 +100,7 @@
 # → PowerButtonActions                  : Set-PowerButtonActions
 # → PowerPlans                          : Set-PowerPlan
 # → AutoLock                            : Set-AutoLock
+# → WindowsUpdate                       : Set-WindowsUpdate
 # → WallpaperStyles, SetWallpaper*Settings : Set-Wallpaper
 # → TaskbarConfiguration*               : Configure-Taskbar, Unpin-TaskbarApps, Clear-TaskbarPins
 #
@@ -1319,6 +1320,7 @@
 		# - PowerPlan                  : Set-PowerPlan -Auto
 		# - PowerButtonActions         : Set-PowerButtonActions -Auto
 		# - AutoLock                   : Set-AutoLock -Auto
+		# - WindowsUpdate              : Set-WindowsUpdate -Auto
 		# - SystemTheme                : Set-SystemTheme -Auto (theme + wallpapers)
 		# - Locale                     : Set-Locale
 		# - DisplayLanguage            : Set-DisplayLanguage
@@ -1969,6 +1971,41 @@
 	# Ships empty - Set-AutoLock -Auto changes nothing until you opt in via
 	# Configuration.local.psd1.
 	AutoLock                      = @{}
+
+	# ==========================================================================
+	# Windows Update
+	# ==========================================================================
+	# When Windows Update installs updates and restarts the machine on its own, per
+	# machine type; "Default" is used when the machine type has no entry.
+	# Used by Set-WindowsUpdate -Auto (machine-wide policy under
+	# HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate).
+	# Keys:
+	#   Mode        : "Automatic" (Windows decides; removes the values written here)
+	#                 "Notify"    (says updates are waiting; nothing downloads, installs
+	#                              or restarts until you start it)
+	#                 "Scheduled" (installs on InstallDay at InstallHour)
+	#                 "Disabled"  (no automatic checking, download or install)
+	#   InstallDay  : Scheduled only - "Everyday" or "Sunday" ... "Saturday"
+	#   InstallHour : Scheduled only - hour of the day, 0-23
+	#   ActiveHoursStart, ActiveHoursEnd : hours (0-23) Windows never restarts in,
+	#       both or neither, at most 18 hours apart; with any mode
+	#
+	# Example - nothing installs on its own on any machine, the Work machine
+	# installs on Sundays at 03:00 and never restarts during the working day:
+	#   WindowsUpdate = @{
+	#       "Default" = @{ Mode = "Notify" }
+	#       "Work"    = @{
+	#           Mode             = "Scheduled"
+	#           InstallDay       = "Sunday"
+	#           InstallHour      = 3
+	#           ActiveHoursStart = 7
+	#           ActiveHoursEnd   = 19
+	#       }
+	#   }
+	# ==========================================================================
+	# Ships empty - Set-WindowsUpdate -Auto changes nothing until you opt in via
+	# Configuration.local.psd1.
+	WindowsUpdate                 = @{}
 
 	# ==========================================================================
 	# SetWallpaper Configuration
