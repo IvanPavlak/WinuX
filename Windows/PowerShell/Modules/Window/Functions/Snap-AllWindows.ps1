@@ -5,6 +5,9 @@ function Snap-AllWindows {
 	.DESCRIPTION
 		Places the windows tracked by Set-WindowLayouts into their zones by:
 		- Grouping windows by virtual desktop and switching desktops as needed
+		- Resetting each desktop's FancyZones zone assignments before switching to it
+		  (Reset-FancyZonesDesktopAssignment), so a window FancyZones placed before is
+		  snapped by Win+Up instead of falling back to the shift-drag
 		- Sending Win+Up for multi-zone layouts (the window arrives pre-inset inside its
 		  target zone, so FancyZones' relative move resolves to that zone), with a
 		  shift-drag fallback when the keyboard snap does not verify
@@ -391,6 +394,12 @@ function Snap-AllWindows {
 			if (Test-LogVerbose) {
 				Write-LogDebug " Switching to Desktop [$desktopNum]..."
 			}
+
+			# A window FancyZones placed before keeps that zone in FancyZones' own map, and
+			# Win+Up skips it - the window would fall back to the slow shift-drag. Clear the
+			# markers and make sure the switch below enters the desktop fresh, which re-seeds the
+			# map from the (now cleared) markers.
+			$null = Reset-FancyZonesDesktopAssignment -WindowHandle @($windowsByDesktop[$desktopNum] | ForEach-Object { [IntPtr]$_.Handle }) -DesktopIndex $internalDesktopIndex
 
 			# Switch-VirtualDesktop switches, confirms the desktop is showing, retries and falls
 			# back to a VirtualDesktop session reset on its own.

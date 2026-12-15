@@ -57,6 +57,7 @@ BeforeAll {
 	function Reset-KeyboardModifiers { param([switch]$IncludeMouseButton) }
 	function Test-FancyZonesLayoutApplied { param($VirtualDesktopGuid) }
 	function Get-VirtualDesktopGuid { param([int]$DesktopIndex) }
+	function Reset-FancyZonesDesktopAssignment { param([IntPtr[]]$WindowHandle, [int]$DesktopIndex) }
 
 	# One tracked entry for the test form. Several entries may share the handle - the pass
 	# processes entries, and the form passes every pre-snap check each time.
@@ -102,6 +103,7 @@ Describe "Snap-AllWindows" {
 		Mock Reset-KeyboardModifiers { @() }
 		Mock Get-Process { @([PSCustomObject]@{ ProcessName = 'PowerToys.FancyZones' }) }
 		Mock Switch-VirtualDesktop { $true }
+		Mock Reset-FancyZonesDesktopAssignment { [PSCustomObject]@{ Cleared = 0; SwitchedAway = $false } }
 		Mock Clear-WindowCache { }
 		Mock Clear-MonitorCache { }
 		Mock Get-CachedMonitors { @([PSCustomObject]@{ Bounds = [PSCustomObject]@{ Left = -100000; Top = -100000; Right = 100000; Bottom = 100000 } }) }
@@ -148,6 +150,21 @@ Describe "Snap-AllWindows" {
 		@($script:LastSnapAllWindowsResult.FailedWindows).Count | Should -Be 0
 		$script:zoneResets | Should -Be 0
 		Should -Invoke Invoke-MultiZoneWindowSnap -Times 1 -Exactly
+	}
+
+	It "resets the desktop's FancyZones assignments before switching to it, so its windows are entered fresh" {
+		Add-TestTrackedWindow -Desktop 2
+		$script:entryOrder = [System.Collections.Generic.List[string]]::new()
+		Mock Reset-FancyZonesDesktopAssignment { $script:entryOrder.Add("reset $DesktopIndex"); [PSCustomObject]@{ Cleared = 1; SwitchedAway = $true } }
+		Mock Switch-VirtualDesktop { $script:entryOrder.Add("switch $Index"); $true }
+		$script:ProcessingDesktopIndex = 1
+
+		Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
+
+		Should -Invoke Reset-FancyZonesDesktopAssignment -Times 1 -Exactly -ParameterFilter { $DesktopIndex -eq 1 -and @($WindowHandle) -contains $script:TestHandle }
+		$script:entryOrder[0] | Should -Be 'reset 1'
+		$script:entryOrder[1] | Should -Be 'switch 1'
+		$script:LastSnapAllWindowsResult.SnappedCount | Should -Be 1
 	}
 
 	Context "Zone-grid reset and second round for an exhausted window" {
