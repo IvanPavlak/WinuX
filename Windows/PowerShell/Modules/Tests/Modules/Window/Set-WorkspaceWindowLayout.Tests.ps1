@@ -42,6 +42,9 @@ BeforeAll {
 	. "$FunctionsPath\New-WorkspaceLayoutPipelineState.ps1"
 	. "$FunctionsPath\Move-StableWindowEarly.ps1"
 	. "$FunctionsPath\Invoke-ReadyDesktopPass.ps1"
+	# The tab-aware browser step reads real browser windows; dot-sourced only so the mock below
+	# is built from its current parameter block, never run for real.
+	. "$FunctionsPath\Sync-BrowserLayoutTab.ps1"
 
 	function Remove-PositionedWindowHandles { }
 	# The positioned-window tracking reset (Window module state). Stubbed so Mock attaches in
@@ -107,6 +110,7 @@ Describe "Set-WorkspaceWindowLayout" {
 		Mock Get-Command { $null }
 		Mock Start-Sleep { }
 		Mock Test-FancyZonesConfiguration { [PSCustomObject]@{ Valid = $true; Errors = @(); Warnings = @() } }
+		Mock Sync-BrowserLayoutTab { [PSCustomObject]@{ TabAwareProcessNames = @(); Selected = 0; Unmatched = @() } }
 	}
 
 	BeforeEach {
@@ -724,6 +728,200 @@ Describe "Set-WorkspaceWindowLayout" {
 			Should -Invoke Apply-FancyZones -Times 1 -Exactly -ParameterFilter { $Force }
 			[Environment]::GetEnvironmentVariable('WORKSPACE_WINDOW_ONLY_RETRY', 'Process') | Should -BeNullOrEmpty
 			[Environment]::GetEnvironmentVariable('WORKSPACE_WINDOW_ONLY_RETRY_TITLE', 'Process') | Should -BeNullOrEmpty
+		}
+	}
+
+	Context "Tab-aware browser entries" {
+		# A browser window's title shows only its active tab. For a tab-aware browser the layout
+		# selects the tab an entry names (Sync-BrowserLayoutTab) in every mode and before every
+		# retry, instead of sending Ctrl+1, and names a tab that is open nowhere.
+		BeforeEach {
+			Mock Test-Path { $true }
+			Mock Import-PowerShellDataFile {
+				@{
+					Layout   = @(
+						@{ ProcessName = 'Browser'; WindowTitle = '*MyRepo*'; DesktopNumber = 1 }
+					)
+					Monitors = @{
+						MonitorA = @{
+							VirtualDesktopLayouts = @{
+								1 = 'One'
+							}
+						}
+					}
+				}
+			}
+			Mock Get-VirtualDesktopCount { 1 }
+			Mock Set-WindowLayouts { @([PSCustomObject]@{ Status = 'Configured' }) }
+			Mock Write-LogWarning { }
+			Mock Write-LogDebug { }
+			Mock Write-LogError { }
+			$script:MissingTabVerification = @{
+				Success  = $false
+				Total    = 1
+				Failures = @(
+					[PSCustomObject]@{
+						Handle      = [IntPtr]::Zero
+						WindowTitle = '(firefox) - *MyRepo*'
+						LayoutEntry = '(firefox) - *MyRepo*'
+						Expected    = '(0,0) 100x100'
+						Actual      = 'Window not found'
+					}
+				)
+			}
+		}
+
+		It "selects the entries' tabs after the wait" {
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Sync-BrowserLayoutTab -Times 1 -Exactly -ParameterFilter {
+				@($LayoutEntries | Where-Object { $_.WindowTitle -eq '*MyRepo*' }).Count -eq 1
+			}
+		}
+
+		It "selects the entries' tabs in window-only retry mode, where the wait is skipped" {
+			[Environment]::SetEnvironmentVariable('WORKSPACE_WINDOW_ONLY_RETRY', '1', 'Process')
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Wait-ForWorkspaceWindows -Times 0
+			Should -Invoke Sync-BrowserLayoutTab -Times 1 -Exactly
+		}
+
+		It "selects the entries' tabs again before each in-process retry" {
+			Mock Confirm-WorkspaceWindowPositions { $script:MissingTabVerification }
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			# One initial pass + two in-process retries.
+			Should -Invoke Confirm-WorkspaceWindowPositions -Times 3 -Exactly
+			Should -Invoke Sync-BrowserLayoutTab -Times 3 -Exactly
+		}
+
+		It "names the tab that is open nowhere instead of reporting the window not found" {
+			Mock Sync-BrowserLayoutTab {
+				[PSCustomObject]@{
+					TabAwareProcessNames = @('firefox')
+					Selected             = 0
+					Unmatched            = @([PSCustomObject]@{ WindowTitle = '*MyRepo*'; ProcessNames = @('Browser', '(firefox)'); Browsers = @('Firefox') })
+				}
+			}
+			Mock Confirm-WorkspaceWindowPositions { $script:MissingTabVerification }
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Write-LogWarning -ParameterFilter { $Message -like '*No tab matching `[`*MyRepo`*`] in any `[Firefox`] window*' }
+			Should -Invoke Write-LogWarning -Times 0 -ParameterFilter { $Message -like '*Actual*Window not found*' }
+		}
+
+		It "keeps another program's entry with the same title reported as not found" {
+			Mock Sync-BrowserLayoutTab {
+				[PSCustomObject]@{
+					TabAwareProcessNames = @('firefox')
+					Selected             = 0
+					Unmatched            = @([PSCustomObject]@{ WindowTitle = '*MyRepo*'; ProcessNames = @('Browser', '(firefox)'); Browsers = @('Firefox') })
+				}
+			}
+			Mock Confirm-WorkspaceWindowPositions {
+				@{
+					Success  = $false
+					Total    = 1
+					Failures = @([PSCustomObject]@{ Handle = [IntPtr]::Zero; WindowTitle = 'Code - *MyRepo*'; LayoutEntry = 'Code - *MyRepo*'; Expected = '(0,0) 100x100'; Actual = 'Window not found' })
+				}
+			}
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Write-LogWarning -Times 0 -ParameterFilter { $Message -like '*No tab matching*' }
+		}
+
+		It "says when the tab is open, but only in a window that serves another entry" {
+			Mock Sync-BrowserLayoutTab {
+				[PSCustomObject]@{
+					TabAwareProcessNames = @('firefox')
+					Selected             = 0
+					Unmatched            = @([PSCustomObject]@{ WindowTitle = '*MyRepo*'; ProcessNames = @('Browser', '(firefox)'); Browsers = @('Firefox'); ServedElsewhere = $true })
+				}
+			}
+			Mock Confirm-WorkspaceWindowPositions { $script:MissingTabVerification }
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Write-LogWarning -ParameterFilter { $Message -like '*Tab matching `[`*MyRepo`*`] is open only in a `[Firefox`] window that serves another entry*' }
+			Should -Invoke Write-LogWarning -Times 0 -ParameterFilter { $Message -like '*No tab matching*' }
+		}
+
+		It "leaves a tab-aware browser's windows out of the Ctrl+1 first-tab step" {
+			Mock Get-WindowHandle { @([PSCustomObject]@{ Handle = [IntPtr]42; ProcessName = 'firefox'; Title = 'Other page - Mozilla Firefox' }) }
+			Mock Sync-BrowserLayoutTab { [PSCustomObject]@{ TabAwareProcessNames = @('firefox'); Selected = 0; Unmatched = @() } }
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Write-LogDebug -Times 0 -ParameterFilter { $Message -like '*Processing browser window*' }
+		}
+
+		It "keeps the Ctrl+1 first-tab step for a tab-aware browser window whose tabs could not be read" {
+			Mock Get-WindowHandle { @([PSCustomObject]@{ Handle = [IntPtr]42; ProcessName = 'firefox'; Title = 'Other page - Mozilla Firefox' }) }
+			Mock Sync-BrowserLayoutTab { [PSCustomObject]@{ TabAwareProcessNames = @('firefox'); Selected = 0; Unmatched = @(); UnreadableHandles = @([IntPtr]42) } }
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Write-LogDebug -Times 1 -Exactly -ParameterFilter { $Message -like '*Processing browser window*' }
+		}
+
+		It "keeps every window that existed before an alongside open out of the tab sync" {
+			# Another workspace's browser window: the alongside layout never places it, so the sync
+			# must not switch its tab either.
+			$existingHandles = New-Object 'System.Collections.Generic.HashSet[IntPtr]'
+			[void]$existingHandles.Add([IntPtr]0xB1999)
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace' -Alongside -PreCapturedExistingWindows $existingHandles
+
+			Should -Invoke Sync-BrowserLayoutTab -Times 1 -Exactly -ParameterFilter {
+				$ExcludeHandles -and $ExcludeHandles.Contains([IntPtr]0xB1999)
+			}
+		}
+
+		It "lets the tab sync use the windows that existed before a plain open" {
+			# A plain open reuses the windows already open, so their tabs may be selected.
+			$existingHandles = New-Object 'System.Collections.Generic.HashSet[IntPtr]'
+			[void]$existingHandles.Add([IntPtr]0xB1999)
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace' -PreCapturedExistingWindows $existingHandles
+
+			Should -Invoke Sync-BrowserLayoutTab -Times 1 -Exactly -ParameterFilter {
+				-not ($ExcludeHandles -and $ExcludeHandles.Contains([IntPtr]0xB1999))
+			}
+		}
+
+		It "keeps protected windows out of the tab sync" {
+			$protected = New-Object 'System.Collections.Generic.HashSet[IntPtr]'
+			[void]$protected.Add([IntPtr]0xB1777)
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace' -ProtectedWindowHandles $protected
+
+			Should -Invoke Sync-BrowserLayoutTab -Times 1 -Exactly -ParameterFilter {
+				$ExcludeHandles -and $ExcludeHandles.Contains([IntPtr]0xB1777)
+			}
+		}
+
+		It "passes the browser configuration to the tab sync" {
+			$global:Configuration.Universal = @{ Browsers = @{ Firefox = @{ TabAware = $true } } }
+			$global:Configuration.BrowserGroupMatching = @{ BrowserProcessNames = @{ Firefox = 'firefox' }; TabAware = @{ TabReadMilliseconds = 250 } }
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Sync-BrowserLayoutTab -ParameterFilter {
+				$Browsers.Firefox.TabAware -eq $true -and $BrowserProcessNames.Firefox -eq 'firefox' -and $TabReadMilliseconds -eq 250
+			}
+		}
+
+		It "keeps the Ctrl+1 first-tab step for a browser that is not tab-aware" {
+			Mock Get-WindowHandle { @([PSCustomObject]@{ Handle = [IntPtr]42; ProcessName = 'firefox'; Title = 'Other page - Mozilla Firefox' }) }
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Write-LogDebug -Times 1 -Exactly -ParameterFilter { $Message -like '*Processing browser window*' }
 		}
 	}
 
@@ -1603,6 +1801,15 @@ Describe "Set-WorkspaceWindowLayout" {
 			# Window 102 was placed by the per-desktop pass; only 101 is normalized.
 			Should -Invoke Resize-Windows -Times 1 -Exactly -ParameterFilter { $WindowHandle -eq [IntPtr]101 -and $null -eq $TargetX }
 			Should -Invoke Resize-Windows -Times 0 -Exactly -ParameterFilter { $WindowHandle -eq [IntPtr]102 }
+		}
+
+		It "keeps windows a per-desktop pass placed out of the tab sync" {
+			# Window 102 serves the desktop-2 entry already; the sync must not switch its tab.
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			Should -Invoke Sync-BrowserLayoutTab -Times 1 -Exactly -ParameterFilter {
+				$ExcludeHandles -and $ExcludeHandles.Contains([IntPtr]102)
+			}
 		}
 
 		It "never lets the early move carry off a window a per-desktop pass already placed" {

@@ -1342,9 +1342,9 @@ Universal = @{
 }
 ```
 
-`Open-Browser` then reads every tab of the browser's windows ([Repair-BrowserGroupTab](../modules/application.md#repair-browsergrouptab)): a partial group gets its missing tabs opened in its own window, its tabs are put first in config order and its first tab is made active. A repository URL on a host listed in `BrowserGroupMatching.TabAware.RepositoryHosts` (GitHub ships there) matches only a tab whose title holds its `owner/repo`, and an owner or profile URL (`https://github.com/MyOrg`) only the owner's own page, so a group holding the owner page no longer reads as open because a repository tab of the same owner is open.
+`Open-Browser` then reads every tab of the browser's windows ([Repair-BrowserGroupTab](../modules/application.md#repair-browsergrouptab)): a partial group gets its missing tabs opened in its own window, its tabs are put first in config order and its first tab is made active. The layout selects the tab a browser entry names ([Sync-BrowserLayoutTab](../modules/window.md#sync-browserlayouttab)) and reports `No tab matching [...] in any [...] window` when no tab anywhere matches, or `Tab matching [...] is open only in a [...] window that serves another entry` when the tab sits in a window that already shows another entry's tab: open it in a window of its own. A repository URL on a host listed in `BrowserGroupMatching.TabAware.RepositoryHosts` (GitHub ships there) matches only a tab whose title holds its `owner/repo`, and an owner or profile URL (`https://github.com/MyOrg`) only the owner's own page, so a group holding the owner page no longer reads as open because a repository tab of the same owner is open.
 
-A page whose title does not resemble its URL (a local dev server titled after the app, or an owner page whose display name differs from the login, say) is not matched to its URL.
+A page whose title does not resemble its URL (a local dev server titled after the app, or an owner page whose display name differs from the login, say) is not matched to its URL. Which tab the workspace layout makes active is set by the layout entry's `WindowTitle`, not by `BrowserGroups`.
 
 See the [Open-Browser configuration guide](../configuration/guides/application/Open-Browser.md) and [Tab-Aware Browser Groups](../configuration/configuration-reference.md#tab-aware-browser-groups).
 
@@ -1354,7 +1354,11 @@ See the [Open-Browser configuration guide](../configuration/guides/application/O
 
 **Why it happened:** Both URLs share their keywords, and a tab whose page moved on (an opened message instead of the inbox) no longer matches either, so the second URL found no tab of its own and was reported missing.
 
-**Solution:** Fixed. When another URL of the same host matched in the group's window and the window still holds a tab no URL was matched to, the URL is reported as unconfirmed instead of missing ([Get-BrowserTabRepairPlan](../modules/application.md#get-browsertabrepairplan)): nothing is opened, and `Open-Browser` prints a warning naming it. A tab that was really closed is still reopened once no unrecognized tab is left.
+**Solution:** Fixed. When another URL of the same host matched in the group's window and the window still holds a tab no URL was matched to, the URL is reported as unconfirmed instead of missing ([Get-BrowserTabRepairPlan](../modules/application.md#get-browsertabrepairplan)): nothing is opened, and `Open-Browser` prints a warning naming it. A tab that was really closed is still reopened once no unrecognized tab is left. Which of those tabs a workspace layout makes active is set by the layout entry's `WindowTitle`:
+
+```powershell
+@{ ProcessName = "firefox"; WindowTitle = "(.*Gmail.*|.*Inbox.*)"; Zone = "Left" }
+```
 
 ## Git Issues
 

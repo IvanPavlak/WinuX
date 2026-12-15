@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.21.0] - 2026-12-15
+
+### Added
+
+- Window module: `Sync-BrowserLayoutTab` selects the tab each titled browser layout entry names, for the browsers whose `Universal.Browsers.<Name>.TabAware` is `$true`, so a layout entry's `WindowTitle` finds the window whose tab it names even while that tab sits behind another one.
+
+### Changed
+
+- **`Set-WorkspaceWindowLayout` runs `Sync-BrowserLayoutTab` after the wait in every mode and before each in-process retry**, and skips the Ctrl+1 first-tab step for the tab-aware browsers, except a window whose tab strip could not be read, which keeps it. The sync never reads or changes a protected window, a window a per-desktop pass already placed, or, with `-Alongside`, a window that existed before the open (another workspace's). A titled entry of a tab-aware browser that no window and no tab matches is reported as `No tab matching [...] in any [...] window` instead of `Window not found` (or, when the tab is open only in a window that already shows another entry's tab, as `Tab matching [...] is open only in a [...] window that serves another entry`). `Sync-BrowserLayoutTab` takes the browser configuration as parameters (`-Browsers`, `-BrowserProcessNames`, `-TabReadMilliseconds`) and reads none itself, counts a title match only on windows of the entry's own browsers, and returns `UnreadableHandles`, the windows whose tab strip could not be read, and `ServedElsewhere` per unmatched entry.
+
 ## [3.20.0] - 2026-12-15
 
 ### Added
@@ -2251,7 +2261,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.20.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.21.0...HEAD
+[3.21.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.20.0...winux/v3.21.0
 [3.20.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.19.0...winux/v3.20.0
 [3.19.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.18.0...winux/v3.19.0
 [3.18.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.1...winux/v3.18.0

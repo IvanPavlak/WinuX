@@ -103,6 +103,7 @@
 		'Set-WorkspaceWindowLayout',
 		'Snap-AllWindows',
 		'Switch-VirtualDesktop',
+		'Sync-BrowserLayoutTab',
 		'Test-FancyZonesConfiguration',
 		'Test-AppliedFancyZonesLayouts',
 		'Test-FancyZonesLayoutApplied',

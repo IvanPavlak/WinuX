@@ -140,5 +140,6 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 - [Application configuration guides](README.md) - every guide for this module
 - [`Open-Browser`](Open-Browser.md) - runs this check and reads the `TabAware` flag
 - [`Find-BrowserTabForUrl`](Find-BrowserTabForUrl.md) - reads `BrowserGroupMatching.TabAware.RepositoryHosts`
+- [`Set-WorkspaceWindowLayout`](../window/Set-WorkspaceWindowLayout.md) - reads the same configuration, for `Sync-BrowserLayoutTab`
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you
 - [Configuration reference](../../configuration-reference.md) - every key, section by section

@@ -335,11 +335,12 @@
 		# Used by Open-Browser to support multiple browsers, and by Resolve-LayoutTokens to
 		# expand the "Browser" token in window-layout files to every browser listed here
 		#
-		# TabAware = $true makes Open-Browser read every tab of the browser's windows (UI
-		# Automation) instead of only the window title, which shows just the active tab: a group
-		# already open is found even behind another tab, a partial group gets its missing tabs
-		# opened in its window, and its tabs are put first in config order with the first one
-		# active. Off ($false) keeps the title check. NewTabArg is the argument that opens a URL as a new tab of the last active window
+		# TabAware = $true makes Open-Browser and the workspace layout read every tab of the
+		# browser's windows (UI Automation) instead of only the window title, which shows just the
+		# active tab: a group already open is found even behind another tab, a partial group gets
+		# its missing tabs opened in its window, its tabs are put first in config order, and the
+		# tab a layout entry's WindowTitle names is made active. Off ($false) keeps the title
+		# check. NewTabArg is the argument that opens a URL as a new tab of the last active window
 		# (empty: the URL alone does that). Checked with Firefox, Chrome and Edge.
 		Browsers                 = @{
 			Firefox = @{
@@ -3250,7 +3251,7 @@
 		}
 
 		# Tab-aware group check (Universal.Browsers.<Name>.TabAware = $true): Repair-BrowserGroupTab,
-		# Find-BrowserTabForUrl.
+		# Find-BrowserTabForUrl, Sync-BrowserLayoutTab.
 		TabAware            = @{
 			# How long one read of a window's tab strip keeps retrying while the browser builds
 			# its accessibility tree (it builds it lazily, per window).
