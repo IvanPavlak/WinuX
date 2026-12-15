@@ -92,6 +92,28 @@ Describe "Reset-FancyZonesDesktopAssignment" {
 		$script:resetResult.SwitchedAway | Should -BeFalse
 	}
 
+	It "reports no switch when the switch away fails" {
+		Mock Get-FancyZonesWindowAssignment { [uint64]1 }
+		Mock Switch-VirtualDesktop { $false }
+
+		$result = Reset-FancyZonesDesktopAssignment -WindowHandle @([IntPtr]11) -DesktopIndex 1
+
+		$result.Cleared | Should -Be 1
+		$result.SwitchedAway | Should -BeFalse
+		Should -Invoke Switch-VirtualDesktop -Times 1 -Exactly
+	}
+
+	It "does not count a window whose marker could not be cleared, and stays put when none was" {
+		Mock Get-FancyZonesWindowAssignment { [uint64]1 }
+		Mock Clear-FancyZonesWindowAssignment { $false }
+
+		$result = Reset-FancyZonesDesktopAssignment -WindowHandle @([IntPtr]11) -DesktopIndex 1
+
+		$result.Cleared | Should -Be 0
+		$result.SwitchedAway | Should -BeFalse
+		Should -Invoke Switch-VirtualDesktop -Times 0 -Exactly
+	}
+
 	It "accepts an empty window list" {
 		$result = Reset-FancyZonesDesktopAssignment -WindowHandle @() -DesktopIndex 0
 		$result.Cleared | Should -Be 0

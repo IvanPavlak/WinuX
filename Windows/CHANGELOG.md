@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- **`Snap-AllWindows` resets each desktop's FancyZones zone assignments before switching to it, so a window FancyZones placed before is snapped by `Win+Up` instead of falling back to the shift-drag.** FancyZones' position-based `Win+Up` skips the zones a window is already assigned to, so on a rerun, a second workspace open or a different layout every already-zoned window ended in the shift-drag, about 800 ms a window instead of about 30 ms. Every window is still snapped by FancyZones' own mechanism, and the shift-drag stays the fallback (also with a single virtual desktop, where there is no desktop to leave).
+- **`Snap-AllWindows` resets each desktop's FancyZones zone assignments before switching to it, so a window FancyZones placed before is snapped by `Win+Up` instead of falling back to the shift-drag.** FancyZones' position-based `Win+Up` skips the zones a window is already assigned to, so on a rerun, a second workspace open or a different layout every already-zoned window ended in the shift-drag, about 800 ms a window instead of about 30 ms. Every window is still snapped by FancyZones' own mechanism, and the shift-drag stays the fallback (also with a single virtual desktop, where there is no desktop to leave). The tracked handles are now checked against their processes before that reset rather than per window during the snap, so the reset clears the markers of the windows that will actually be snapped (a stale handle is refreshed to its live window, one that cannot be refreshed is dropped and never has its marker cleared), and a warning says when the reset left a desktop and the switch back to it failed.
 
 ## [3.21.0] - 2026-12-15
 

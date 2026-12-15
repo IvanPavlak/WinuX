@@ -5,9 +5,13 @@ function Snap-AllWindows {
 	.DESCRIPTION
 		Places the windows tracked by Set-WindowLayouts into their zones by:
 		- Grouping windows by virtual desktop and switching desktops as needed
-		- Resetting each desktop's FancyZones zone assignments before switching to it
+		- Checking each tracked window's handle against its process before switching to its
+		  desktop (refreshing a stale handle, dropping one that cannot be refreshed), then
+		  resetting that desktop's FancyZones zone assignments for those windows
 		  (Reset-FancyZonesDesktopAssignment), so a window FancyZones placed before is
-		  snapped by Win+Up instead of falling back to the shift-drag
+		  snapped by Win+Up instead of falling back to the shift-drag; a warning says so when
+		  the reset left the desktop and the switch back to it failed (default tracked mode
+		  only - -All does neither)
 		- Sending Win+Up for multi-zone layouts (the window arrives pre-inset inside its
 		  target zone, so FancyZones' relative move resolves to that zone), with a
 		  shift-drag fallback when the keyboard snap does not verify
@@ -399,7 +403,48 @@ function Snap-AllWindows {
 			# Win+Up skips it - the window would fall back to the slow shift-drag. Clear the
 			# markers and make sure the switch below enters the desktop fresh, which re-seeds the
 			# map from the (now cleared) markers.
-			$null = Reset-FancyZonesDesktopAssignment -WindowHandle @($windowsByDesktop[$desktopNum] | ForEach-Object { [IntPtr]$_.Handle }) -DesktopIndex $internalDesktopIndex
+			# Pre-snap validation, before the reset so the reset clears the markers of the windows
+			# that will actually be snapped: verify each handle and its process fingerprint, and
+			# refresh a stale handle to the live window. A window whose handle cannot be refreshed
+			# is dropped from this pass, and never has its (possibly reused) handle's marker cleared.
+			Clear-WindowCache
+			$validStates = [System.Collections.Generic.List[object]]::new()
+			foreach ($windowState in $windowsByDesktop[$desktopNum]) {
+				$handle = $windowState.Handle
+				$expectedTitle = $windowState.WindowTitle
+				$expectedProcessId = [uint32]($windowState.ProcessId)
+				$windowSignatureValid = $true
+				$currentProcessId = [uint32]0
+				try {
+					[void][WindowModule.Native]::GetWindowThreadProcessId($handle, [ref]$currentProcessId)
+				}
+				catch {
+					$windowSignatureValid = $false
+				}
+
+				if ($windowSignatureValid -and $expectedProcessId -gt 0 -and $currentProcessId -ne $expectedProcessId) {
+					$windowSignatureValid = $false
+					Write-LogDebug "  ⚠ Process fingerprint changed for [$expectedTitle] (expected PID: $expectedProcessId, current PID: $currentProcessId)" -Style Warning
+				}
+
+				if (-not $windowSignatureValid) {
+					$freshWindow = Resolve-PositionedWindowHandle -WindowState $windowState
+					if ($freshWindow -and $freshWindow.Handle -ne [IntPtr]::Zero) {
+						$windowState.Handle = $freshWindow.Handle
+						if ($freshWindow.ProcessId) {
+							$windowState.ProcessId = [uint32]$freshWindow.ProcessId
+						}
+					}
+					else {
+						Write-LogDebug "  ✗ Skipping [$expectedTitle] - stale window handle could not be refreshed" -Style Error
+						continue
+					}
+				}
+				$validStates.Add($windowState)
+			}
+			$windowsByDesktop[$desktopNum] = $validStates
+
+			$assignmentReset = Reset-FancyZonesDesktopAssignment -WindowHandle @($validStates | ForEach-Object { [IntPtr]$_.Handle }) -DesktopIndex $internalDesktopIndex
 
 			# Switch-VirtualDesktop switches, confirms the desktop is showing, retries and falls
 			# back to a VirtualDesktop session reset on its own.
@@ -414,6 +459,11 @@ function Snap-AllWindows {
 			if (-not $desktopSwitched) {
 				if (Test-LogVerbose) {
 					Write-LogDebug "  ✗ Aborting desktop [$desktopNum] - unable to switch after retries" -Style Error
+				}
+				if ($assignmentReset -and $assignmentReset.SwitchedAway) {
+					# The reset moved off this desktop to enter it fresh, and the way back failed:
+					# say so, since the screen now shows the neighbouring desktop.
+					Write-LogWarning "Left desktop [$desktopNum] to reset its zone assignments but could not switch back to it; a neighbouring desktop is showing"
 				}
 				continue
 			}
@@ -454,7 +504,6 @@ function Snap-AllWindows {
 				$expectedWidth = $windowState.ExpectedWidth
 				$expectedHeight = $windowState.ExpectedHeight
 				$expectedTitle = $windowState.WindowTitle
-				$expectedProcessId = [uint32]($windowState.ProcessId)
 
 				# Calculate the adjusted inset bounds using the shared resize helper.
 				$resizeBounds = Get-InsetWindowBounds -TargetX $expectedX -TargetY $expectedY -TargetWidth $expectedWidth -TargetHeight $expectedHeight -InsetPercent $insetPercent
@@ -463,35 +512,8 @@ function Snap-AllWindows {
 				$adjustedWidth = $resizeBounds.AdjustedWidth
 				$adjustedHeight = $resizeBounds.AdjustedHeight
 
-				# Pre-snap validation: verify handle and process fingerprint are still valid.
-				$windowSignatureValid = $true
-				$currentProcessId = [uint32]0
-				try {
-					[void][WindowModule.Native]::GetWindowThreadProcessId($handle, [ref]$currentProcessId)
-				}
-				catch {
-					$windowSignatureValid = $false
-				}
-
-				if ($windowSignatureValid -and $expectedProcessId -gt 0 -and $currentProcessId -ne $expectedProcessId) {
-					$windowSignatureValid = $false
-					Write-LogDebug "  ⚠ Process fingerprint changed for [$expectedTitle] (expected PID: $expectedProcessId, current PID: $currentProcessId)" -Style Warning
-				}
-
-				if (-not $windowSignatureValid) {
-					$freshWindow = Resolve-PositionedWindowHandle -WindowState $windowState
-					if ($freshWindow -and $freshWindow.Handle -ne [IntPtr]::Zero) {
-						$handle = $freshWindow.Handle
-						$windowState.Handle = $handle
-						if ($freshWindow.ProcessId) {
-							$windowState.ProcessId = [uint32]$freshWindow.ProcessId
-						}
-					}
-					else {
-						Write-LogDebug "  ✗ Skipping [$expectedTitle] - stale window handle could not be refreshed" -Style Error
-						continue
-					}
-				}
+				# The handle and process fingerprint were checked (and a stale handle refreshed)
+				# before the desktop's zone reset, above.
 
 				# Verify window rectangle and attempt stale-handle recovery when needed.
 				$rect = New-Object WindowModule.RECT

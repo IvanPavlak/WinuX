@@ -167,6 +167,53 @@ Describe "Snap-AllWindows" {
 		$script:LastSnapAllWindowsResult.SnappedCount | Should -Be 1
 	}
 
+	It "refreshes a stale handle before the reset, so the reset and the snap get the live window" {
+		Add-TestTrackedWindow -Desktop 1
+		# A fingerprint that no longer matches: the tracked process is gone.
+		$script:PositionedWindowHandles[0].ProcessId = [uint32]1
+		$script:entryOrder = [System.Collections.Generic.List[string]]::new()
+		Mock Resolve-PositionedWindowHandle { $script:entryOrder.Add('resolve'); [PSCustomObject]@{ Handle = $script:TestHandle; ProcessId = [uint32]$PID } }
+		Mock Reset-FancyZonesDesktopAssignment { $script:entryOrder.Add('reset'); [PSCustomObject]@{ Cleared = 0; SwitchedAway = $false } }
+
+		Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
+
+		$script:entryOrder[0] | Should -Be 'resolve'
+		$script:entryOrder[1] | Should -Be 'reset'
+		Should -Invoke Reset-FancyZonesDesktopAssignment -Times 1 -Exactly -ParameterFilter { @($WindowHandle) -contains $script:TestHandle }
+		$script:PositionedWindowHandles[0].ProcessId | Should -Be ([uint32]$PID)
+		$script:LastSnapAllWindowsResult.SnappedCount | Should -Be 1
+	}
+
+	It "keeps a stale handle that cannot be refreshed out of the reset and the snap" {
+		Add-TestTrackedWindow -Desktop 1
+		$script:PositionedWindowHandles[0].ProcessId = [uint32]1
+
+		Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
+
+		Should -Invoke Reset-FancyZonesDesktopAssignment -Times 1 -Exactly -ParameterFilter { @($WindowHandle).Count -eq 0 }
+		Should -Invoke Invoke-MultiZoneWindowSnap -Times 0 -Exactly
+	}
+
+	It "warns when the reset left the desktop and the switch back to it failed" {
+		Add-TestTrackedWindow -Desktop 1
+		Mock Reset-FancyZonesDesktopAssignment { [PSCustomObject]@{ Cleared = 1; SwitchedAway = $true } }
+		Mock Switch-VirtualDesktop { $false }
+
+		Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
+
+		Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -like '*could not switch back*' }
+		Should -Invoke Invoke-MultiZoneWindowSnap -Times 0 -Exactly
+	}
+
+	It "does not warn about the way back when the reset never left the desktop" {
+		Add-TestTrackedWindow -Desktop 1
+		Mock Switch-VirtualDesktop { $false }
+
+		Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
+
+		Should -Invoke Write-LogWarning -Times 0 -Exactly -ParameterFilter { $Message -like '*could not switch back*' }
+	}
+
 	Context "Zone-grid reset and second round for an exhausted window" {
 		It "resets the zone grid once and retries the SAME window when its attempts are exhausted" {
 			Add-TestTrackedWindow -Desktop 1
