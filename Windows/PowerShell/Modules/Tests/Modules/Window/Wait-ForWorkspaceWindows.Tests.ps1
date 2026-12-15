@@ -132,6 +132,47 @@ Describe "Wait-ForWorkspaceWindows" {
 			$result.WindowStates.Count | Should -Be 1
 		}
 
+		It "takes a process name that is not valid regex as an exact name, and abandons it when it is not running" {
+			Mock Get-Process { @([PSCustomObject]@{ ProcessName = 'pwsh' }) }
+
+			$result = Wait-ForWorkspaceWindows `
+				-LayoutConfig @(
+					@{ ProcessName = 'App' }
+					@{ ProcessName = 'editor++' }
+				) `
+				-TimeoutSeconds 30 `
+				-MinimumStableDurationSeconds 0 `
+				-ProcessAbsentGraceSeconds 1
+
+			@($result.Abandoned) | Should -Contain 'editor++'
+		}
+
+		It "finds the window of a process whose name is not valid regex" {
+			Mock Get-WindowHandle {
+				if ($ProcessName -eq 'editor++') { @([PSCustomObject]@{ Handle = [IntPtr]300; Title = 'new 1 - Editor++'; ProcessName = 'editor++'; Left = 0; Top = 0; Width = 800; Height = 600 }) } else { @() }
+			}
+
+			$result = Wait-ForWorkspaceWindows `
+				-LayoutConfig @(@{ ProcessName = 'editor++'; WindowTitle = '*Editor++' }) `
+				-TimeoutSeconds 10 `
+				-MinimumStableDurationSeconds 0
+
+			$result.Success | Should -BeTrue
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 5
+		}
+
+		It "does not abandon a running process whose name is not valid regex" {
+			Mock Get-Process { @([PSCustomObject]@{ ProcessName = 'editor++' }) }
+
+			$result = Wait-ForWorkspaceWindows `
+				-LayoutConfig @(@{ ProcessName = 'editor++' }) `
+				-TimeoutSeconds 2 `
+				-MinimumStableDurationSeconds 0 `
+				-ProcessAbsentGraceSeconds 1
+
+			@($result.Abandoned).Count | Should -Be 0
+		}
+
 		It "never abandons an entry whose process is alive (only window/title still pending)" {
 			Mock Get-Process { @([PSCustomObject]@{ ProcessName = 'SlowApp' }) }
 
