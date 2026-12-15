@@ -621,6 +621,28 @@ Defines hierarchical URL groups for the `Open-Browser` function. Supports three 
 
 **Important:** Names must be unique across all groups (used by `Test-BrowserGroupAlreadyOpen` for idempotency checking).
 
+### Tab-Aware Browser Groups
+
+**Key:** `BrowserGroupMatching.TabAware` - tuning for the tab-aware group check, which matches a browser group's URLs to the tabs of a window by the titles the tabs show.
+
+- `RepositoryHosts` - hosts whose URLs name a repository as `owner/repo`, each `@{ ReservedOwners = @(...) }`. A tab matches such a URL only when its title holds `owner/repo`, never on the owner or the host name alone. An owner URL (`https://host/owner`) matches only the owner's own page: the tab title up to its first ` - `, ` | `, ` · `, `(` or `: ` must be the owner, compared without case, spaces or punctuation, and hold no `/`; an owner page whose display name differs from the login is not recognized. First path segments listed under `ReservedOwners` are site pages, not owners. Ships `github.com` with `orgs`, `settings`, `marketplace`, `features`, `topics`, `sponsors`, `apps`, `notifications`, `explore`, `search`, `login`, `pulls`, `issues`, `new`, `codespaces`, `dashboard`, `trending` and `discussions`
+
+**Consumer functions:** `Find-BrowserTabForUrl` (`RepositoryHosts`)
+
+**Example (opt-in via `Configuration.local.psd1`):**
+
+```powershell
+BrowserGroupMatching = @{
+    TabAware = @{
+        RepositoryHosts = @{
+            "git.example.com" = @{ ReservedOwners = @("explore", "admin") }
+        }
+    }
+}
+```
+
+`RepositoryHosts` is a hashtable, so a new host merges in beside `github.com`; a host's `ReservedOwners` array replaces the shipped list for that host.
+
 ---
 
 ## Acrobat Configuration
@@ -1789,7 +1811,7 @@ Sections not detailed above, with their real shapes and consumers:
 | `AutoEnvironmentVariables` | name → path (placeholders allowed) | User environment variables written by `Set-EnvironmentVariables -Auto` (ships empty - no-ops until set in `Configuration.local.psd1`) | `Set-EnvironmentVariables` |
 | `AutoPathAdditions` | array of directories | Directories persisted onto the User `PATH`, e.g. Oh My Posh install locations (ships empty - no-ops until set in `Configuration.local.psd1`) | `Set-EnvironmentVariables` |
 | `Logging` | `@{ DefaultLevel; Colors; FileLogging; Maintenance }` | Console verbosity at session start (`Quiet`/`Normal`/`Verbose`), per-level console colors (plus `Info`, Blue, a color that belongs to no level, for `-Style Info` and `Write-LogSegments`), file-logging settings, and automatic idle-time log maintenance | Logging module (`Write-Log*`, `Set-LogLevel`, `Invoke-LogMaintenance`) |
-| `BrowserGroupMatching` | `@{ BrowserProcessNames; KeywordExtraction; Matching; ExactTitle; NegativeMatching }` | Maps browser labels to process names and tunes URL-keyword extraction for detecting already-open browser groups; `ExactTitle` holds the exact-title rules for provider homepages and `NegativeMatching` the shared-provider services excluded when checking a bare provider homepage | `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup` |
+| `BrowserGroupMatching` | `@{ BrowserProcessNames; KeywordExtraction; Matching; ExactTitle; NegativeMatching; TabAware }` | Maps browser labels to process names and tunes URL-keyword extraction for detecting already-open browser groups; `ExactTitle` holds the exact-title rules for provider homepages and `NegativeMatching` the shared-provider services excluded when checking a bare provider homepage; `TabAware` tunes the tab-aware check (see [Tab-Aware Browser Groups](#tab-aware-browser-groups)) | `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup`, `Find-BrowserTabForUrl` |
 | `LaptopChassisTypes` | array of WMI chassis type codes | The chassis types that count as a laptop (ships `@(8, 9, 10, 11, 14, 30, 31, 32)`), which decides the power plan `Test-PowerPlan` expects | `Test-PowerPlan` |
 | `RunProject` | `@{ Steps = @{ Docker = <bool or per-machine-type hashtable> } }` | Optional `Run-Project` steps, resolved like `KillAll.Steps`; `Docker` (on by default) starts the Docker stacks a project mapping declares through `DatabaseProviders` or `UsesDocker` | `Run-Project` (via `Resolve-RunProjectSteps`) |
 | `DockerCleanupActions` | array of `@{ Name; Description; Command; PreviewCommand; ConfirmationMessage }` (`Description`, `PreviewCommand` and `ConfirmationMessage` optional) | The `Docker-Cleanup` menu entries, run in this order (the menu adds an `All` option). `PreviewCommand` lists what the action would stop or remove and an empty list skips it; an entry with a `ConfirmationMessage` runs only after an explicit "Yes". Ships five actions that together wipe containers, images, volumes, unused networks and the build cache. The array replaces wholesale on merge | `Docker-Cleanup` |
