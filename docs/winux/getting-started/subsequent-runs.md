@@ -248,7 +248,7 @@ If you only need specific parts:
 # Only system configuration
 Set-SystemTheme -Auto
 Set-Locale -Locale "German"
-Set-KeyboardLayouts -Layout "German-US"
+Set-KeyboardLayouts -LayoutSet "German-US"
 
 # Only package updates
 Upgrade-All

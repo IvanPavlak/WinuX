@@ -161,6 +161,20 @@ Every `wsl` call targets the configured `DefaultWSLDistribution` explicitly (`ws
 
 Removes any existing `.ssh` in the WSL home directory, recreates it, then copies the SSH files over from the Windows profile. Ownership is reset to the WSL user, after which permissions are tightened (all as root): `700` on the directory, `600` on the `config` file and all private keys (everything that is not `*.pub`, `known_hosts*`, `authorized_keys*`, or `config`), and `644` on public keys. This avoids the strict-permission errors SSH raises when keys carried over from Windows are world-readable. Exit codes are checked along the way - the closing message reports failure instead of claiming success when any command failed.
 
+## [Copy-LanguageSettingsToSystem](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Copy-LanguageSettingsToSystem.ps1)
+
+- **Description:** Copies the current user's display language, keyboards and formats to the sign-in screen and to new user accounts with `Copy-UserInternationalSettingsToSystem`, as `SystemLanguageSettings` in `Configuration.psd1` says (`WelcomeScreen`, `NewUser`). With both off, or the section absent, it does nothing. Before copying it resolves the `DefaultKeyboardLayoutSet` set with `Resolve-LanguageListPlan` (when one is configured) and skips with a warning that lists the differences when `Get-LanguageListDrift` reports any, so a half-applied keyboard step is never copied. A missing cmdlet or a failed copy logs an error. Requires administrator privileges. Bootstrap runs it as the opt-in step `SystemLanguageSettings`, after the keyboard, locale and display language steps.
+- **Usage:** `Copy-LanguageSettingsToSystem`
+
+The copy is unconditional once it runs: it does not compare what the sign-in screen already has, so each run copies again. The sign-in screen shows the copied settings after the next sign-out.
+
+```powershell
+# Copy the current user's language settings to the sign-in screen and new users
+Copy-LanguageSettingsToSystem
+```
+
+**See also:** [Set-KeyboardLayouts](#set-keyboardlayouts), [Get-LanguageListDrift](#get-languagelistdrift)
+
 ## [Determine-DotnetDependencies](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Determine-DotnetDependencies.ps1)
 
 - **Description:** Scans a directory tree for .NET projects and lists their dependencies. Recursively finds project files (`.csproj`, `.fsproj`, `.vbproj`), parses their target frameworks, compares the required modern .NET versions against the installed SDKs and runtimes, and reports which required SDKs are present or missing. For any missing SDKs it prints ready-to-use installation commands in both WinGet and `WinGetApps.csv` formats.
@@ -185,7 +199,7 @@ Determine-DotnetDependencies -SearchPath C:\repos -ListProjects
 
 ## [Display-SystemLanguageSettings](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Display-SystemLanguageSettings.ps1)
 
-- **Description:** Displays the current system language, locale, and culture settings. Prints three sections: Display Language(s) from `Get-WinUserLanguageList`, System Locale from `Get-WinSystemLocale`, and User Culture from `Get-Culture`.
+- **Description:** Displays the current display language, keyboards, locale, culture and formats, each under the name of the mechanism that holds it: Display Language (the override from `Get-WinUILanguageOverride`, or "none", and the language in effect for this session from `Get-UICulture`), Default Input Method (`Get-WinDefaultInputMethodOverride`), Language List (keyboards) (each language of `Get-WinUserLanguageList` with its input methods), System Locale (`Get-WinSystemLocale`), User Culture (`Get-Culture`, with the short and long date and time patterns read from `HKCU:\Control Panel\International`) and Home Location (`Get-WinHomeLocation`). Changes nothing.
 - **Usage:** `Display-SystemLanguageSettings`
 
 ## [Enable-ClassicContextMenu](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Enable-ClassicContextMenu.ps1)
@@ -363,6 +377,21 @@ For each application found it records `DisplayName`, `DisplayVersion`, `Publishe
 Get-InstalledApps
 ```
 
+## [Get-LanguageListDrift](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Get-LanguageListDrift.ps1)
+
+- **Description:** Lists every difference between the live Windows user language list and a plan from `Resolve-LanguageListPlan`, one line each: a planned language missing from the list, a language in the list that is not in the layout set, the languages in a different order, a language whose input method tips differ, and a default input method (`Get-WinDefaultInputMethodOverride`) other than the set's first layout. Returns nothing when the list matches. Comparisons are case-insensitive. `HKCU:\Keyboard Layout\Preload` is not compared, because Windows may rewrite it on its own. Changes nothing.
+- **Parameters:** -Plan
+- **Usage:** `Get-LanguageListDrift -Plan (Resolve-LanguageListPlan -LayoutSet "German-US")`
+
+`Set-KeyboardLayouts` reads it before a write (no drift means "already configured") and after it (success only on zero drift); `Copy-LanguageSettingsToSystem` reads it before copying to the sign-in screen.
+
+```powershell
+# How does the live language list differ from the German-US set? Nothing when it matches.
+Get-LanguageListDrift -Plan (Resolve-LanguageListPlan -LayoutSet "German-US")
+```
+
+**See also:** [Resolve-LanguageListPlan](#resolve-languagelistplan), [Set-KeyboardLayouts](#set-keyboardlayouts)
+
 ## [Get-PinnedApps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Get-PinnedApps.ps1)
 
 - **Description:** Returns the version-pinned apps of one app list, machine-local overlay included. Reads the list through [`Import-AppCsv`](bootstrap.md#import-appcsv) and returns the `App` of every row whose `Version` is a real version rather than the "track the latest" value. The single definition of "what counts as pinned", used by [`Sync-AppPins`](#sync-apppins) to decide which apps to lock in each package manager.
@@ -534,6 +563,29 @@ Every `wsl` call targets the configured `DefaultWSLDistribution` explicitly (`ws
 # Install and configure fastfetch and oh-my-posh inside the configured WSL distribution
 Initialize-WSLEnvironment
 ```
+
+## [Install-LanguagePack](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Install-LanguagePack.ps1)
+
+- **Description:** Installs a Windows language pack by running `Install-Language` in Windows PowerShell (`powershell.exe`) rather than in the calling session: a packaged (Store or MSIX) PowerShell 7 is refused by the language installer with "Access is denied" even when elevated, while Windows PowerShell is not. Waits for the install, which downloads the pack and can take many minutes, and shows no progress. Requires administrator privileges; the caller checks them. Throws when Windows PowerShell is missing, when the install does not finish within `-TimeoutSeconds`, or when it fails, with what the installer reported.
+- **Parameters:** -Language, -TimeoutSeconds
+- **Usage:** `Install-LanguagePack -Language "en-US"`
+
+`Set-DisplayLanguage` calls it when the display language's pack is missing.
+
+| Parameter         | Description                                                    |
+| ----------------- | -------------------------------------------------------------- |
+| `-Language`       | The language tag to install (e.g. `"en-US"`).                  |
+| `-TimeoutSeconds` | Longest wait for the install to finish, 1 to 3600. Default 3600. |
+
+```powershell
+# Install the English (United States) language pack
+Install-LanguagePack -Language "en-US"
+
+# Install the German pack, giving up after 30 minutes
+Install-LanguagePack -Language "de-DE" -TimeoutSeconds 1800
+```
+
+**See also:** [Set-DisplayLanguage](#set-displaylanguage)
 
 ## [Invoke-Clear](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Invoke-Clear.ps1)
 
@@ -1020,6 +1072,19 @@ Resolve-KillAllSteps -Include Docker
 
 **See also:** [Kill-All](system.md#kill-all), [Configuration Reference: Kill-All Step Toggles](../configuration/configuration-reference.md#kill-all-step-toggles)
 
+## [Resolve-LanguageListPlan](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Resolve-LanguageListPlan.ps1)
+
+- **Description:** Resolves a keyboard layout set from `KeyboardLayoutSets` (with the ids from `KeyboardLayouts`) into the Windows language list it stands for, without touching the machine. Returns an object with `LayoutSet`, `Languages` (the ordered languages, each a `LanguageTag` with its `InputMethodTips` such as `0407:00000407`), `DefaultInputMethodTip` (the set's first layout) and `Preload` (the layout ids in list order). A layout's language is the low word of its id (`00010407` belongs to `0407`, de-DE); languages follow the order of their first layout, so a set that returns to an earlier language groups that layout under the language's first position. Logs an error and returns nothing for an unknown set, a layout missing from `KeyboardLayouts` or an id that is not eight hexadecimal digits.
+- **Parameters:** -LayoutSet
+- **Usage:** `Resolve-LanguageListPlan -LayoutSet "German-US"`, `(Resolve-LanguageListPlan -LayoutSet "German-US").DefaultInputMethodTip`
+
+```powershell
+# What would the German-US set make of the language list?
+Resolve-LanguageListPlan -LayoutSet "German-US"
+```
+
+**See also:** [Get-LanguageListDrift](#get-languagelistdrift), [Set-KeyboardLayouts](#set-keyboardlayouts)
+
 ## [Resolve-SystemThemeSteps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Resolve-SystemThemeSteps.ps1)
 
 - **Description:** Resolves which `Set-SystemTheme` follow-up steps should run - the actions taken after the theme registry values are written. A thin wrapper over the Helper module's generic [Resolve-Steps](helper.md#resolve-steps). Returns an ordered hashtable of step name → boolean, in `Set-SystemTheme` execution order (`RefreshBrowserTabs`, `RestartExplorer`, `SetWallpaper`, `SetLockScreenWallpaper`). Per step, tri-state resolution: `-Skip` beats `-Include` beats config (`SystemTheme.Steps.<Name>` in `$global:Configuration` - a plain boolean, or a per-machine-type hashtable with a `Default` fallback, the `BootstrapConfig.Steps.WSL` shape) beats the built-in defaults (everything on except `RefreshBrowserTabs`). `$false` is a real config value, so booleans resolve with explicit `$null` checks rather than truthiness. `Set-SystemTheme` calls this exactly once per invocation; the only side effect is a warning per step that appears in both `-Skip` and `-Include` (the step is skipped), so it is also safe to call ad hoc to inspect what a `Set-SystemTheme` invocation would do with the current config.
@@ -1255,11 +1320,11 @@ Set-CustomExecutionPolicy -Scope CurrentUser
 
 ## [Set-DisplayLanguage](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-DisplayLanguage.ps1)
 
-- **Description:** Sets the Windows display language. Reads available languages from `DisplayLanguages` in `Configuration.psd1` (friendly name to language tag); pass a language name (a `DisplayLanguages` key) to set it directly, or call with no arguments to pick from an interactive menu (Enter selects the configured `DefaultDisplayLanguage`). Requires administrator privileges.
+- **Description:** Sets the Windows display language through the display language override (`Set-WinUILanguageOverride`). Reads available languages from `DisplayLanguages` in `Configuration.psd1` (friendly name to language tag); pass a language name (a `DisplayLanguages` key) to set it directly, or call with no arguments to pick from an interactive menu (Enter selects the configured `DefaultDisplayLanguage`). Never reads or writes the user language list, which belongs to `Set-KeyboardLayouts`. A missing language pack is installed first with `Install-LanguagePack` (`Install-Language`, run in Windows PowerShell), the only path that requires administrator privileges.
 - **Parameters:** -Language
 - **Usage:** `Set-DisplayLanguage`, `Set-DisplayLanguage -Language "English (US)"`
 
-Resolves the chosen language to its tag from `DisplayLanguages` and moves it to the front of the Windows user language list (adding it first if not already installed), then verifies the change took effect. If the requested language is already the active display language it is left unchanged. A sign-out and sign-in is required for the change to take full effect.
+Resolves the chosen language to its tag from `DisplayLanguages`. It is "already set" when the override equals the tag and its language pack is installed (`Get-InstalledLanguage`). Otherwise a missing pack is installed with `Install-LanguagePack` (which can take a while), the override is set and read back with `Get-WinUILanguageOverride`. A missing cmdlet, a failed install or a pack still missing after it logs an error and leaves the override alone. When the tag is not a language of the `DefaultKeyboardLayoutSet` set, a warning says so: Windows may add the display language to the language list, and the keyboard step removes it again. A sign-out and sign-in is required for the change to take full effect.
 
 | Parameter   | Description                                                                                                      |
 | ----------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -1309,11 +1374,11 @@ Set-ExplorerOptions
 
 ## [Set-KeyboardLayouts](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-KeyboardLayouts.ps1)
 
-- **Description:** Configures keyboard layouts from predefined layout sets read from `KeyboardLayoutSets` in `Configuration.psd1` (e.g. "Gaming", "Development"). Each set is a named, ordered list of layout names, each mapped to its keyboard layout id through `KeyboardLayouts`. Passing a set name installs all its layouts; calling it without arguments shows an interactive menu of available sets (Enter selects the configured default). Idempotent: skips reconfiguration when the requested set is already active unless `-Override` is given.
+- **Description:** Configures keyboard layouts from predefined layout sets read from `KeyboardLayoutSets` in `Configuration.psd1` (e.g. "Gaming", "Development"). Each set is a named, ordered list of layout names, each mapped to its keyboard layout id through `KeyboardLayouts`. Passing a set name applies it; calling it without arguments shows an interactive menu of available sets (Enter selects the configured default). Owns the user language list and the default keyboard. Idempotent: no drift from the set and no `-Override` means "already configured" and nothing is written.
 - **Parameters:** -LayoutSet, -Override
 - **Usage:** `Set-KeyboardLayouts`, `Set-KeyboardLayouts -LayoutSet "Gaming"`, `Set-KeyboardLayouts -LayoutSet "Development" -Override`
 
-Resolves the target set from `KeyboardLayoutSets`, maps each layout name to its code via `KeyboardLayouts`, and applies the configuration through the live Windows input system (`Get-WinUserLanguageList` / `Set-WinUserLanguageList`) rather than relying solely on the legacy registry. It rebuilds input method tips per language tag, removes stale input methods from languages not in the target set, and reorders the language list so the first target layout's language is primary. The `HKCU:\Keyboard Layout\Preload` registry is also updated for legacy application compatibility. After applying, the final configuration is printed and verified from the actual input system. A log off / log on may be required for changes to take full effect.
+Resolves the set with `Resolve-LanguageListPlan` and compares it with the live list through `Get-LanguageListDrift`. When it differs (or with `-Override`), it builds a new user language list holding exactly the set's languages and input methods, in order - languages outside the set are removed - and applies it with one `Set-WinUserLanguageList` call. It then sets the default input method override (`Set-WinDefaultInputMethodOverride`) to the set's first layout and rewrites `HKCU:\Keyboard Layout\Preload` for legacy applications. The display language override is read before the list write and restored when the write cleared it, so switching layout sets never changes the interface language. The drift is read again afterwards: success is logged only when none is left, otherwise an error lists what still differs. A log off / log on may be required for changes to take full effect.
 
 | Parameter    | Description                                                                           |
 | ------------ | ------------------------------------------------------------------------------------- |
@@ -1333,11 +1398,11 @@ Set-KeyboardLayouts -LayoutSet "Development" -Override
 
 ## [Set-Locale](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-Locale.ps1)
 
-- **Description:** Sets the user culture and home location from a configured locale (the system locale itself is not changed). Reads available locales from `Locales` in `Configuration.psd1` (an ordered list of `@{ <Name> = @{ Code; GeoId } }` entries). When given a locale name it sets that locale; called without arguments it shows an interactive menu of available locales. Requires administrator privileges.
+- **Description:** Sets the user culture, home location and optional date and time formats from a configured locale (the system locale itself is not changed). Reads available locales from `Locales` in `Configuration.psd1` (an ordered list of `@{ <Name> = @{ Code; GeoId; Formats } }` entries). When given a locale name it sets that locale; called without arguments it shows an interactive menu of available locales. Needs no administrator privileges.
 - **Parameters:** -Locale
 - **Usage:** `Set-Locale`, `Set-Locale -Locale "English (US)"`, `Set-Locale -Locale "German"`
 
-Validates admin privileges first, then resolves the target locale either from the `-Locale` argument or via an interactive selection menu (pressing Enter selects the configured `DefaultLocale`). The chosen locale's `Code` and `GeoId` are read from `Configuration.psd1`; the function applies the culture with `Set-Culture` and the home location with `Set-WinHomeLocation` (falling back to the `HKCU:\Control Panel\International\Geo` registry key if the cmdlet fails). If the current culture already matches the target, no change is made. Some settings may require a system restart to take full effect.
+Resolves the target locale either from the `-Locale` argument or via an interactive selection menu (pressing Enter selects the configured `DefaultLocale`). Culture, home location and each format are compared and applied independently, so a correct culture never hides a wrong home location or format: the culture with `Set-Culture`, the home location with `Set-WinHomeLocation` (read back with `Get-WinHomeLocation`, falling back to the `HKCU:\Control Panel\International\Geo` registry value if the cmdlet fails), and the optional `Formats` keys `ShortDate`, `LongDate`, `ShortTime` and `LongTime` as `sShortDate`, `sLongDate`, `sShortTime` and `sTimeFormat` under `HKCU:\Control Panel\International`. Only the format keys present are written; they are compared case-sensitively and written after `Set-Culture`, which resets them. When nothing differs it reports the locale as already set. Some settings may require a sign-out to take full effect.
 
 | Parameter | Description                                                                                                    |
 | --------- | -------------------------------------------------------------------------------------------------------------- |

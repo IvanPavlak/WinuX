@@ -99,7 +99,7 @@ function Set-AutoLock {
 	$source = "Parameter"
 	if ($Auto) {
 		$MachineType = DetermineMachineType
-		Write-LogStep " Machine type => [$MachineType]" -NoLeadingNewline
+		Write-LogStep " Machine type => [$MachineType]"
 		$source = "AutoLock.$MachineType"
 
 		$autoLock = Get-ConfigSetting -Path 'AutoLock'

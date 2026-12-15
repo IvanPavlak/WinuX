@@ -52,9 +52,10 @@ Every step is individually toggleable via `BootstrapConfig.Steps` (or per invoca
 │  ├─→ Set-AutoLock -Auto                                                     │
 │  ├─→ Set-WindowsUpdate -Auto                                                │
 │  ├─→ Set-SystemTheme -Auto (Dark/Light based on Themes config)              │
+│  ├─→ Set-KeyboardLayouts (from KeyboardLayouts config)                      │
 │  ├─→ Set-Locale (from Locales config)                                       │
 │  ├─→ Set-DisplayLanguage (from DisplayLanguages config)                     │
-│  ├─→ Set-KeyboardLayouts (from KeyboardLayouts config)                      │
+│  ├─→ Copy-LanguageSettingsToSystem (opt-in, SystemLanguageSettings)         │
 │  ├─→ Display-SystemLanguageSettings                                         │
 │  ├─→ Configure-NerdFont (from NerdFonts config)                             │
 │  ├─→ Install-PowerShellModules                                              │
@@ -145,6 +146,7 @@ execution order):
 | `RepositoryUpdate`   | Clones and pulls every repository `BootstrapConfig.RepositoryUpdateScope` names for this machine | Off - opt in via `BootstrapConfig.Steps` |
 | `DeveloperMode`      | Enables Developer Mode (symlinks without admin)                 | Off - opt in via `BootstrapConfig.Steps`      |
 | `ClassicContextMenu` | Right click opens the classic context menu on Windows 11        | Off - opt in via `BootstrapConfig.Steps`      |
+| `SystemLanguageSettings` | Copies your display language, keyboards and formats to the sign-in screen and new users (needs administrator privileges) | Off - opt in via `BootstrapConfig.Steps` |
 | `UpgradeAll`         | `winget upgrade --all` (+ Scoop/Chocolatey), so **every** package already on the machine, not just WinuX's | Off - opt in via `BootstrapConfig.Steps` |
 | `NuGetConfig`        | Writes a NuGet config (prompts for a GitHub PAT)                | Off - opt in via `BootstrapConfig.Steps`      |
 | `NpmConfig`          | Writes the npm registry tokens into the user npmrc (prompts for a GitHub PAT) | Off - opt in via `BootstrapConfig.Steps` |
@@ -156,7 +158,7 @@ execution order):
 | `VSCodeProfiles`     | Links VS Code profile files from the repository and installs their extensions | Off - opt in via `BootstrapConfig.Steps` |
 | `LockedStartLayout`  | Locks the taskbar layout via registry policy                    | Off - opt in via `BootstrapConfig.Steps`      |
 
-Every other step defaults on, because its function no-ops while its configuration section is empty: `RenameMachine`, `ExecutionPolicy`, `PowerPlan`, `PowerButtonActions`, `AutoLock`, `WindowsUpdate`, `SystemTheme`, `Locale`, `DisplayLanguage`, `KeyboardLayouts`, `NerdFont`, `PowerShellModules`, `SpecialFolders`, `WSL`, `WinGetApps`, `ScoopApps`, `ChocolateyApps`, `DotnetEf`, `EnvironmentVariables`, `CondaEnvironments`, `Taskbar`, `SymbolicLinks`, `StartupTasks` and `LoginItems`. The base `Configuration.psd1` spells `RepositoryUpdate` and `UpgradeAll` out as `$false` and sets `WSL` per machine type.
+Every other step defaults on, because its function no-ops while its configuration section is empty: `RenameMachine`, `ExecutionPolicy`, `PowerPlan`, `PowerButtonActions`, `AutoLock`, `WindowsUpdate`, `SystemTheme`, `KeyboardLayouts`, `Locale`, `DisplayLanguage`, `NerdFont`, `PowerShellModules`, `SpecialFolders`, `WSL`, `WinGetApps`, `ScoopApps`, `ChocolateyApps`, `DotnetEf`, `EnvironmentVariables`, `CondaEnvironments`, `Taskbar`, `SymbolicLinks`, `StartupTasks` and `LoginItems`. The base `Configuration.psd1` spells `RepositoryUpdate` and `UpgradeAll` out as `$false` and sets `WSL` per machine type.
 
 `StartupTasks` runs right after `SymbolicLinks`: `Set-StartupTasks` registers the Windows scheduled tasks that run your [startup tasks](../configuration/guides/workflow/Invoke-StartupTasks.md) at sign-in, unlock and wake, and removes the ones nothing needs any more. `Startup.Tasks` ships empty, so a vanilla run registers nothing. Keeping the repositories current between Bootstrap runs is one such task, if you add it: `Update-Repositories -All -NoClone -Quiet`, once a day, when a terminal opens.
 

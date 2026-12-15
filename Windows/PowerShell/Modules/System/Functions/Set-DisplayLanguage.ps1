@@ -9,9 +9,19 @@ function Set-DisplayLanguage {
         When called with a language name (a `DisplayLanguages` key), sets that display language.
         When called without arguments, shows an interactive menu of available languages; Enter
         selects `DefaultDisplayLanguage`.
-        Moves the language tag to the front of the Windows user language list (adding it when it
-        is not installed) and verifies the result; a sign-out is needed for it to take full effect.
-        Requires administrator privileges.
+
+        Sets the display language through the display language override
+        (Set-WinUILanguageOverride) and never reads or writes the user language list, which
+        belongs to Set-KeyboardLayouts. "Already set" means the override equals the target and
+        its language pack is installed (Get-InstalledLanguage). A missing pack is installed
+        first with Install-LanguagePack (Install-Language, run in Windows PowerShell), which is
+        the only path that requires administrator privileges. A missing cmdlet or a failed install logs an error and leaves the override
+        alone. The override is read back afterwards; a sign-out is needed for it to take full
+        effect.
+
+        When the target language is not a language of the `DefaultKeyboardLayoutSet` set, a
+        warning says so: Windows may add the display language to the language list, which the
+        keyboard step then removes again.
 
     .PARAMETER Language
         Language name as defined in `DisplayLanguages` in Configuration.psd1 (the key, e.g.
@@ -31,14 +41,12 @@ function Set-DisplayLanguage {
 		[string]$Language
 	)
 
-	Test-AdminPrivileges
-
 	$displayLanguages = Get-ConfigSetting -Path 'DisplayLanguages'
 	if (-not (Confirm-ConfigValue $displayLanguages "DisplayLanguages not configured - leaving display language as-is!")) {
 		return
 	}
 
-	$languageOptions = $displayLanguages.Keys
+	$languageOptions = @($displayLanguages.Keys)
 	$defaultLanguageName = Get-ConfigSetting -Path 'DefaultDisplayLanguage'
 	$targetLanguageName = ""
 
@@ -51,7 +59,7 @@ function Set-DisplayLanguage {
 			return
 		}
 	}
- else {
+	else {
 		$resolveParams = @{
 			OptionList               = $languageOptions
 			MenuTitle                = "[Available Display Languages]"
@@ -69,39 +77,78 @@ function Set-DisplayLanguage {
 		}
 	}
 
-	$targetLanguage = $displayLanguages[$targetLanguageName]
+	$targetLanguage = [string]$displayLanguages[$targetLanguageName]
+	if ([string]::IsNullOrWhiteSpace($targetLanguage)) {
+		Write-LogError "Display Language [$targetLanguageName] not found in configuration!"
+		return
+	}
 
 	Write-LogTitle "Setting Windows Display Language to [$targetLanguage]"
 
-	$currentLanguageList = Get-WinUserLanguageList
-
-	if ($currentLanguageList[0].LanguageTag -eq $targetLanguage) {
-		Write-LogWarning "Display language already set to [$targetLanguageName]!"
+	foreach ($commandName in @('Get-InstalledLanguage', 'Get-WinUILanguageOverride', 'Set-WinUILanguageOverride')) {
+		if (-not (Get-Command -Name $commandName -ErrorAction SilentlyContinue)) {
+			Write-LogError "$commandName is not available on this system - leaving display language as-is!"
+			return
+		}
 	}
-	else {
-		try {
-			if (-not ($currentLanguageList | Where-Object { $_.LanguageTag -eq $targetLanguage })) {
-				Write-LogWarning "Language [$targetLanguageName] is not installed. Adding it to the list!"
-				$currentLanguageList.Add($targetLanguage)
-			}
 
-			$languageObject = $currentLanguageList | Where-Object { $_.LanguageTag -eq $targetLanguage }
-			$currentLanguageList.Remove($languageObject)
-			$currentLanguageList.Insert(0, $languageObject)
-
-			Set-WinUserLanguageList -LanguageList $currentLanguageList -Force -WarningAction SilentlyContinue
-
-			$verifyLanguageList = Get-WinUserLanguageList
-			if ($verifyLanguageList[0].LanguageTag -eq $targetLanguage) {
-				Write-LogSuccess "Display language successfully set to [$targetLanguageName]!"
-				Write-LogWarning "You must sign out and back in for this change to take full effect!"
-			}
-			else {
-				Write-LogError "Display language was attempted to be set but verification failed!"
-			}
+	# The layout set owns the language list; a display language outside it is worth a word.
+	$layoutSetName = Get-ConfigSetting -Path 'DefaultKeyboardLayoutSet'
+	if (-not [string]::IsNullOrWhiteSpace($layoutSetName) -and (Test-ConfigValue (Get-ConfigSetting -Path 'KeyboardLayoutSets'))) {
+		$plan = Resolve-LanguageListPlan -LayoutSet $layoutSetName
+		if ($plan -and -not (@($plan.Languages | ForEach-Object { [string]$_.LanguageTag }) -contains $targetLanguage)) {
+			Write-LogWarning "Display language [$targetLanguage] is not a language of the layout set [$layoutSetName] - Windows may add it to the language list, and Set-KeyboardLayouts removes it again"
 		}
-		catch {
-			Write-LogError "An error occurred while setting display language: $($_.Exception.Message)"
+	}
+
+	try {
+		$installedLanguage = @(foreach ($installedEntry in (Get-InstalledLanguage)) { $installedEntry }) | Where-Object { [string]$_.LanguageId -eq $targetLanguage -and -not [string]::IsNullOrWhiteSpace([string]$_.LanguagePacks) -and [string]$_.LanguagePacks -ne 'None' } | Select-Object -First 1
+		$currentOverride = Get-WinUILanguageOverride
+		$currentOverrideName = if ($currentOverride) { [string]$currentOverride.Name } else { "" }
+
+		if ($installedLanguage -and $currentOverrideName -eq $targetLanguage) {
+			Write-LogWarning "Display language already set to [$targetLanguageName]!"
+			return
 		}
+
+		if (-not $installedLanguage) {
+			if (-not (Get-Command -Name 'Install-Language' -ErrorAction SilentlyContinue)) {
+				Write-LogError "Install-Language is not available on this system - cannot install the [$targetLanguage] language pack, leaving display language as-is!"
+				return
+			}
+
+			Test-AdminPrivileges
+
+			Write-LogStep " Installing the [$targetLanguage] language pack (this can take a while)..."
+			try {
+				Install-LanguagePack -Language $targetLanguage
+			}
+			catch {
+				Write-LogError "Could not install the [$targetLanguage] language pack: $($_.Exception.Message)"
+				return
+			}
+
+			$installedLanguage = @(foreach ($installedEntry in (Get-InstalledLanguage)) { $installedEntry }) | Where-Object { [string]$_.LanguageId -eq $targetLanguage -and -not [string]::IsNullOrWhiteSpace([string]$_.LanguagePacks) -and [string]$_.LanguagePacks -ne 'None' } | Select-Object -First 1
+			if (-not $installedLanguage) {
+				Write-LogError "The [$targetLanguage] language pack is still not installed after the install - leaving display language as-is!"
+				return
+			}
+			Write-LogSuccess "Language pack [$targetLanguage] installed"
+		}
+
+		Set-WinUILanguageOverride -Language $targetLanguage
+
+		$verifyOverride = Get-WinUILanguageOverride
+		$verifyOverrideName = if ($verifyOverride) { [string]$verifyOverride.Name } else { "" }
+		if ($verifyOverrideName -eq $targetLanguage) {
+			Write-LogSuccess "Display language successfully set to [$targetLanguageName]!"
+			Write-LogWarning "You must sign out and back in for this change to take full effect!"
+		}
+		else {
+			Write-LogError "Display language was attempted to be set but verification failed!"
+		}
+	}
+	catch {
+		Write-LogError "An error occurred while setting display language: $($_.Exception.Message)"
 	}
 }

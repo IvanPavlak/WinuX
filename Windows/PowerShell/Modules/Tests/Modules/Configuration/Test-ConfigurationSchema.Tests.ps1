@@ -452,4 +452,47 @@ Describe "Test-ConfigurationSchema" {
 			{ Test-ConfigurationSchema -Configuration $script:StartupConfig -Strict } | Should -Throw
 		}
 	}
+
+	Context "language sections" {
+		BeforeEach {
+			$script:LanguageConfig = @{
+				ValidMachineTypes      = @('PC')
+				HostnameToMachineType  = @{ 'PC1' = 'PC' }
+				DefaultMachineType     = 'PC'
+				LaptopChassisTypes     = @('9')
+				BasePaths              = @{ Dev = 'C:\Dev' }
+				PathTemplates          = @{ Root = '{Dev}'; Projects = @{ Self = @{ Root = '{RepoRoot}' } }; SymbolicLinks = @{ } }
+				GitConfig              = @{ UserName = 'ExampleUser'; UserEmail = 'x@y.z'; WingetPackageId = 'Git.Git' }
+				BrowserGroups          = @(@{ Work = @('https://example.com') })
+				RepositoryGroups       = @(@{ Private = @(@{ Name = 'WinuX'; UrlPath = 'Universal.GitHub.Private.WinuX'; LocalPath = 'Projects.Self.Root' }) })
+				Locales                = @(
+					@{ 'German' = @{ Code = 'de-DE'; GeoId = 94; Formats = @{ ShortDate = 'dd.MM.yyyy'; LongDate = 'dddd, d. MMMM yyyy'; ShortTime = 'HH:mm'; LongTime = 'HH:mm:ss' } } }
+					@{ 'English (US)' = @{ Code = 'en-US'; GeoId = 244 } }
+				)
+				SystemLanguageSettings = @{ WelcomeScreen = $true; NewUser = $false }
+			}
+		}
+
+		It "accepts Formats with the four pattern keys and SystemLanguageSettings of two booleans" {
+			Test-ConfigurationSchema -Configuration $script:LanguageConfig
+
+			Should -Invoke Write-Warning -Times 0
+		}
+
+		It "reports <Case> and throws under -Strict" -TestCases @(
+			@{ Case = "Formats that is not a hashtable"; Change = { param($c) $c.Locales[0].German.Formats = 'dd.MM.yyyy' } }
+			@{ Case = "an unknown Formats key"; Change = { param($c) $c.Locales[0].German.Formats.MediumDate = 'd.M.yyyy' } }
+			@{ Case = "SystemLanguageSettings that is not a hashtable"; Change = { param($c) $c.SystemLanguageSettings = $true } }
+			@{ Case = "an unknown SystemLanguageSettings key"; Change = { param($c) $c.SystemLanguageSettings.Everyone = $true } }
+			@{ Case = "a SystemLanguageSettings value that is not a boolean"; Change = { param($c) $c.SystemLanguageSettings.NewUser = 'yes' } }
+		) {
+			param($Case, $Change)
+			& $Change $script:LanguageConfig
+
+			Test-ConfigurationSchema -Configuration $script:LanguageConfig
+			Should -Invoke Write-Warning -Times 1 -Exactly
+
+			{ Test-ConfigurationSchema -Configuration $script:LanguageConfig -Strict } | Should -Throw
+		}
+	}
 }

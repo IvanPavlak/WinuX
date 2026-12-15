@@ -118,9 +118,10 @@ decisions behind them, and where the values go. Each module's `README.md` indexe
 | `AiMarketplaces`                                   | `Deploy-AiMarketplaces`, `Resolve-AiPluginConfigs` (`PluginConfigs` with the `MachinePluginConfigs` rows of the machine type merged over it); writes `extraKnownMarketplaces` and `pluginConfigs` of `~\.claude\settings.json` through `Set-ClaudeSettingsKey` and each marketplace's `Env` variables into its `env` block through `Set-ClaudeSettingsEnv`, then adds the marketplaces and installs the plugins through the Claude Code CLI |
 | `AiMcpServers`                                     | `Deploy-AiMcpServers`; adds the servers to Claude Code through `claude mcp add --scope user` (reading `mcpServers` of `~\.claude.json`) and writes their `[mcp_servers.<name>]` tables into Codex's `config.toml`; `Machine` scopes go through `Test-MachineTypeScope` |
 | `AutoEnvironmentVariables`, `AutoPathAdditions`, `BasePaths` | `Set-EnvironmentVariables`                   |
-| `Locales`, `DefaultLocale`                         | `Set-Locale`                                       |
+| `Locales` (with `Formats`), `DefaultLocale`        | `Set-Locale`                                       |
 | `DisplayLanguages`, `DefaultDisplayLanguage`       | `Set-DisplayLanguage`                              |
-| `KeyboardLayouts`, `KeyboardLayoutSets`, `DefaultKeyboardLayoutSet` | `Set-KeyboardLayouts`                 |
+| `KeyboardLayouts`, `KeyboardLayoutSets`, `DefaultKeyboardLayoutSet` | `Set-KeyboardLayouts` (via `Resolve-LanguageListPlan` and `Get-LanguageListDrift`); `DefaultKeyboardLayoutSet` also `Set-DisplayLanguage` (a warning) and `Copy-LanguageSettingsToSystem` (the drift check) |
+| `SystemLanguageSettings`                           | `Copy-LanguageSettingsToSystem` (the opt-in `SystemLanguageSettings` Bootstrap step) |
 | `AutoElevate`                                      | `Test-AdminPrivileges`                             |
 
 ---
@@ -195,7 +196,8 @@ Phase 3 (System Config):         Set-CustomExecutionPolicy → Enable-DeveloperM
                                  → Enable-ClassicContextMenu (opt-in via BootstrapConfig.Steps.ClassicContextMenu)
                                  → Set-PowerPlan → Set-PowerButtonActions → Set-AutoLock
                                  → Set-WindowsUpdate → Set-SystemTheme
-                                 → Set-Locale → Set-DisplayLanguage → Set-KeyboardLayouts
+                                 → Set-KeyboardLayouts → Set-Locale → Set-DisplayLanguage
+                                 → Copy-LanguageSettingsToSystem (opt-in via BootstrapConfig.Steps.SystemLanguageSettings)
                                  → Display-SystemLanguageSettings → Configure-NerdFont
                                  → Install-PowerShellModules → Set-SpecialFolders
                                  → Restart-Explorer → Configure-WSL (config-gated: Steps.WSL)

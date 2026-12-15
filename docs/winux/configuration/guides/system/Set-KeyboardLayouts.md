@@ -11,7 +11,7 @@ Configures keyboard layouts from predefined layout sets read from `KeyboardLayou
 | --- | ---- | -------------- | ---------------- |
 | [`DefaultKeyboardLayoutSet`](../../configuration-reference.md#keyboard-layouts) | string | empty string | Which named set from `KeyboardLayoutSets` pressing Enter selects in the menu `Set-KeyboardLayouts` shows when called with no argument, and the one `Bootstrap` passes as `-LayoutSet`. Ships empty, so Enter selects nothing usable - pick from the menu or pass `-LayoutSet`. |
 | [`KeyboardLayouts`](../../configuration-reference.md#keyboard-layouts) | hashtable of friendly name to 8-digit keyboard layout id (KLID) | `@{}` (empty) | The individual keyboard layouts available to `KeyboardLayoutSets`. Empty makes `Set-KeyboardLayouts` warn and no-op. |
-| [`KeyboardLayoutSets`](../../configuration-reference.md#keyboard-layouts) | ordered list of sets (one single-key hashtable each, set name to array of layout names) | `@()` (empty) | Named combinations of `KeyboardLayouts` entries. `Set-KeyboardLayouts` applies one set at a time; order is the order Windows cycles them. |
+| [`KeyboardLayoutSets`](../../configuration-reference.md#keyboard-layouts) | ordered list of sets (one single-key hashtable each, set name to array of layout names) | `@()` (empty) | Named combinations of `KeyboardLayouts` entries. `Set-KeyboardLayouts` applies one set at a time as the whole user language list: the set's languages in order, each with exactly the set's layouts; languages outside the set are removed and the first layout becomes the default keyboard. |
 
 ## Decisions
 
@@ -24,7 +24,7 @@ Configures keyboard layouts from predefined layout sets read from `KeyboardLayou
     - Default: Empty - `Set-KeyboardLayouts` no-ops.
     - More detail: [`KeyboardLayouts`](../../configuration-reference.md#keyboard-layouts)
 3. Which layout combinations do you want to switch between?
-    - Options: One `@{ SetName = @(...) }` entry per set, each an ordered array of `KeyboardLayouts` keys. The first layout's language becomes the primary language. The menu lists the sets in the order written.
+    - Options: One `@{ SetName = @(...) }` entry per set, each an ordered array of `KeyboardLayouts` keys. The first layout becomes the default keyboard and its language the first of the list; a language not in the set is removed from the list, so add a layout of every language you want to keep (the display language included). The menu lists the sets in the order written.
     - Default: Empty - `Set-KeyboardLayouts` warns and no-ops.
     - More detail: [`KeyboardLayoutSets`](../../configuration-reference.md#keyboard-layouts)
 
@@ -89,7 +89,10 @@ $global:Configuration.DefaultKeyboardLayoutSet
 $global:Configuration.KeyboardLayouts
 $global:Configuration.KeyboardLayoutSets
 Display-SystemLanguageSettings
+Get-LanguageListDrift -Plan (Resolve-LanguageListPlan -LayoutSet $global:Configuration.DefaultKeyboardLayoutSet)
 ```
+
+The last line prints nothing when the live language list matches the default set.
 
 If a value reads back as empty, the two usual causes are a parse error in `Configuration.local.psd1` (run `Test-ConfigurationSchema`) and a key placed at the wrong nesting level.
 

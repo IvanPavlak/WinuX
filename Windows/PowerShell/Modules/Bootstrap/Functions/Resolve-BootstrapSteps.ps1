@@ -17,7 +17,9 @@ function Resolve-BootstrapSteps {
 		they run: MicrosoftActivationScripts, Win11Debloat, RepositoryUpdate
 		(clones and pulls every repository the machine's scope names),
 		DeveloperMode, ClassicContextMenu (overrides Explorer's context menu classes
-		for the current user and restarts Explorer), NuGetConfig (prompts for a GitHub PAT), NpmConfig
+		for the current user and restarts Explorer), SystemLanguageSettings (copies the user's
+		language, keyboard and format settings to the sign-in screen and new users with
+		Copy-LanguageSettingsToSystem; needs administrator privileges), NuGetConfig (prompts for a GitHub PAT), NpmConfig
 		(prompts for a GitHub PAT for the npm registries), UpgradeAll
 		(upgrades every package already on the machine, not just WinuX's own),
 		AiArtifacts (machine-global AI skills, mods, rules, prompts and agents
@@ -79,9 +81,10 @@ function Resolve-BootstrapSteps {
 		AutoLock                   = $true
 		WindowsUpdate              = $true
 		SystemTheme                = $true
+		KeyboardLayouts            = $true
 		Locale                     = $true
 		DisplayLanguage            = $true
-		KeyboardLayouts            = $true
+		SystemLanguageSettings     = $false
 		NerdFont                   = $true
 		PowerShellModules          = $true
 		SpecialFolders             = $true

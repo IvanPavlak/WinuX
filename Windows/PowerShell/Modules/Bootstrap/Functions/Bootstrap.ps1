@@ -12,8 +12,8 @@ function Bootstrap {
 		no-op on their own when their configuration section is empty, so an enabled step on
 		the empty base config applies nothing. Opt-in steps that act the moment they run
 		default off: MicrosoftActivationScripts, Win11Debloat, RepositoryUpdate, DeveloperMode,
-		ClassicContextMenu, NuGetConfig, NpmConfig, UpgradeAll, AiArtifacts, AiMarketplaces, AiMcpServers, ObsidianCli,
-		VSCodeProfiles, LockedStartLayout.
+		ClassicContextMenu, SystemLanguageSettings, NuGetConfig, NpmConfig, UpgradeAll, AiArtifacts, AiMarketplaces,
+		AiMcpServers, ObsidianCli, VSCodeProfiles, LockedStartLayout.
 
 		Execution sequence:
 		0. Test-ConfigurationSchema, which reports missing keys and every deprecated configuration
@@ -24,7 +24,8 @@ function Bootstrap {
 		   (opt-in via Steps.RepositoryUpdate) - which groups it pulls is governed by
 		   BootstrapConfig.RepositoryUpdateScope
 		3. Execution policy, Developer Mode, classic context menu, power plan, power button actions
-		4. System theme, locale, display language, keyboard layouts
+		4. System theme, keyboard layouts, locale, display language, the sign-in screen copy of the
+		   language settings (opt-in via Steps.SystemLanguageSettings)
 		5. Nerd Font, PowerShell modules, special folder redirections
 		6. WSL configuration (Steps.WSL)
 		7. WinGet, Scoop, and Chocolatey - install package managers then apps from CSVs
@@ -187,9 +188,14 @@ function Bootstrap {
 
 		if ($steps.SystemTheme) { Set-SystemTheme -Auto -KeepTerminalOpen } else { Write-LogWarning "System theme skipped (BootstrapConfig.Steps.SystemTheme)" }
 
+		# Each language setting has its own Windows mechanism, so no two steps write the same thing.
+		# The keyboard step is the one language list write and runs first, so nothing it may reset
+		# (the culture's formats, the display language override) is set before it. The sign-in
+		# screen copy comes last and copies what the three steps before it left.
+		if ($steps.KeyboardLayouts) { Set-KeyboardLayouts -LayoutSet (Get-ConfigSetting -Path 'DefaultKeyboardLayoutSet') } else { Write-LogWarning "Keyboard layouts skipped (BootstrapConfig.Steps.KeyboardLayouts)" }
 		if ($steps.Locale) { Set-Locale -Locale (Get-ConfigSetting -Path 'DefaultLocale') } else { Write-LogWarning "Locale skipped (BootstrapConfig.Steps.Locale)" }
 		if ($steps.DisplayLanguage) { Set-DisplayLanguage -Language (Get-ConfigSetting -Path 'DefaultDisplayLanguage') } else { Write-LogWarning "Display language skipped (BootstrapConfig.Steps.DisplayLanguage)" }
-		if ($steps.KeyboardLayouts) { Set-KeyboardLayouts -Layout (Get-ConfigSetting -Path 'DefaultKeyboardLayoutSet') } else { Write-LogWarning "Keyboard layouts skipped (BootstrapConfig.Steps.KeyboardLayouts)" }
+		if ($steps.SystemLanguageSettings) { Copy-LanguageSettingsToSystem } else { Write-LogWarning "Sign-in screen language settings skipped - opt in via BootstrapConfig.Steps.SystemLanguageSettings" }
 		Display-SystemLanguageSettings
 
 		if ($steps.NerdFont) { Configure-NerdFont -FontName (Get-ConfigSetting -Path 'DefaultNerdFont') } else { Write-LogWarning "Nerd Font skipped (BootstrapConfig.Steps.NerdFont)" }

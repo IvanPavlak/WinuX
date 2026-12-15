@@ -160,7 +160,7 @@ Order matters. Machine type and base paths gate everything downstream: a wrong `
 | 1 | [bootstrap](guides/bootstrap/README.md) | Machine detection, `BasePaths`, `PathTemplates`, step toggles. Everything else resolves through these |
 | 2 | [git](guides/git/README.md) | Identity and repository groups. Short, and needed before repositories exist on disk |
 | 3 | [application](guides/application/README.md) | App lists, browsers, editors. The first module whose results are visible |
-| 4 | [system](guides/system/README.md) | The machine itself: theme, wallpaper, taskbar, locale, keyboard, power, WSL, symbolic links. The widest surface |
+| 4 | [system](guides/system/README.md) | The machine itself: theme, wallpaper, taskbar, locale and formats, keyboard, display language, sign-in screen language, power, WSL, symbolic links. The widest surface |
 | 5 | [workflow](guides/workflow/README.md) | Projects and workspaces, which reference the paths and apps configured above |
 | 6 | [window](guides/window/README.md) | Layouts and zones. Depends on knowing which workspaces exist |
 | 7 | [helper](guides/helper/README.md) | Spinners, colours, translation defaults. Mostly cosmetic |
@@ -178,7 +178,7 @@ Order matters. Machine type and base paths gate everything downstream: a wrong `
 | [git](guides/git/README.md) | Git identity and package, repository groups |
 | [helper](guides/helper/README.md) | Loading spinners, console colours, translation defaults, project and step resolution, the function reference tooling |
 | [logging](guides/logging/README.md) | Console verbosity, per-level colours, file logging, log retention |
-| [system](guides/system/README.md) | Theme and wallpaper, taskbar, locale and keyboard, power, environment variables, Wake-on-LAN, WSL provisioning, symbolic links, special folders |
+| [system](guides/system/README.md) | Theme and wallpaper, taskbar, locale and formats, keyboard and display language (the keyboard set is the whole language list, so the display language belongs in it), the sign-in screen copy of the language settings, power, environment variables, Wake-on-LAN, WSL provisioning, symbolic links, special folders |
 | [tests](guides/tests/README.md) | Nothing. The test runner is configuration-free |
 | [window](guides/window/README.md) | FancyZones layout numbers and zone names, per-machine layout overrides, reset defaults, window sizing and snap inset |
 | [workflow](guides/workflow/README.md) | Workspaces and their action lists, projects and their action lists, terminal tabs, Docker stacks and cleanup actions |

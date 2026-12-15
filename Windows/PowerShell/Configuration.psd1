@@ -87,6 +87,7 @@
 # → GitConfig                           : Install-Git
 # → Locales, DisplayLanguages           : Set-Locale, Set-DisplayLanguage
 # → KeyboardLayouts                     : Set-KeyboardLayouts
+# → SystemLanguageSettings              : Copy-LanguageSettingsToSystem
 # → NerdFonts, DefaultNerdFont          : Configure-NerdFont
 # → ExplorerOptions                     : Set-ExplorerOptions
 # → VisualEffects                       : Set-VisualEffects
@@ -1248,7 +1249,8 @@
 	# BOOTSTRAP STEPS (in order):
 	# - Update-Repositories (clone/pull all configured repositories)
 	# - Set-CustomExecutionPolicy, Enable-DeveloperMode, Enable-ClassicContextMenu
-	# - Set-SystemTheme, Set-Locale, Set-DisplayLanguage, Set-KeyboardLayouts
+	# - Set-SystemTheme, Set-KeyboardLayouts, Set-Locale, Set-DisplayLanguage,
+	#   Copy-LanguageSettingsToSystem (opt-in)
 	# - Configure-NerdFont, Install-PowerShellModules
 	# - Set-SpecialFolders, Restart-Explorer
 	# - Configure-WSL, Install package managers and apps
@@ -1295,8 +1297,9 @@
 		# config an enabled step applies nothing. Steps that act the moment they
 		# run have no empty state to detect and default OFF - opt in here:
 		# MicrosoftActivationScripts, Win11Debloat, DeveloperMode, ClassicContextMenu (overrides
-		# Explorer's context menu classes for the current user and restarts Explorer), NuGetConfig
-		# (prompts for a GitHub PAT), NpmConfig (prompts for a GitHub PAT), UpgradeAll (upgrades every package already
+		# Explorer's context menu classes for the current user and restarts Explorer),
+		# SystemLanguageSettings (copies the user's language settings to the sign-in screen and new
+		# users), NuGetConfig (prompts for a GitHub PAT), NpmConfig (prompts for a GitHub PAT), UpgradeAll (upgrades every package already
 		# on the machine, not just WinuX's own), AiArtifacts (machine-global AI skills,
 		# mods, rules, prompts and agents), AiMarketplaces
 		# (Claude Code plugin marketplaces in the user settings and `claude plugin install`), AiMcpServers
@@ -1322,9 +1325,14 @@
 		# - AutoLock                   : Set-AutoLock -Auto
 		# - WindowsUpdate              : Set-WindowsUpdate -Auto
 		# - SystemTheme                : Set-SystemTheme -Auto (theme + wallpapers)
+		# - KeyboardLayouts            : Set-KeyboardLayouts -LayoutSet <DefaultKeyboardLayoutSet>
+		#                                (the one language list write, so it runs first)
 		# - Locale                     : Set-Locale
 		# - DisplayLanguage            : Set-DisplayLanguage
-		# - KeyboardLayouts            : Set-KeyboardLayouts
+		# - SystemLanguageSettings     : Copy-LanguageSettingsToSystem (OFF by default - copies the
+		#                                user's display language, keyboards and formats to the
+		#                                sign-in screen and new users as SystemLanguageSettings says;
+		#                                needs administrator privileges)
 		# - NerdFont                   : Configure-NerdFont
 		# - PowerShellModules          : Install-PowerShellModules
 		# - SpecialFolders             : Set-SpecialFolders
@@ -1510,11 +1518,20 @@
 	# Locale & Language Settings
 	# ==========================================================================
 	# Regional settings for language, locale, and keyboard layouts.
-	# Used by Set-Locale, Set-DisplayLanguage, and Set-KeyboardLayouts.
+	# Used by Set-Locale, Set-DisplayLanguage, Set-KeyboardLayouts and Copy-LanguageSettingsToSystem.
+	# Each setting has its own owner, so no two functions write the same thing:
+	# - KeyboardLayoutSets / KeyboardLayouts: Set-KeyboardLayouts owns the user language list (exactly
+	#   the set's languages, in order) and the default keyboard (the set's first layout).
+	# - DisplayLanguages: Set-DisplayLanguage sets the display language override, installing the
+	#   language pack when it is missing; it never touches the language list.
+	# - Locales: Set-Locale sets the culture (Code), the home location (GeoId) and the optional
+	#   date and time Formats. Formats keys are ShortDate, LongDate, ShortTime and LongTime
+	#   (written to sShortDate, sLongDate, sShortTime and sTimeFormat under
+	#   HKCU:\Control Panel\International); leave a key out to keep the culture's own pattern.
 	#
 	# Example:
 	#   Locales = @(
-	#       @{ "German" = @{ Code = "de-DE"; GeoId = 94 } }
+	#       @{ "German" = @{ Code = "de-DE"; GeoId = 94; Formats = @{ ShortDate = "dd.MM.yyyy"; LongTime = "HH:mm:ss" } } }
 	#       @{ "English (US)" = @{ Code = "en-US"; GeoId = 244 } }
 	#   )
 	#   DefaultLocale = "German"
@@ -1546,6 +1563,19 @@
 	DisplayLanguages              = @{}
 
 	DefaultDisplayLanguage        = ""
+
+	# Copies the user's display language, keyboards and formats to the sign-in screen and to new
+	# user accounts (consumed by Copy-LanguageSettingsToSystem, the opt-in Bootstrap step
+	# SystemLanguageSettings). Only read when that step runs or the function is called, so the
+	# step switch is the off switch; once it is on, both copies happen:
+	# - WelcomeScreen: the sign-in screen and system accounts get the current user's settings
+	# - NewUser      : accounts created afterwards start with them
+	# The copy is skipped with a warning while the language list still differs from
+	# DefaultKeyboardLayoutSet.
+	SystemLanguageSettings        = @{
+		WelcomeScreen = $true
+		NewUser       = $true
+	}
 
 	# ==========================================================================
 	# Font Configuration
