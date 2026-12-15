@@ -262,6 +262,14 @@ if (-not $result.Success) {
 }
 ```
 
+## [ConvertTo-BrowserTab](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/ConvertTo-BrowserTab.ps1)
+
+- **Description:** Turns the tab items read from a browser window into its tab list, page tab widgets removed. The decision half of [Get-BrowserTab](#get-browsertab), kept apart from the UI Automation reads so it can be tested with plain objects. Each record is one tab item found in the window, in tree order. A record whose `RuntimeId` is listed in `-PageTabId` is a tab widget of a web page (a `role="tab"` element inside a page document), not a browser tab, and is dropped; so is an empty record. The rest are numbered from 0 in order, and a tab whose parent is a `Group` is marked `InTabGroup` (browser tab groups nest their tabs one level deeper). Returns one object per browser tab: `Index`, `Name`, `IsSelected`, `InTabGroup` and `Element`, the same shape [Select-BrowserTab](#select-browsertab) and [Move-BrowserTab](#move-browsertab) work with.
+- **Parameters:** -TabRecord (objects with `Name`, `RuntimeId`, `IsSelected`, `ParentControlType` and `Element`), -PageTabId (RuntimeIds of the tab items inside a page document)
+- **Usage:** `ConvertTo-BrowserTab -TabRecord $records -PageTabId $pageIds`
+
+**See also:** [Get-BrowserTab](#get-browsertab)
+
 ## [ConvertTo-InternalDesktopIndex](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/ConvertTo-InternalDesktopIndex.ps1)
 
 - **Description:** Converts a 1-based layout desktop number (Desktop 1, 2, 3...) to the 0-based index used by the VirtualDesktop module, applying the workspace desktop offset via `(DesktopNumber - 1) + DesktopOffset`. Centralizes the conversion so `Snap-AllWindows`, `Confirm-WorkspaceWindowPositions`, and `Apply-FancyZones` all map desktop numbers identically and honor the offset consistently, removing a class of off-by-one races. Returns the resulting 0-based index.
@@ -523,6 +531,14 @@ $freshState = Get-AppliedFancyZonesState -Force
 ```
 
 **See also:** [Test-FancyZonesLayoutApplied](window.md#test-fancyzoneslayoutapplied)
+
+## [Get-BrowserTab](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-BrowserTab.ps1)
+
+- **Description:** Reads a browser window's own tabs, in tab strip order, through UI Automation. Returns one object per tab: its zero-based `Index`, its `Name` (the page title the tab shows, without the browser's window-title suffix), whether it `IsSelected`, whether it sits `InTabGroup` (a browser tab group nests its tabs one level deeper), and the UI Automation `Element` that [Select-BrowserTab](#select-browsertab) acts on. Web pages expose their own `role="tab"` widgets as tab items too, so only the browser's tab strip is read: the first Tab element of the window, which in Firefox and Chromium browsers is the browser's own strip and comes before the page. When that element sits inside a page document, or holds no tabs, the whole window is searched instead and every tab item inside a page document is excluded. Neither way needs browser-specific automation ids, and the first avoids walking the page, which is most of the tree. The UI Automation reads only collect plain records of each tab item; dropping the page widgets, numbering the tabs and marking tab group members is [ConvertTo-BrowserTab](#convertto-browsertab)'s part. Browsers build their accessibility tree lazily, per window, so right after an idle period a search can return no tabs: each read first walks the window's top-level children in the raw view (which makes the browser build the tree), then searches, retrying until `-TimeoutMilliseconds` has passed. An empty result means the tab strip could not be read, never that the window has no tabs. Used by [Move-BrowserTab](#move-browsertab) and [Refresh-BrowserTabs](helper.md#refresh-browsertabs).
+- **Parameters:** -WindowHandle, -TimeoutMilliseconds (default: 1000; 0 reads once)
+- **Usage:** `Get-BrowserTab -WindowHandle $window.Handle | Select-Object Index, Name, IsSelected`, `Get-BrowserTab -WindowHandle $handle -TimeoutMilliseconds 0`
+
+**See also:** [Select-BrowserTab](#select-browsertab), [Move-BrowserTab](#move-browsertab), [ConvertTo-BrowserTab](#convertto-browsertab)
 
 ## [Get-CachedFancyZonesLayouts](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-CachedFancyZonesLayouts.ps1)
 
@@ -1311,6 +1327,14 @@ $merged.Applied   # MyProject
 
 **See also:** [Set-WorkspaceWindowLayout](#set-workspacewindowlayout), [Validate-Layout](#validate-layout), [Visualize-Layouts](#visualize-layouts), [Resolve-WorkspaceActions](workflow.md#resolve-workspaceactions), [Configure a Window Layout](../configuration/guides/window/configure-window-layout.md)
 
+## [Move-BrowserTab](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Move-BrowserTab.ps1)
+
+- **Description:** Moves a browser tab to another position of its window's tab strip. Selects the tab at `-FromIndex` ([Select-BrowserTab](#select-browsertab)), then moves it one position at a time with Ctrl+Shift+PgUp or Ctrl+Shift+PgDn (sent through [Send-KeyStroke](#send-keystroke)), the tab-move shortcut Firefox, Chrome and Edge share. Before every keystroke the window's foreground focus is confirmed ([Confirm-WindowForeground](#confirm-windowforeground)), so a key never lands in another application; after every keystroke the tab strip is read again ([Get-BrowserTab](#get-browsertab)) to confirm the tab moved. The move stops and returns `$false` when an index is out of range, focus cannot be confirmed, or a keystroke did not move the tab (a pinned tab or a tab group edge blocks it), so a blocked move never loops. Modifier keys are released afterwards ([Reset-KeyboardModifiers](#reset-keyboardmodifiers)). Returns `$true` when the tab ended at `-ToIndex`.
+- **Parameters:** -WindowHandle, -FromIndex, -ToIndex
+- **Usage:** `Move-BrowserTab -WindowHandle $handle -FromIndex 2 -ToIndex 0`
+
+**See also:** [Get-BrowserTab](#get-browsertab), [Select-BrowserTab](#select-browsertab)
+
 ## [Move-StableWindowEarly](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Move-StableWindowEarly.ps1)
 
 - **Description:** Moves a window that just became stable to its layout entry's virtual desktop while the rest of the workspace is still loading - the `-OnWindowStable` callback of `Wait-ForWorkspaceWindows` as a named function, driven by the state object from `New-WorkspaceLayoutPipelineState` (its `Claims` and `DesktopOffset`). Desktop relocation is the slowest part of a layout pass, so it overlaps with the windows still loading instead of waiting until every one is ready. The move is skipped when the entry has no `DesktopNumber` and when the window is not this open's to claim (`Pipeline.Claims.TestClaimable`): a preserved alongside workspace's window, an existing window in alongside mode, or a window a per-desktop pass has already placed and snapped - every browser entry matches every browser window by process until the titles resolve, and one such match once carried a snapped VS Code window off to the browser's desktop. A failing move is swallowed; the pass after the wait moves the window again.
@@ -1824,6 +1848,14 @@ if (-not $resolved.Monitor) {
 
 **See also:** [Get-CurrentLayout](window.md), [Set-WorkspaceWindowLayout](window.md), [Add-PositionedWindow](window.md)
 
+## [Select-BrowserTab](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Select-BrowserTab.ps1)
+
+- **Description:** Makes a browser tab the active tab of its window, through UI Automation. Selects a tab returned by [Get-BrowserTab](#get-browsertab) through its selection pattern and waits up to `-TimeoutMilliseconds` for the tab to report itself selected. No keystroke is sent and the window does not need to be in the foreground, so the selection can never land in another application. Returns `$true` once the tab reports itself selected, otherwise `$false`. Used by [Move-BrowserTab](#move-browsertab) and [Refresh-BrowserTabs](helper.md#refresh-browsertabs).
+- **Parameters:** -Tab (a [Get-BrowserTab](#get-browsertab) object), -TimeoutMilliseconds (default: 500)
+- **Usage:** `$tabs = @(Get-BrowserTab -WindowHandle $handle); Select-BrowserTab -Tab $tabs[0]`
+
+**See also:** [Get-BrowserTab](#get-browsertab)
+
 ## [Send-FancyZonesLayoutShortcut](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Send-FancyZonesLayoutShortcut.ps1)
 
 - **Description:** Sends the FancyZones quick-layout shortcut `Win+Ctrl+Alt+[Number]` for the monitor at a given rectangle, on the active virtual desktop: moves the cursor to the monitor's center (FancyZones targets the monitor under the cursor), gives the desktop window the foreground so no application swallows the chord, and injects the keys through the batched `SendInput` helper in `WindowNative.cs`, with the `CursorSettleMs`, `FocusSettleMs` and `KeyboardShortcutMs` delays from `Get-WindowModuleDelays` between the steps. `Apply-FancyZones` uses it for every monitor/desktop pair of its shortcut pass and for the single probe shortcut that confirms FancyZones reloaded `applied-layouts.json`. It sends real input and must never be called from a test.
@@ -1837,6 +1869,14 @@ if (-not $resolved.Monitor) {
 | `-MonitorY`      | int  | Top edge of the monitor in virtual-screen pixels.                  |
 | `-MonitorWidth`  | int  | Width of the monitor in pixels.                                    |
 | `-MonitorHeight` | int  | Height of the monitor in pixels.                                   |
+
+## [Send-KeyStroke](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Send-KeyStroke.ps1)
+
+- **Description:** Sends a keystroke to the foreground window and waits until it is processed. Loads System.Windows.Forms ([Ensure-WindowsFormsLoaded](#ensure-windowsformsloaded)) and sends the keys with `SendKeys.SendWait`, which returns once the foreground window has processed them. The key goes to whatever window has focus. With `-WindowHandle` it confirms that window is in front first ([Confirm-WindowForeground](#confirm-windowforeground)), sends nothing when it is not, and returns whether the key was sent; without it, the caller confirms the target. A function of its own so that callers which send keys, [Move-BrowserTab](#move-browsertab) and [Refresh-BrowserTabs](helper.md#refresh-browsertabs), can be tested with the keystroke mocked. It sends real input and must never be called from a test.
+- **Parameters:** -KeySequence (SendKeys notation, for example `^+{PGUP}` for Ctrl+Shift+PgUp), -WindowHandle (optional: the window the key is meant for, confirmed in front before the key goes out)
+- **Usage:** `if (-not (Send-KeyStroke -KeySequence '^+r' -WindowHandle $handle)) { return }`, `if (Confirm-WindowForeground -WindowHandle $handle) { Send-KeyStroke -KeySequence '^+{PGUP}' }`
+
+**See also:** [Move-BrowserTab](#move-browsertab), [Confirm-WindowForeground](#confirm-windowforeground)
 
 ## [Set-StackedWindowOrder](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Set-StackedWindowOrder.ps1)
 

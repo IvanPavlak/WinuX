@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-15
+
+### Added
+
+- **Window module: browser tabs read and moved through UI Automation.** `Get-BrowserTab` reads a browser window's own tabs in tab strip order (name, selection, tab group membership), leaving out the tab widgets of web pages; `Select-BrowserTab` makes a tab active without a keystroke or focus change; `Move-BrowserTab` moves a tab with Ctrl+Shift+PgUp/PgDn, confirming focus before and the move after every keystroke; `ConvertTo-BrowserTab` is the decision half of `Get-BrowserTab` (page tab widgets dropped, tabs numbered, tab group members marked), testable with plain objects; `Send-KeyStroke` sends a keystroke to the foreground window and waits until it is processed (with `-WindowHandle`, only once that window is confirmed in front), the one place `Move-BrowserTab` and `Refresh-BrowserTabs` send keys through.
+
+### Changed
+
+- `Refresh-BrowserTabs` reads and selects tabs through `Get-BrowserTab` and `Select-BrowserTab` instead of its own copies of that code, and confirms its window is in front (bringing it back when needed) before every key it sends instead of once per window, stopping on a window it cannot bring back and naming it in a warning.
+
 ## [3.17.1] - 2026-12-15
 
 ### Fixed
@@ -2218,7 +2228,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.1...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.18.0...HEAD
+[3.18.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.1...winux/v3.18.0
 [3.17.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.0...winux/v3.17.1
 [3.17.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.16.0...winux/v3.17.0
 [3.16.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.2...winux/v3.16.0
