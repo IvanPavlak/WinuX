@@ -7,12 +7,20 @@ function Set-KeyboardLayouts {
 		Reads layout sets from `KeyboardLayoutSets` in Configuration.psd1 (e.g. "Gaming", "Development").
 		Each set is a named, ordered list of layout names, each mapped to its keyboard layout id
 		through `KeyboardLayouts`.
-		When called with a layout set name, installs all layouts in that set.
+		When called with a layout set name, applies that set.
 		When called without arguments, shows an interactive menu of available layout sets; Enter
 		selects `DefaultKeyboardLayoutSet`.
-		Skips when the set is already active unless -Override is given. Applies the layouts through
-		Set-WinUserLanguageList (the first layout's language becomes primary, input methods of other
-		languages are removed) and rewrites HKCU:\Keyboard Layout\Preload for legacy applications.
+
+		Resolves the set with Resolve-LanguageListPlan and compares it with the live list through
+		Get-LanguageListDrift. No drift and no -Override means the set is already configured and
+		nothing is written. Otherwise it builds a new user language list holding exactly the
+		set's languages and input methods, in order (languages outside the set are removed),
+		applies it with one Set-WinUserLanguageList call, sets the default input method override
+		to the set's first layout, and rewrites HKCU:\Keyboard Layout\Preload for legacy
+		applications. The display language override is read before the list write and restored
+		when the write cleared it, so switching layout sets never changes the interface language.
+		The drift is read again afterwards: success is logged only when none is left, otherwise
+		an error lists what still differs.
 
 	.PARAMETER LayoutSet
 		Name of the layout set to install (e.g. "Gaming"). Omit to show the interactive menu.
@@ -60,7 +68,7 @@ function Set-KeyboardLayouts {
 			return
 		}
 	}
- else {
+	else {
 		$resolveParams = @{
 			OptionList               = $layoutSetOptions
 			MenuTitle                = "[Available Keyboard Layout Sets]"
@@ -78,148 +86,108 @@ function Set-KeyboardLayouts {
 		}
 	}
 
-	$targetLayoutNames = Get-OrderedEntry $layoutSets $targetSetName
-	if (-not $targetLayoutNames) {
-		Write-LogError "Error: Layout set [$targetSetName] not found in configuration."
+	if ([string]::IsNullOrWhiteSpace($targetSetName)) {
+		Write-LogError "Error: No layout set selected and DefaultKeyboardLayoutSet is empty."
 		return
 	}
 
-	$targetLayoutCodes = $targetLayoutNames | ForEach-Object { $allLayouts[$_] }
+	$plan = Resolve-LanguageListPlan -LayoutSet $targetSetName
+	if (-not $plan) {
+		return
+	}
 
-	Write-LogTitle "Setting Keyboard Layouts to [$($targetLayoutNames -join ', ')]" -BlankLineAfter
+	Write-LogTitle "Setting Keyboard Layouts to the [$targetSetName] set" -BlankLineAfter
 
-	# Detect current layouts from the actual Windows input system (not the legacy registry)
-	$currentLayoutCodes = @()
-	foreach ($lang in (Get-WinUserLanguageList)) {
-		foreach ($tip in $lang.InputMethodTips) {
-			$parts = $tip -split ':'
-			if ($parts.Count -ge 2) {
-				$currentLayoutCodes += $parts[1]
+	try {
+		$drift = @(Get-LanguageListDrift -Plan $plan)
+
+		if ($drift.Count -eq 0 -and -not $Override) {
+			Write-LogWarning "Keyboard layouts already configured to the '$targetSetName' set" -NoLeadingNewline
+			return
+		}
+
+		if ($drift.Count -gt 0) {
+			Write-LogStep " The language list differs from the set:" -NoLeadingNewline
+			Write-LogList $drift
+		}
+
+		# The list write may clear the display language override; read it first so it can be restored.
+		$uiLanguageOverride = Get-WinUILanguageOverride
+		$uiLanguageName = if ($uiLanguageOverride) { [string]$uiLanguageOverride.Name } else { "" }
+
+		# One new list, holding exactly the set's languages and input methods in order. Each entry
+		# comes from New-WinUserLanguageList, so the list never has to be constructed by type.
+		$languageList = $null
+		foreach ($plannedLanguage in $plan.Languages) {
+			$created = New-WinUserLanguageList -Language $plannedLanguage.LanguageTag
+			if ($null -eq $languageList) {
+				$languageList = $created
+				$entry = @($languageList)[0]
+			}
+			else {
+				$entry = @($created)[0]
+				$languageList.Add($entry)
+			}
+
+			$entry.InputMethodTips.Clear()
+			foreach ($tip in $plannedLanguage.InputMethodTips) {
+				$entry.InputMethodTips.Add($tip)
 			}
 		}
-	}
 
-	$isAlreadyConfigured = $false
-	$currentJoined = ($currentLayoutCodes -join ',')
-	$targetJoined = ($targetLayoutCodes -join ',')
-	if ($currentJoined -eq $targetJoined) {
-		$isAlreadyConfigured = $true
-	}
+		Write-LogStep " Applying new keyboard layout configuration..."
+		Set-WinUserLanguageList -LanguageList $languageList -Force -WarningAction SilentlyContinue
 
-	if ($isAlreadyConfigured -and -not $Override) {
-		Write-LogWarning "Keyboard layouts already configured to the '$targetSetName' set" -NoLeadingNewline
-	}
- else {
-		try {
-			# Build input method tip map: LanguageTag -> InputMethodTips
-			$tipMap = [ordered]@{}
-			foreach ($layoutCode in $targetLayoutCodes) {
-				$lcidHex = $layoutCode.Substring(4)
-				$lcid = [int]"0x$lcidHex"
-				$culture = [System.Globalization.CultureInfo]::GetCultureInfo($lcid)
-				$langTag = $culture.Name
-				$inputMethodTip = "${lcidHex}:${layoutCode}"
+		Set-WinDefaultInputMethodOverride -InputTip $plan.DefaultInputMethodTip
 
-				if (-not $tipMap.Contains($langTag)) {
-					$tipMap[$langTag] = @()
-				}
-				$tipMap[$langTag] += $inputMethodTip
-			}
+		# Also update the Preload registry for legacy application compatibility
+		$preloadPath = "HKCU:\Keyboard Layout\Preload"
+		if (-not (Test-Path $preloadPath)) {
+			New-Item -Path $preloadPath -Force | Out-Null
+		}
 
-			# Update the existing language list to set input methods
-			$langList = Get-WinUserLanguageList
-
-			foreach ($entry in $tipMap.GetEnumerator()) {
-				$existingLang = $langList | Where-Object { $_.LanguageTag -eq $entry.Key }
-				if ($existingLang) {
-					$existingLang.InputMethodTips.Clear()
-					foreach ($tip in $entry.Value) {
-						$existingLang.InputMethodTips.Add($tip)
-					}
-				}
-				else {
-					$langList.Add($entry.Key)
-					$addedLang = $langList[$langList.Count - 1]
-					$addedLang.InputMethodTips.Clear()
-					foreach ($tip in $entry.Value) {
-						$addedLang.InputMethodTips.Add($tip)
-					}
-				}
-			}
-
-			# Remove stale input methods from languages not in the target set
-			foreach ($lang in $langList) {
-				if (-not $tipMap.Contains($lang.LanguageTag) -and $lang.InputMethodTips.Count -gt 0) {
-					$lang.InputMethodTips.Clear()
-				}
-			}
-
-			# Reorder language list so the first target layout's language comes first
-			$orderedTags = @()
-			foreach ($layoutCode in $targetLayoutCodes) {
-				$lcidHex = $layoutCode.Substring(4)
-				$lcid = [int]"0x$lcidHex"
-				$culture = [System.Globalization.CultureInfo]::GetCultureInfo($lcid)
-				if ($orderedTags -notcontains $culture.Name) {
-					$orderedTags += $culture.Name
-				}
-			}
-
-			$reorderedList = New-Object System.Collections.Generic.List[Microsoft.InternationalSettings.Commands.WinUserLanguage]
-			foreach ($tag in $orderedTags) {
-				$match = $langList | Where-Object { $_.LanguageTag -eq $tag }
-				if ($match) { $reorderedList.Add($match) }
-			}
-			# Append any remaining languages not in the target set
-			foreach ($lang in $langList) {
-				if ($orderedTags -notcontains $lang.LanguageTag) {
-					$reorderedList.Add($lang)
-				}
-			}
-			$langList = $reorderedList
-
-			Write-LogStep " Applying new keyboard layout configuration..."
-			Set-WinUserLanguageList $langList -Force
-
-			# Also update the Preload registry for legacy application compatibility
-			$preloadPath = "HKCU:\Keyboard Layout\Preload"
-			if (-not (Test-Path $preloadPath)) {
-				New-Item -Path $preloadPath -Force | Out-Null
-			}
-
-			$existingPreload = Get-ItemProperty -Path $preloadPath -ErrorAction SilentlyContinue
+		$existingPreload = Get-ItemProperty -Path $preloadPath -ErrorAction SilentlyContinue
+		if ($existingPreload) {
 			$existingPreload.PSObject.Properties |
 				Where-Object { $_.Name -match '^\d+$' } |
 				ForEach-Object {
 					Remove-ItemProperty -Path $preloadPath -Name $_.Name -Force
 				}
-
-			for ($i = 0; $i -lt $targetLayoutCodes.Count; $i++) {
-				$regName = ($i + 1).ToString()
-				$regValue = $targetLayoutCodes[$i]
-				Set-ItemProperty -Path $preloadPath -Name $regName -Value $regValue -Force
-			}
-
-			# Verify configuration from the actual Windows input system
-			$verifiedLangs = Get-WinUserLanguageList
-			Write-LogTitle "Final Configuration" -BlankLineAfter
-			$layoutIndex = 1
-			foreach ($lang in $verifiedLangs) {
-				foreach ($tip in $lang.InputMethodTips) {
-					$parts = $tip -split ':'
-					$layoutCode = if ($parts.Count -ge 2) { $parts[1] } else { $tip }
-					$layoutName = ($allLayouts.GetEnumerator() | Where-Object { $_.Value -eq $layoutCode }).Name
-					if (-not $layoutName) { $layoutName = "Unknown" }
-					Write-LogStep " ${layoutIndex}: $layoutCode ($layoutName)" -NoLeadingNewline
-					$layoutIndex++
-				}
-			}
-
-			Write-LogSuccess "Keyboard layouts configured successfully!"
-			Write-LogWarning "You may need to log off and back on for changes to take effect"
 		}
-		catch {
-			Write-LogError "An error occurred while configuring keyboard layouts: $_"
+
+		for ($i = 0; $i -lt $plan.Preload.Count; $i++) {
+			Set-ItemProperty -Path $preloadPath -Name ($i + 1).ToString() -Value $plan.Preload[$i] -Force
 		}
+
+		if (-not [string]::IsNullOrWhiteSpace($uiLanguageName)) {
+			$overrideAfter = Get-WinUILanguageOverride
+			$overrideAfterName = if ($overrideAfter) { [string]$overrideAfter.Name } else { "" }
+			if ($overrideAfterName -ne $uiLanguageName) {
+				Set-WinUILanguageOverride -Language $uiLanguageName
+				Write-LogWarning "The language list write changed the display language override - restored [$uiLanguageName]"
+			}
+		}
+
+		Write-LogTitle "Final Configuration" -BlankLineAfter
+		$layoutIndex = 1
+		foreach ($layoutCode in $plan.Preload) {
+			$layoutName = ($allLayouts.GetEnumerator() | Where-Object { [string]$_.Value -eq $layoutCode } | Select-Object -First 1).Name
+			if (-not $layoutName) { $layoutName = "Unknown" }
+			Write-LogStep " ${layoutIndex}: $layoutCode ($layoutName)" -NoLeadingNewline
+			$layoutIndex++
+		}
+
+		$driftLeft = @(Get-LanguageListDrift -Plan $plan)
+		if ($driftLeft.Count -gt 0) {
+			Write-LogError "Keyboard layouts were applied, but the language list still differs from the '$targetSetName' set:"
+			Write-LogList $driftLeft
+			return
+		}
+
+		Write-LogSuccess "Keyboard layouts configured successfully!"
+		Write-LogWarning "You may need to log off and back on for changes to take effect"
+	}
+	catch {
+		Write-LogError "An error occurred while configuring keyboard layouts: $_"
 	}
 }

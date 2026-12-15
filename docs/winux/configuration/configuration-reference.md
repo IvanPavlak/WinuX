@@ -1042,13 +1042,15 @@ SystemTheme = @{
 **Keys:**
 
 - `Locales` - [Ordered section](#ordered-sections): `@( @{ German = @{ Code = "de-DE"; GeoId = 94 } } ... )`, offered in the order written
-- `DisplayLanguages` - Hashtable keyed by language name → language code
+- `Locales.<Name>.Formats` - Optional hashtable of date and time patterns, e.g. `Formats = @{ ShortDate = "dd.MM.yyyy"; LongTime = "HH:mm:ss" }`. Keys: `ShortDate`, `LongDate`, `ShortTime`, `LongTime`, written by `Set-Locale` to `sShortDate`, `sLongDate`, `sShortTime` and `sTimeFormat` under `HKCU:\Control Panel\International` after the culture is set. A key left out keeps the culture's own pattern; `Test-ConfigurationSchema` reports any other key.
+- `DisplayLanguages` - Hashtable keyed by language name → language code. `Set-DisplayLanguage` sets it as the display language override and installs its language pack when it is missing
 - `DefaultLocale` / `DefaultDisplayLanguage` - Select which named entry Bootstrap applies (also the Enter default in the interactive menu)
+- `SystemLanguageSettings` - Hashtable of two booleans, `WelcomeScreen` (the sign-in screen and system accounts) and `NewUser` (accounts created afterwards). `Copy-LanguageSettingsToSystem` passes them to `Copy-UserInternationalSettingsToSystem` when the opt-in Bootstrap step `SystemLanguageSettings` runs. The base ships both `$true`, so the step switch is the only off switch; the copy is skipped with a warning while the language list differs from `DefaultKeyboardLayoutSet`.
 
-**Consumer functions:** `Set-Locale`, `Set-DisplayLanguage`
+**Consumer functions:** `Set-Locale`, `Set-DisplayLanguage`, `Copy-LanguageSettingsToSystem`
 
-The base ships all four empty; both consumers warn and leave the system language settings as-is
-until you set them in `Configuration.local.psd1`.
+The base ships the locale and display language keys empty; both consumers warn and leave the system language settings as-is
+until you set them in `Configuration.local.psd1`. Each setting has its own Windows mechanism, so no two functions write the same thing: the language list and default keyboard belong to `Set-KeyboardLayouts`, the display language override to `Set-DisplayLanguage`, the culture, home location and formats to `Set-Locale`.
 
 ### Keyboard Layouts
 
@@ -1058,10 +1060,10 @@ combinations as an [ordered section](#ordered-sections)
 (`@( @{ "German-US" = @("German", "US") } ... )`, offered in the order written) and
 `DefaultKeyboardLayoutSet` selects the set to apply
 
-**Consumer function:** `Set-KeyboardLayouts`
+**Consumer functions:** `Set-KeyboardLayouts`, `Resolve-LanguageListPlan` (and through it `Set-DisplayLanguage` and `Copy-LanguageSettingsToSystem`, which compare against `DefaultKeyboardLayoutSet`)
 
 The base ships these empty; `Set-KeyboardLayouts` warns and leaves the layouts as-is until you set
-them in `Configuration.local.psd1`.
+them in `Configuration.local.psd1`. A set is the whole user language list: its languages in order, each with exactly the set's layouts; languages outside the set are removed, and the set's first layout becomes the default keyboard.
 
 ### Power Plans
 
@@ -1392,6 +1394,7 @@ Anything other than the three valid values is reported as unknown rather than si
   run default OFF and are opted into here: `MicrosoftActivationScripts`, `Win11Debloat`,
   `DeveloperMode`, `ClassicContextMenu` (`Enable-ClassicContextMenu` overrides Explorer's context menu
   classes for the current user and restarts Explorer, so right click opens the classic menu on Windows 11),
+  `SystemLanguageSettings` (`Copy-LanguageSettingsToSystem` copies the user's display language, keyboards and formats to the sign-in screen and new users as [`SystemLanguageSettings`](#locale--language) says; needs administrator privileges),
   `NuGetConfig` (prompts for a GitHub PAT), `NpmConfig` (prompts for a GitHub
   PAT and writes it into the user npmrc for [`NpmRegistries`](#npm-configuration)), `UpgradeAll` (`Upgrade-All` runs
   `winget upgrade --all` and its Scoop/Chocolatey equivalents, so it upgrades every package

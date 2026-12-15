@@ -48,9 +48,10 @@ the [Configuration Reference](configuration-reference.md).
 | Section                    | Purpose                          | Consumer Function               |
 | -------------------------- | -------------------------------- | ------------------------------- |
 | `GitConfig`                | Git username, email, package ID  | `Install-Git`                   |
-| `Locales`                  | Regional settings (de-DE, en-US) | `Set-Locale`                    |
+| `Locales`                  | Regional settings (de-DE, en-US) and optional date and time `Formats` | `Set-Locale`                    |
 | `DisplayLanguages`         | UI language settings             | `Set-DisplayLanguage`           |
 | `KeyboardLayouts`          | Keyboard layout codes            | `Set-KeyboardLayouts`           |
+| `SystemLanguageSettings`   | Sign-in screen and new-user copy of the language settings | `Copy-LanguageSettingsToSystem` |
 | `NerdFonts`                | Font configurations              | `Configure-NerdFont`            |
 | `ExplorerOptions`          | Windows Explorer settings        | `Set-ExplorerOptions`           |
 | `VisualEffects`            | Visual effects (Performance tab) | `Set-VisualEffects`             |

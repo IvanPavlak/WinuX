@@ -39,6 +39,9 @@ BeforeAll {
 	. "$BootstrapFunctionsPath\Set-StartupTasks.ps1"
 	# The login items step, on by default; unmocked it would write to the real Run key.
 	. "$BootstrapFunctionsPath\Set-LoginItems.ps1"
+	# The opt-in sign-in screen copy of the language settings; dot-sourced so it exists to Mock
+	# even in sessions whose imported System module predates the export.
+	. "$ModuleRoot\System\Functions\Copy-LanguageSettingsToSystem.ps1"
 }
 
 AfterAll {
@@ -81,9 +84,11 @@ Describe "Bootstrap" {
 		Mock Set-AutoLock { }
 		Mock Set-WindowsUpdate { }
 		Mock Set-SystemTheme { param([switch]$Auto, [switch]$KeepTerminalOpen) }
-		Mock Set-Locale { }
-		Mock Set-DisplayLanguage { }
-		Mock Set-KeyboardLayouts { }
+		$script:LanguageSteps = [System.Collections.Generic.List[string]]::new()
+		Mock Set-Locale { $script:LanguageSteps.Add("Locale") }
+		Mock Set-DisplayLanguage { $script:LanguageSteps.Add("DisplayLanguage") }
+		Mock Set-KeyboardLayouts { $script:LanguageSteps.Add("KeyboardLayouts") }
+		Mock Copy-LanguageSettingsToSystem { $script:LanguageSteps.Add("SystemLanguageSettings") }
 		Mock Display-SystemLanguageSettings { }
 		Mock Configure-NerdFont { }
 		Mock Install-PowerShellModules { }
@@ -452,6 +457,27 @@ Describe "Bootstrap" {
 		Should -Invoke Configure-WSL -Times 1 -Exactly
 		Should -Invoke Initialize-WSLEnvironment -Times 1 -Exactly
 		Should -Invoke Configure-WSLSSH -Times 1 -Exactly
+	}
+
+	It "runs the language steps keyboard first, passing the default layout set as -LayoutSet" {
+		$global:MachineType = 'Laptop'
+		$global:Configuration.BootstrapConfig = @{ Steps = @{ SystemLanguageSettings = $true } }
+
+		Bootstrap
+
+		($script:LanguageSteps -join ',') | Should -Be "KeyboardLayouts,Locale,DisplayLanguage,SystemLanguageSettings"
+		Should -Invoke Set-KeyboardLayouts -Times 1 -Exactly -ParameterFilter { $LayoutSet -eq 'US' }
+		Should -Invoke Set-Locale -Times 1 -Exactly -ParameterFilter { $Locale -eq 'en-US' }
+		Should -Invoke Set-DisplayLanguage -Times 1 -Exactly -ParameterFilter { $Language -eq 'en-US' }
+	}
+
+	It "keeps the sign-in screen copy of the language settings off by default and says so" {
+		$global:MachineType = 'Laptop'
+
+		Bootstrap
+
+		Should -Invoke Copy-LanguageSettingsToSystem -Times 0
+		Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -like "*BootstrapConfig.Steps.SystemLanguageSettings*" }
 	}
 
 	It "runs the fork-defined personal steps via Invoke-PersonalSteps" {

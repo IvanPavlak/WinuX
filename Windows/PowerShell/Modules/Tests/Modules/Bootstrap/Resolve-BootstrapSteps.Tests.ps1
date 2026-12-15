@@ -25,17 +25,17 @@ Describe "Resolve-BootstrapSteps" {
 	}
 
 	Context "Built-in defaults" {
-		It "Should default every step on except the ten opt-in steps" {
+		It "Should default every step on except the opt-in steps" {
 			$states = Resolve-BootstrapSteps
 
 			foreach ($name in @(
 					"RenameMachine", "ExecutionPolicy", "PowerPlan", "PowerButtonActions", "AutoLock", "WindowsUpdate", "SystemTheme",
-					"Locale", "DisplayLanguage", "KeyboardLayouts", "NerdFont", "PowerShellModules",
+					"KeyboardLayouts", "Locale", "DisplayLanguage", "NerdFont", "PowerShellModules",
 					"SpecialFolders", "WSL", "WinGetApps", "ScoopApps", "ChocolateyApps",
 					"DotnetEf", "EnvironmentVariables", "CondaEnvironments", "Taskbar", "SymbolicLinks", "StartupTasks", "LoginItems")) {
 				$states[$name] | Should -BeTrue -Because "step [$name] defaults to on"
 			}
-			foreach ($name in @("MicrosoftActivationScripts", "Win11Debloat", "RepositoryUpdate", "DeveloperMode", "ClassicContextMenu", "NuGetConfig", "NpmConfig", "UpgradeAll", "AiArtifacts", "AiMarketplaces", "AiMcpServers", "AiProfileInit", "ObsidianCli", "VSCodeProfiles", "LockedStartLayout")) {
+			foreach ($name in @("MicrosoftActivationScripts", "Win11Debloat", "RepositoryUpdate", "DeveloperMode", "ClassicContextMenu", "SystemLanguageSettings", "NuGetConfig", "NpmConfig", "UpgradeAll", "AiArtifacts", "AiMarketplaces", "AiMcpServers", "AiProfileInit", "ObsidianCli", "VSCodeProfiles", "LockedStartLayout")) {
 				$states[$name] | Should -BeFalse -Because "step [$name] is opt-in"
 			}
 		}
@@ -74,7 +74,7 @@ Describe "Resolve-BootstrapSteps" {
 		It "Should list the steps in Bootstrap execution order" {
 			$states = Resolve-BootstrapSteps
 
-			@($states.Keys) -join "," | Should -Be "RenameMachine,MicrosoftActivationScripts,Win11Debloat,RepositoryUpdate,ExecutionPolicy,DeveloperMode,ClassicContextMenu,PowerPlan,PowerButtonActions,AutoLock,WindowsUpdate,SystemTheme,Locale,DisplayLanguage,KeyboardLayouts,NerdFont,PowerShellModules,SpecialFolders,WSL,WinGetApps,ScoopApps,ChocolateyApps,UpgradeAll,DotnetEf,EnvironmentVariables,CondaEnvironments,NuGetConfig,NpmConfig,Taskbar,SymbolicLinks,StartupTasks,LoginItems,AiArtifacts,AiMarketplaces,AiMcpServers,AiProfileInit,ObsidianCli,VSCodeProfiles,LockedStartLayout"
+			@($states.Keys) -join "," | Should -Be "RenameMachine,MicrosoftActivationScripts,Win11Debloat,RepositoryUpdate,ExecutionPolicy,DeveloperMode,ClassicContextMenu,PowerPlan,PowerButtonActions,AutoLock,WindowsUpdate,SystemTheme,KeyboardLayouts,Locale,DisplayLanguage,SystemLanguageSettings,NerdFont,PowerShellModules,SpecialFolders,WSL,WinGetApps,ScoopApps,ChocolateyApps,UpgradeAll,DotnetEf,EnvironmentVariables,CondaEnvironments,NuGetConfig,NpmConfig,Taskbar,SymbolicLinks,StartupTasks,LoginItems,AiArtifacts,AiMarketplaces,AiMcpServers,AiProfileInit,ObsidianCli,VSCodeProfiles,LockedStartLayout"
 		}
 
 		It "Should return the defaults when Configuration itself is null" {

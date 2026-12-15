@@ -1,5 +1,5 @@
 {
-  "Version": "3.16.0",
+  "Version": "3.17.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -812,6 +812,10 @@
           "Aliases": []
         }
       }
+    },
+    "Copy-LanguageSettingsToSystem": {
+      "Module": "System",
+      "Parameters": {}
     },
     "Countdown": {
       "Module": "Helper",
@@ -1984,6 +1988,15 @@
       "Module": "System",
       "Parameters": {}
     },
+    "Get-LanguageListDrift": {
+      "Module": "System",
+      "Parameters": {
+        "Plan": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Get-LayoutDefinition": {
       "Module": "Window",
       "Parameters": {
@@ -3092,6 +3105,19 @@
     "Install-Git": {
       "Module": "Git",
       "Parameters": {}
+    },
+    "Install-LanguagePack": {
+      "Module": "System",
+      "Parameters": {
+        "Language": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "TimeoutSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Install-PowerShellModules": {
       "Module": "Application",
@@ -5275,6 +5301,15 @@
         },
         "Skip": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Resolve-LanguageListPlan": {
+      "Module": "System",
+      "Parameters": {
+        "LayoutSet": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -8740,6 +8775,9 @@
     "Startup.Conditions",
     "Startup.FailureReport",
     "Startup.Tasks",
+    "SystemLanguageSettings",
+    "SystemLanguageSettings.NewUser",
+    "SystemLanguageSettings.WelcomeScreen",
     "SystemTheme",
     "SystemTheme.Steps",
     "TaskbarConfiguration",

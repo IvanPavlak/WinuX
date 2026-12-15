@@ -23,6 +23,10 @@ function Test-ConfigurationSchema {
 		because Import-PowerShellDataFile loses key order and its menu would be sorted
 		rather than following the file.
 
+		It checks the language sections: the optional Formats block of a Locales entry must be a
+		hashtable holding only ShortDate, LongDate, ShortTime and LongTime, and
+		SystemLanguageSettings a hashtable of the booleans WelcomeScreen and NewUser.
+
 		It also validates workspace templates: WorkspaceTemplates must be a hashtable of templates
 		that each carry Actions, and every templated WorkspaceActions entry must expand cleanly
 		through Resolve-WorkspaceTemplate - an unknown template, a variable without a value, an
@@ -169,6 +173,45 @@ function Test-ConfigurationSchema {
 		$badEntries = @($value | Where-Object { $_ -isnot [System.Collections.IDictionary] -or $_.Count -ne 1 })
 		if ($badEntries.Count -gt 0) {
 			$failures.Add("$section has $($badEntries.Count) entr(y/ies) that are not single-key hashtables - each entry is @{ Name = <entry> }")
+		}
+	}
+
+	# Locale formats: an optional Formats hashtable per Locales entry, holding only the four
+	# pattern keys Set-Locale writes.
+	$formatKeys = @('ShortDate', 'LongDate', 'ShortTime', 'LongTime')
+	foreach ($localeItem in @($Configuration['Locales'])) {
+		if (-not ($localeItem -is [System.Collections.IDictionary])) { continue }
+		foreach ($localeName in $localeItem.Keys) {
+			$localeEntry = $localeItem[$localeName]
+			if (-not ($localeEntry -is [System.Collections.IDictionary]) -or -not $localeEntry.Contains('Formats')) { continue }
+			$localeFormats = $localeEntry['Formats']
+			if (-not ($localeFormats -is [System.Collections.IDictionary])) {
+				$failures.Add("Locales.$localeName.Formats must be a hashtable, e.g. @{ ShortDate = `"dd.MM.yyyy`"; LongTime = `"HH:mm:ss`" }")
+				continue
+			}
+			foreach ($formatKey in $localeFormats.Keys) {
+				if ($formatKeys -notcontains [string]$formatKey) {
+					$failures.Add("Locales.$localeName.Formats has the key [$formatKey] - expected ShortDate, LongDate, ShortTime or LongTime")
+				}
+			}
+		}
+	}
+
+	# Sign-in screen copy of the language settings: two booleans.
+	$systemLanguageSettings = $Configuration['SystemLanguageSettings']
+	if ($null -ne $systemLanguageSettings) {
+		if (-not ($systemLanguageSettings -is [System.Collections.IDictionary])) {
+			$failures.Add("SystemLanguageSettings must be a hashtable, e.g. @{ WelcomeScreen = `$true; NewUser = `$true }")
+		}
+		else {
+			foreach ($settingName in $systemLanguageSettings.Keys) {
+				if (@('WelcomeScreen', 'NewUser') -notcontains [string]$settingName) {
+					$failures.Add("SystemLanguageSettings has the key [$settingName] - expected WelcomeScreen or NewUser")
+				}
+				elseif (-not ($systemLanguageSettings[$settingName] -is [bool])) {
+					$failures.Add("SystemLanguageSettings.$settingName must be `$true or `$false")
+				}
+			}
 		}
 	}
 

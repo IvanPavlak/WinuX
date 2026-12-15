@@ -1,6 +1,6 @@
 # Display-SystemLanguageSettings
 
-Displays the current system language, locale, and culture settings.
+Displays the current display language, default keyboard, language list, locale, culture, formats and home location.
 
 ## Configuration Keys
 

@@ -98,7 +98,7 @@ function Set-WindowsUpdate {
 	$source = "Parameter"
 	if ($Auto) {
 		$MachineType = DetermineMachineType
-		Write-LogStep " Machine type => [$MachineType]" -NoLeadingNewline
+		Write-LogStep " Machine type => [$MachineType]"
 
 		$windowsUpdate = Get-ConfigSetting -Path 'WindowsUpdate'
 		$machineConfig = $null

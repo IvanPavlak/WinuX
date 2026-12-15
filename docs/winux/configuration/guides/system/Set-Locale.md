@@ -1,6 +1,6 @@
 # Set-Locale
 
-Sets the system locale (user culture and home location).
+Sets the user culture, home location and optional date and time formats (the system locale itself is not changed).
 
 > [!NOTE]
 > Every value on this page belongs in `Configuration.local.psd1`, never in the base `Configuration.psd1`. The base file is upstream's, it ships empty-by-default, and it is deep-merged with your local file at load time by `Load-PathConfiguration`. See [Fork Model](../../../contributing/fork-model.md).
@@ -10,7 +10,8 @@ Sets the system locale (user culture and home location).
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`DefaultLocale`](../../configuration-reference.md#locale--language) | string | empty string | The `Locales` name that pressing Enter selects in the menu `Set-Locale` shows when called with no argument, and the one `Bootstrap` passes as `-Locale`. Ships empty, so Enter selects nothing usable - pick from the menu or pass `-Locale`. |
-| [`Locales`](../../configuration-reference.md#locale--language) | ordered list of locales (one single-key hashtable each, name to `@{ Code; GeoId }`) | `@()` (empty) | The locales `Set-Locale` can apply: `Code` is the culture name passed to `Set-Culture`, `GeoId` the home location passed to `Set-WinHomeLocation`. Empty makes `Set-Locale` warn and no-op. |
+| [`Locales`](../../configuration-reference.md#locale--language) | ordered list of locales (one single-key hashtable each, name to `@{ Code; GeoId; Formats }`) | `@()` (empty) | The locales `Set-Locale` can apply: `Code` is the culture name passed to `Set-Culture`, `GeoId` the home location passed to `Set-WinHomeLocation`. Empty makes `Set-Locale` warn and no-op. |
+| [`Locales.<Name>.Formats`](../../configuration-reference.md#locale--language) | optional hashtable of `ShortDate`, `LongDate`, `ShortTime`, `LongTime` patterns | absent | Date and time patterns written over the culture's own, to `sShortDate`, `sLongDate`, `sShortTime` and `sTimeFormat` under `HKCU:\Control Panel\International`. A key left out keeps the culture's pattern. |
 
 ## Decisions
 
@@ -21,6 +22,10 @@ Sets the system locale (user culture and home location).
 2. Which locales should be available?
     - Options: One `@{ Name = @{ Code = "<culture>"; GeoId = <id> } }` entry per locale, e.g. `@{ "English (US)" = @{ Code = "en-US"; GeoId = 244 } }`. The menu lists them in the order written.
     - Default: Empty - `Set-Locale` no-ops.
+    - More detail: [`Locales`](../../configuration-reference.md#locale--language)
+3. Should any date or time pattern differ from the culture's own?
+    - Options: A `Formats = @{ ... }` block on the locale with any of `ShortDate`, `LongDate`, `ShortTime`, `LongTime`, using .NET date and time pattern letters, e.g. `ShortDate = "dd.MM.yyyy"` for leading zeros, `LongTime = "HH:mm:ss"` for a 24-hour clock. Patterns are case-sensitive (`MM` is the month, `mm` the minute).
+    - Default: No block - the culture's own patterns stay.
     - More detail: [`Locales`](../../configuration-reference.md#locale--language)
 
 ## Where to Put Values
@@ -34,7 +39,8 @@ All of it goes in `Configuration.local.psd1`, at the repository's `Windows/Power
 
 1. Set `DefaultLocale`
 2. Set `Locales`
-3. Reload and confirm the merge landed
+3. Add `Formats` to a locale
+4. Reload and confirm the merge landed
 
 ## Step 1: Set `DefaultLocale`
 
@@ -54,7 +60,17 @@ Locales = @(
 )
 ```
 
-## Step 3: Reload and confirm the merge landed
+## Step 3: Add `Formats` to a locale
+
+Optional. Only the keys present are written, after the culture (which resets them), and they are checked again on every run.
+
+```powershell
+Locales = @(
+    @{ "German" = @{ Code = "de-DE"; GeoId = 94; Formats = @{ ShortDate = "dd.MM.yyyy"; LongTime = "HH:mm:ss" } } }
+)
+```
+
+## Step 4: Reload and confirm the merge landed
 
 Reload the profile, then read the merged value back. `$global:Configuration` after a reload is the ground truth - if what you set is not there, the local file did not parse or the key is nested one level away from where you put it.
 
@@ -74,6 +90,7 @@ $global:Configuration.Locales
 Display-SystemLanguageSettings
 Get-Culture
 Get-WinHomeLocation
+Get-ItemProperty "HKCU:\Control Panel\International" | Select-Object sShortDate, sLongDate, sShortTime, sTimeFormat
 ```
 
 If a value reads back as empty, the two usual causes are a parse error in `Configuration.local.psd1` (run `Test-ConfigurationSchema`) and a key placed at the wrong nesting level.
@@ -85,8 +102,9 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 ```powershell
 # Configuration.local.psd1
 @{
-    DefaultLocale = "English (US)"
+    DefaultLocale = "German"
     Locales = @(
+        @{ "German" = @{ Code = "de-DE"; GeoId = 94; Formats = @{ ShortDate = "dd.MM.yyyy"; LongTime = "HH:mm:ss" } } }
         @{ "English (US)" = @{ Code = "en-US"; GeoId = 244 } }
     )
 }

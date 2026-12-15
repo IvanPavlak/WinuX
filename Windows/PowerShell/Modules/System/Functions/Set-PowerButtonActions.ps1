@@ -133,7 +133,7 @@ function Set-PowerButtonActions {
 
 	if ($Auto) {
 		$MachineType = DetermineMachineType
-		Write-LogStep " Machine type => [$MachineType]" -NoLeadingNewline
+		Write-LogStep " Machine type => [$MachineType]"
 
 		$powerButtonActions = Get-ConfigSetting -Path 'PowerButtonActions'
 		$machineConfig = if (Test-ConfigValue $powerButtonActions) { $powerButtonActions[$MachineType] } else { $null }

@@ -8,6 +8,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-15
+
+### Added
+
+- **`Copy-LanguageSettingsToSystem` copies the user's display language, keyboards and formats to the sign-in screen and to new user accounts, as the new `SystemLanguageSettings` section says.** `WelcomeScreen` and `NewUser` are passed to `Copy-UserInternationalSettingsToSystem`; the base ships both `$true`. Bootstrap runs it as the new opt-in step `SystemLanguageSettings` (off by default, needs administrator privileges), after the keyboard, locale and display language steps. The copy is skipped with a warning while the language list still differs from `DefaultKeyboardLayoutSet`.
+- **A `Locales` entry takes an optional `Formats` block** (`ShortDate`, `LongDate`, `ShortTime`, `LongTime`), which `Set-Locale` writes to `sShortDate`, `sLongDate`, `sShortTime` and `sTimeFormat` under `HKCU:\Control Panel\International` after the culture, and checks again on every run. Only the keys present are written. `Test-ConfigurationSchema` reports any other key, and a `SystemLanguageSettings` that is not two booleans.
+- `Resolve-LanguageListPlan` resolves a keyboard layout set into the language list it stands for (languages in order, their input methods, the default keyboard, the `Preload` order), without touching the machine, and `Get-LanguageListDrift` lists every difference between the live list and that plan, one line each.
+- `Install-LanguagePack` installs a Windows language pack by running `Install-Language` in Windows PowerShell, with a time limit (`-TimeoutSeconds`, default 3600). A packaged (Store or MSIX) PowerShell 7 is refused by the language installer with "Access is denied" even when elevated; Windows PowerShell is not.
+
+### Changed
+
+- **`Set-KeyboardLayouts` owns the language list: it holds exactly the set's languages, in order, and the set's first layout is the default keyboard.** No drift from the set means "already configured" and nothing is written; otherwise one new list is applied with a single `Set-WinUserLanguageList` call, the default input method override is set, and `Preload` is rewritten. Languages outside the set are removed from the list. The display language override is restored when the list write cleared it, and success is logged only when no drift is left - otherwise an error lists what still differs.
+- **`Set-DisplayLanguage` sets the display language override (`Set-WinUILanguageOverride`) and never touches the language list.** A missing language pack is installed with `Install-LanguagePack`, the only path that requires administrator privileges; a missing cmdlet or a failed install logs an error and leaves the override alone. A display language that is not a language of the default layout set gets a warning.
+- **`Set-Locale` compares and applies the culture, the home location and each format independently**, so a correct culture no longer hides a wrong home location or format, and it no longer asks for administrator privileges. The home location is read back with `Get-WinHomeLocation`, and the registry fallback now writes `Nation` as the string value Windows itself keeps.
+- Bootstrap runs the language steps in the order keyboard layouts, locale, display language, sign-in screen copy, and passes the default set to `Set-KeyboardLayouts` as `-LayoutSet`.
+- `Display-SystemLanguageSettings` shows the display language override and the language in effect for the session, the default input method, each language of the list with its keyboards, the four date and time patterns and the home location, through the logging functions instead of `Write-Host`.
+
+### Fixed
+
+- **A bootstrap no longer flips the default keyboard to the display language and back.** `Set-DisplayLanguage` and `Set-KeyboardLayouts` both expressed their setting through the order of the user language list, so with an English display language and a set that starts with another language each run moved English to the front and then moved it back, neither step ever reported "already configured", and a run that stopped between the two left the US keyboard as the default. Each setting now has its own Windows mechanism, and a second bootstrap writes nothing.
+- `Set-PowerButtonActions`, `Set-AutoLock` and `Set-WindowsUpdate` print a blank line between their title and the machine type line, as `Set-PowerPlan` does.
+
 ## [3.16.0] - 2026-12-14
 
 ### Added
@@ -2190,7 +2212,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.16.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.0...HEAD
+[3.17.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.16.0...winux/v3.17.0
 [3.16.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.2...winux/v3.16.0
 [3.15.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.1...winux/v3.15.2
 [3.15.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.0...winux/v3.15.1
