@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.17.1] - 2026-12-15
+
+### Fixed
+
+- `Set-WorkspaceWindowLayout` no longer stops with `Invalid pattern 'notepad++' ... Nested quantifier` when a layout entry's app never started, and no longer waits out its whole timeout for such an app's window: `Wait-ForWorkspaceWindows` takes a process name that is not valid regex as an exact name, as `Get-WindowHandle` already does, in both its window match and its process check.
+
 ## [3.17.0] - 2026-12-15
 
 ### Added
@@ -2212,7 +2218,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.1...HEAD
+[3.17.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.0...winux/v3.17.1
 [3.17.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.16.0...winux/v3.17.0
 [3.16.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.2...winux/v3.16.0
 [3.15.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.15.1...winux/v3.15.2

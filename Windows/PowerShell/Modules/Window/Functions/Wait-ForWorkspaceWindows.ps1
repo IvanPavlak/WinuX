@@ -232,10 +232,18 @@ function Wait-ForWorkspaceWindows {
 		}
 		$entryIndex = $layoutKeyCounter[$baseKey]
 
+		# A process name may hold regex metacharacters ("notepad++"): a pattern that is not valid
+		# regex is an exact name, as Get-WindowHandle treats it. Decided once per entry.
+		$searchProcessIsRegex = [string]$resolvedDef.ProcessName -match '[\.\[\]\(\)\{\}\+\^\$\|\\*\?]'
+		if ($searchProcessIsRegex) {
+			try { $null = [regex]::new([string]$resolvedDef.ProcessName) } catch { $searchProcessIsRegex = $false }
+		}
+
 		$windowInfo = @{
 			ProcessName       = $windowDef.ProcessName
 			WindowTitle       = $normalizedWindowTitle
 			SearchProcessName = $resolvedDef.ProcessName
+			SearchProcessIsRegex = $searchProcessIsRegex
 			SearchWindowTitle = $resolvedWindowTitle
 			BaseKey           = $baseKey
 			EntryIndex        = $entryIndex
@@ -502,7 +510,7 @@ function Wait-ForWorkspaceWindows {
 					# same AND when it places the window).
 					if ($expectedWindow.SearchProcessName -and $windows -and @($windows).Count -gt 0) {
 						$entryProcessPattern = [string]$expectedWindow.SearchProcessName
-						$entryProcessIsRegex = $entryProcessPattern -match '[\.\[\]\(\)\{\}\+\^\$\|\\*\?]'
+						$entryProcessIsRegex = [bool]$expectedWindow.SearchProcessIsRegex
 						$windows = @($windows | Where-Object {
 								$candidateProcess = [string]$_.ProcessName
 								if ([string]::IsNullOrEmpty($candidateProcess)) { return $true }
@@ -820,8 +828,7 @@ function Wait-ForWorkspaceWindows {
 						$liveProcessNames = @((Get-Process -ErrorAction SilentlyContinue).ProcessName | Select-Object -Unique)
 					}
 
-					$patternHasSpecialChars = $processPattern -match '[\.\[\]\(\)\{\}\+\^\$\|\\*\?]'
-					$processAlive = if ($patternHasSpecialChars) {
+					$processAlive = if ($pendingEntry.SearchProcessIsRegex) {
 						[bool]($liveProcessNames | Where-Object { $_ -match $processPattern } | Select-Object -First 1)
 					}
 					else {
