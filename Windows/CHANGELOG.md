@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.22.0] - 2026-12-15
+
+### Added
+
+- Window module: `Reset-FancyZonesDesktopAssignment` clears the FancyZones zone assignment of the windows about to be snapped on a desktop and, when that desktop is the one showing, moves to a neighbouring desktop so the caller's switch enters it fresh. FancyZones re-reads its window-to-zone map from the windows' markers only when it rebuilds a desktop's work area, so this is what lets `Win+Up` snap a window FancyZones placed before. Returns `Cleared` and `SwitchedAway`.
+
+### Changed
+
+- **`Snap-AllWindows` resets each desktop's FancyZones zone assignments before switching to it, so a window FancyZones placed before is snapped by `Win+Up` instead of falling back to the shift-drag.** FancyZones' position-based `Win+Up` skips the zones a window is already assigned to, so on a rerun, a second workspace open or a different layout every already-zoned window ended in the shift-drag, about 800 ms a window instead of about 30 ms. Every window is still snapped by FancyZones' own mechanism, and the shift-drag stays the fallback (also with a single virtual desktop, where there is no desktop to leave). The tracked handles are now checked against their processes before that reset rather than per window during the snap, so the reset clears the markers of the windows that will actually be snapped (a stale handle is refreshed to its live window, one that cannot be refreshed is dropped and never has its marker cleared), and a warning says when the reset left a desktop and the switch back to it failed.
+
 ## [3.21.0] - 2026-12-15
 
 ### Added
@@ -2261,7 +2271,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.21.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.22.0...HEAD
+[3.22.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.21.0...winux/v3.22.0
 [3.21.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.20.0...winux/v3.21.0
 [3.20.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.19.0...winux/v3.20.0
 [3.19.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.18.0...winux/v3.19.0

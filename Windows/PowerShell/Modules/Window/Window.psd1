@@ -76,6 +76,7 @@
 		'New-WorkspaceLayoutPipelineState',
 		'Resize-PositionedWindows',
 		'Resize-Windows',
+		'Reset-FancyZonesDesktopAssignment',
 		'Reset-KeyboardModifiers',
 		'Reset-Windows',
 		'Resolve-CenteredWindowPercent',

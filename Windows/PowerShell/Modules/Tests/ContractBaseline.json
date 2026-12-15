@@ -1,5 +1,5 @@
 {
-  "Version": "3.21.0",
+  "Version": "3.22.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -5120,6 +5120,19 @@
         },
         "NumberOfLastTriggeringCommands": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Reset-FancyZonesDesktopAssignment": {
+      "Module": "Window",
+      "Parameters": {
+        "DesktopIndex": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "WindowHandle": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
