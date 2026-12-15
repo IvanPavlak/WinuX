@@ -53,6 +53,14 @@
 		snap order. Pipelining also stays off for a single-desktop layout, with
 		-DisableAutoWait, and in a window-only retry.
 
+		A browser window's title shows only its active tab. For a browser whose
+		Universal.Browsers.<Name>.TabAware is $true, Sync-BrowserLayoutTab selects the tab a titled
+		browser entry names (through UI Automation, no keystroke) after the wait, in every mode, and
+		again before each in-process retry, never in a protected window, a window a per-desktop
+		pass already placed or, with -Alongside, a window that existed before the open; a titled entry that no window and no tab matches is
+		reported as "No tab matching [...]" instead of "Window not found". Other browsers keep the
+		Ctrl+1 first-tab step.
+
 		The wait phase credits what it can see. A window that existed before the open (the
 		pre-open capture) has nothing to stabilize and counts as stable on first sight in plain
 		mode; in alongside mode, and for protected windows in plain mode, it never matches an
@@ -1222,7 +1230,36 @@
 			}
 		}
 
-		# Focus all browser windows on their first tab to ensure correct window title matching
+		# Tab-aware browsers (Universal.Browsers.<Name>.TabAware): select the tab each titled
+		# browser entry names, so its window title shows it. Runs in every mode, the window-only
+		# retry and -DisableAutoWait included, and again before each in-process retry below. With
+		# no tab-aware browser it reads nothing and returns at once.
+		$browserTabSync = $null
+		$browserTabSyncParams = $null
+		if ($layoutConfigToApply) {
+			$browserTabSyncParams = @{
+				LayoutEntries       = @($layoutConfigToApply)
+				Browsers            = Get-ConfigSetting -Path 'Universal.Browsers' -Default @{}
+				BrowserProcessNames = Get-ConfigSetting -Path 'BrowserGroupMatching.BrowserProcessNames' -Default @{}
+				TabReadMilliseconds = [int](Get-ConfigSetting -Path 'BrowserGroupMatching.TabAware.TabReadMilliseconds' -Default 1000)
+			}
+			# Windows the layout never places are never read or changed: the protected ones, and in
+			# alongside mode every window that existed before the open (another workspace's). Nor
+			# are the windows a per-desktop pass already placed during the wait: each serves its
+			# entry, as the Ctrl+1 step below also assumes.
+			$browserTabSyncExclude = [System.Collections.Generic.HashSet[IntPtr]]::new()
+			if ($ProtectedWindowHandles) { $browserTabSyncExclude.UnionWith($ProtectedWindowHandles) }
+			if ($Alongside -and $existingWindowHandles) { $browserTabSyncExclude.UnionWith($existingWindowHandles) }
+			foreach ($placedHandle in @($claims.Excluded)) { [void]$browserTabSyncExclude.Add($placedHandle) }
+			if ($browserTabSyncExclude.Count -gt 0) { $browserTabSyncParams['ExcludeHandles'] = $browserTabSyncExclude }
+			$browserTabSync = Sync-BrowserLayoutTab @browserTabSyncParams
+		}
+		$tabAwareBrowserProcesses = if ($browserTabSync) { @($browserTabSync.TabAwareProcessNames) } else { @() }
+		# Windows whose tab strip could not be read keep the Ctrl+1 first-tab step below.
+		$unreadableTabStripHandles = if ($browserTabSync) { @($browserTabSync.UnreadableHandles) } else { @() }
+
+		# Focus all browser windows on their first tab to ensure correct window title matching.
+		# Tab-aware browsers are left out: their tabs were selected above, without keystrokes.
 		if ($layoutConfigToApply -and -not $windowOnlyRetryActive) {
 			$browserProcesses = @("chrome", "firefox", "msedge", "brave", "chromium")
 			$browserLayoutProcessPatterns = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -1323,6 +1360,12 @@
 								# Already matched, positioned and snapped by a per-desktop pass -
 								# resetting its tab would only change a title nothing waits for.
 								if ($claims.Excluded.Contains($window.Handle)) {
+									continue
+								}
+
+								# A tab-aware browser's tab was already selected by Sync-BrowserLayoutTab,
+								# unless the window's tab strip could not be read.
+								if ($tabAwareBrowserProcesses -contains $window.ProcessName -and $unreadableTabStripHandles -notcontains $window.Handle) {
 									continue
 								}
 
@@ -1477,6 +1520,11 @@
 				# Windows moved during the failed pass - never let a retry match against a stale
 				# enumeration. Both modes need this; only the snapshot handling below differs.
 				Clear-WindowCache
+
+				# A tab may have loaded, or been switched away from, since the last sync.
+				if ($browserTabSyncParams) {
+					$browserTabSync = Sync-BrowserLayoutTab @browserTabSyncParams
+				}
 
 				# Refresh the existing-handles snapshot so windows that are ALREADY correct are
 				# skipped by Set-WindowLayouts' position check and only wrong windows get redone.
@@ -1770,6 +1818,27 @@
 			$totalCount = $verificationResult.Total
 			$retryTrigger = "verification failed for $failCount/$totalCount window(s)"
 			Write-LogWarning "Layout verification failed - $failCount/$totalCount window(s) mispositioned:"
+
+			# A titled browser entry of a tab-aware browser that no window and no tab matched: say
+			# so, instead of "Window not found" - the tab is not open anywhere.
+			if ($browserTabSync -and $browserTabSync.Unmatched) {
+				foreach ($failure in $verificationResult.Failures) {
+					if ($failure.Actual -ne 'Window not found') { continue }
+					# The failure's label is "<process> - <title>": match the process too, so another
+					# program's entry with the same title keeps its own message.
+					$missingTab = $browserTabSync.Unmatched | Where-Object {
+						$unmatchedEntry = $_
+						@($unmatchedEntry.ProcessNames | Where-Object { [string]$failure.LayoutEntry -eq "$_ - $($unmatchedEntry.WindowTitle)" }).Count -gt 0
+					} | Select-Object -First 1
+					if ($missingTab -and $missingTab.ServedElsewhere) {
+						# The tab is open, but only in a window that shows another entry's tab.
+						$failure.Actual = "Tab matching [$($missingTab.WindowTitle)] is open only in a [$($missingTab.Browsers -join ', ')] window that serves another entry: open it in a window of its own"
+					}
+					elseif ($missingTab) {
+						$failure.Actual = "No tab matching [$($missingTab.WindowTitle)] in any [$($missingTab.Browsers -join ', ')] window"
+					}
+				}
+			}
 
 			foreach ($failure in $verificationResult.Failures) {
 				Write-Host -ForegroundColor DarkCyan "`n   [$($failure.WindowTitle)]"

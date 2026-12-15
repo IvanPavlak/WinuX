@@ -33,7 +33,7 @@ The primary browser launcher for the entire system.
     - Default: The shipped four, at their default install locations.
     - More detail: [`Universal.Browsers`](../../configuration-reference.md#browser-configuration)
 5. Should a browser's groups be checked tab by tab instead of by window title?
-    - Options: Set `TabAware = $true` on that browser (checked with Firefox, Chrome and Edge). A group is then found behind another tab, completed in its own window and kept in config order; a URL whose tab is not recognized while another URL of the same site matched in that window (two mail accounts) is reported as unconfirmed and not opened again.
+    - Options: Set `TabAware = $true` on that browser (checked with Firefox, Chrome and Edge). A group is then found behind another tab, completed in its own window and kept in config order; a URL whose tab is not recognized while another URL of the same site matched in that window (two mail accounts) is reported as unconfirmed and not opened again. The same flag makes the workspace layout select the tab a layout entry's `WindowTitle` names.
     - Default: `$false` for every browser: a group counts as open when a window title matches its URLs, so only the active tab of each window is seen.
     - More detail: [`Universal.Browsers`](../../configuration-reference.md#browser-configuration), [`BrowserGroups`](../../configuration-reference.md#browser-groups)
 
@@ -147,6 +147,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 - [`Add-BrowserGroup`](../configuration/Add-BrowserGroup.md) - reads the same configuration
 - [`Repair-BrowserGroupTab`](Repair-BrowserGroupTab.md) - the tab-aware check, with its own `NewTabArg` and timing keys
 - [`Find-BrowserTabForUrl`](Find-BrowserTabForUrl.md) - how a URL is matched to a tab, and `RepositoryHosts`
+- [`Set-WorkspaceWindowLayout`](../window/Set-WorkspaceWindowLayout.md) - reads the same `TabAware` flag for the workspace layout (through `Sync-BrowserLayoutTab`)
 - [`Get-SwaggerCloseTitlePatterns`](../workflow/Get-SwaggerCloseTitlePatterns.md) - reads the same configuration
 - [`Resolve-SwaggerBrowserGroup`](../workflow/Resolve-SwaggerBrowserGroup.md) - reads the same configuration
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you

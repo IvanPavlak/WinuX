@@ -559,7 +559,7 @@ Open-Browser GroupName -Instances 3
 Open-Browser GroupName -Override
 ```
 
-**Tab-aware groups.** A browser window's title shows only its active tab, so the title check cannot see a group whose tabs sit behind another tab, and cannot tell a complete group from a partial one. With `TabAware = $true` the group's URLs are matched to tabs by their titles ([Find-BrowserTabForUrl](#find-browsertabforurl)). Two URLs of one site (two accounts of a mail service) share their keywords, and a tab whose page moved on (an opened message) matches neither: while the other URL of that site matched and an unrecognized tab is left, the unmatched URL is reported as unconfirmed instead of opened again. No tab is ever closed. A repaired group is reported as already opened, with the number of tabs opened and reordered; a reordering blocked by a pinned tab or a browser tab group is left as is with a warning.
+**Tab-aware groups.** A browser window's title shows only its active tab, so the title check cannot see a group whose tabs sit behind another tab, and cannot tell a complete group from a partial one. With `TabAware = $true` the group's URLs are matched to tabs by their titles ([Find-BrowserTabForUrl](#find-browsertabforurl)). Two URLs of one site (two accounts of a mail service) share their keywords, and a tab whose page moved on (an opened message) matches neither: while the other URL of that site matched and an unrecognized tab is left, the unmatched URL is reported as unconfirmed instead of opened again. Which tab a workspace layout makes active is set by the layout entry's `WindowTitle`. No tab is ever closed. A repaired group is reported as already opened, with the number of tabs opened and reordered; a reordering blocked by a pinned tab or a browser tab group is left as is with a warning.
 
 **See also:** [Add Browser Group](../configuration/guides/application/add-browser-group.md), [Repair-BrowserGroupTab](#repair-browsergrouptab)
 
@@ -819,7 +819,7 @@ The tab is opened with `wt -w <window> new-tab -p <distribution>`, so it relies 
 - **Parameters:** -Browser (a key of `Universal.Browsers`), -Specs (objects with `Url`, one per URL of the group in config order), -ExcludeHandles, -TabCache (window handle as a string to the tabs read from it, an empty array for a strip that could not be read)
 - **Usage:** `Repair-BrowserGroupTab -Browser Firefox -Specs @([PSCustomObject]@{ Url = "https://example.com/"; Title = $null })`, `Repair-BrowserGroupTab -Browser Firefox -Specs $specs -TabCache $tabCache`
 
-**See also:** [Open-Browser](#open-browser), [Get-BrowserTabRepairPlan](#get-browsertabrepairplan)
+**See also:** [Open-Browser](#open-browser), [Get-BrowserTabRepairPlan](#get-browsertabrepairplan), [Sync-BrowserLayoutTab](window.md#sync-browserlayouttab)
 
 ## [Resolve-ExternalToolPackage](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Resolve-ExternalToolPackage.ps1)
 

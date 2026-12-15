@@ -1,5 +1,5 @@
 {
-  "Version": "3.20.0",
+  "Version": "3.21.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -7312,6 +7312,31 @@
       "Parameters": {
         "PackageManager": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Sync-BrowserLayoutTab": {
+      "Module": "Window",
+      "Parameters": {
+        "BrowserProcessNames": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Browsers": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ExcludeHandles": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "LayoutEntries": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "TabReadMilliseconds": {
+          "Mandatory": false,
           "Aliases": []
         }
       }
