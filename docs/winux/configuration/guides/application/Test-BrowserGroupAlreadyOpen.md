@@ -9,7 +9,7 @@ Internal idempotency helper for `Open-Browser`.
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`BrowserGroupMatching`](../../configuration-reference.md#more-sections-quick-reference) | hashtable, 5 keys | hashtable, 5 keys | How an already-open browser group is recognised: `BrowserProcessNames` (label to process name), `ExactTitle`, `KeywordExtraction`, `Matching` thresholds and `NegativeMatching`. Tuning knobs, not a list of your own data. |
+| [`BrowserGroupMatching`](../../configuration-reference.md#more-sections-quick-reference) | hashtable, 6 keys | hashtable, 6 keys | How an already-open browser group is recognised: `BrowserProcessNames` (label to process name), `ExactTitle`, `KeywordExtraction`, `Matching` thresholds and `NegativeMatching`. Tuning knobs, not a list of your own data. The sixth key, `TabAware`, is read only by the tab-aware check ([Repair-BrowserGroupTab](Repair-BrowserGroupTab.md)). |
 
 ## Decisions
 

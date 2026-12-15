@@ -309,4 +309,175 @@ Describe "Open-Browser" {
 		Should -Invoke Write-LogWarning -Times 1 -ParameterFilter { $Message -match "DefaultBrowser is not configured" }
 		Should -Invoke Start-Process -Times 0
 	}
+
+	Context "Tab-aware browser" {
+		BeforeAll {
+			# Dot-sourced only so the mock is built from its parameter block: it reads real tabs.
+			. "$AppFunctionsPath\Repair-BrowserGroupTab.ps1"
+		}
+
+		BeforeEach {
+			$global:Configuration.Universal.Browsers.Chrome.TabAware = $true
+			$global:Configuration.BrowserGroups = @(
+				@{
+					Work = @(
+						@{ Name = 'MyApp'; Url = 'http://localhost:5173/' }
+						@{ Name = 'MyRepo'; Url = 'https://github.com/MyOrg/MyRepo' }
+					)
+				}
+			)
+			Mock Resolve-Selection { @([PSCustomObject]@{ PathNames = @('Work'); IsParent = $true }) }
+			Mock Write-LogWarning { }
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'Complete'; Opened = 0; Moved = 0; OrderComplete = $true; Message = $null } }
+		}
+
+		It "checks the group by its tabs, its URLs in group order, and opens nothing when it is complete" {
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Repair-BrowserGroupTab -Times 1 -Exactly -ParameterFilter {
+				$Browser -eq 'Chrome' -and @($Specs).Count -eq 2 -and
+				$Specs[0].Url -eq 'http://localhost:5173/' -and
+				$Specs[1].Url -eq 'https://github.com/MyOrg/MyRepo'
+			}
+			Should -Invoke Test-BrowserGroupAlreadyOpen -Times 0
+			Should -Invoke Start-Process -Times 0
+		}
+
+		It "shares one tab cache across the groups of a call" {
+			$global:Configuration.BrowserGroups += @{ Docs = @('https://example.com/docs') }
+			Mock Resolve-Selection {
+				@(
+					[PSCustomObject]@{ PathNames = @('Work'); IsParent = $true }
+					[PSCustomObject]@{ PathNames = @('Docs'); IsParent = $false }
+				)
+			}
+			$script:Caches = [System.Collections.Generic.List[object]]::new()
+			Mock Repair-BrowserGroupTab {
+				$script:Caches.Add($TabCache)
+				[PSCustomObject]@{ Status = 'Complete'; Opened = 0; Moved = 0; OrderComplete = $true; Message = $null }
+			}
+
+			Open-Browser -Groups Work, Docs -Browser Chrome
+
+			$script:Caches.Count | Should -Be 2
+			$script:Caches[0] -is [hashtable] | Should -BeTrue
+			[object]::ReferenceEquals($script:Caches[0], $script:Caches[1]) | Should -BeTrue
+		}
+
+		It "never opens a group again whose repair failed: a window holds it" {
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'Failed'; Opened = 1; Moved = 0; OrderComplete = $true; Message = 'the group''s window no longer holds every URL of the group' } }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Start-Process -Times 0
+			Should -Invoke Write-LogWarning -ParameterFilter { $Message -like '*already opened*not opened again*' }
+		}
+
+		It "waits for a newly opened group's window before the next group is checked" {
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'NotOpen'; Opened = 0; Moved = 0; OrderComplete = $true; Message = $null } }
+			Mock Get-WindowHandle { @([PSCustomObject]@{ Handle = [IntPtr]7; ProcessName = 'chrome'; Title = 'Inbox - Google Chrome' }) }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Wait-BrowserWindowReady -Times 1 -Exactly -ParameterFilter { @($ExcludeHandles) -contains [IntPtr]7 }
+		}
+
+		It "does not wait for a new window when the browser is not tab-aware" {
+			$global:Configuration.Universal.Browsers.Chrome.TabAware = $false
+			Mock Get-WindowHandle { @([PSCustomObject]@{ Handle = [IntPtr]7; ProcessName = 'chrome'; Title = 'Inbox - Google Chrome' }) }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Wait-BrowserWindowReady -Times 0 -ParameterFilter { $null -ne $ExcludeHandles }
+		}
+
+		It "passes on what the repair left unchecked, even with the order complete" {
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'Complete'; Opened = 0; Moved = 0; OrderComplete = $true; Message = 'no tab recognized as [x]' } }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Write-LogWarning -ParameterFilter { $Message -like '*no tab recognized*' }
+		}
+
+		It "warns when a group was found by a window title alone" {
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'Complete'; Opened = 0; Moved = 0; OrderComplete = $false; Message = 'tabs of its window could not be read' } }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Write-LogWarning -ParameterFilter { $Message -like '*could not be read*' }
+			Should -Invoke Start-Process -Times 0
+		}
+
+		It "skips a group it repaired in place" {
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'Repaired'; Opened = 1; Moved = 1; OrderComplete = $true; Message = $null } }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Start-Process -Times 0
+		}
+
+		It "opens the group as a new window when no window holds it, without the title check" {
+			# The title check is what reported a group open on a keyword of an unrelated tab.
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'NotOpen'; Opened = 0; Moved = 0; OrderComplete = $true; Message = $null } }
+			Mock Test-BrowserGroupAlreadyOpen { $true }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Test-BrowserGroupAlreadyOpen -Times 0
+			Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter {
+				$ArgumentList -contains '--new-window'
+			}
+		}
+
+		It "does not open a group again whose window could not be focused" {
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'Failed'; Opened = 0; Moved = 0; OrderComplete = $true; Message = 'could not focus the group''s window' } }
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Start-Process -Times 0
+		}
+
+		It "falls back to the title check for the rest of the call when the tab strip is unreadable" {
+			$global:Configuration.BrowserGroups += @{ Docs = @('https://example.com/docs') }
+			Mock Resolve-Selection {
+				@(
+					[PSCustomObject]@{ PathNames = @('Work'); IsParent = $true }
+					[PSCustomObject]@{ PathNames = @('Docs'); IsParent = $false }
+				)
+			}
+			Mock Repair-BrowserGroupTab { [PSCustomObject]@{ Status = 'Unreadable'; Opened = 0; Moved = 0; OrderComplete = $true; Message = $null } }
+			Mock Test-BrowserGroupAlreadyOpen { $true }
+
+			Open-Browser -Groups Work, Docs -Browser Chrome
+
+			Should -Invoke Repair-BrowserGroupTab -Times 1 -Exactly
+			Should -Invoke Test-BrowserGroupAlreadyOpen -Times 2 -Exactly
+			Should -Invoke Start-Process -Times 0
+		}
+
+		It "leaves Override to open the group without any check" {
+			Open-Browser -Groups Work -Browser Chrome -Override
+
+			Should -Invoke Repair-BrowserGroupTab -Times 0
+			Should -Invoke Start-Process -Times 1 -Exactly
+		}
+
+		It "leaves Instances mode to its window count" {
+			Mock Test-BrowserGroupAlreadyOpen { 0 }
+
+			Open-Browser -Groups Work -Browser Chrome -Instances 2
+
+			Should -Invoke Repair-BrowserGroupTab -Times 0
+			Should -Invoke Start-Process -Times 2 -Exactly
+		}
+
+		It "never checks tabs for a browser that is not tab-aware" {
+			$global:Configuration.Universal.Browsers.Chrome.TabAware = $false
+
+			Open-Browser -Groups Work -Browser Chrome
+
+			Should -Invoke Repair-BrowserGroupTab -Times 0
+			Should -Invoke Test-BrowserGroupAlreadyOpen -Times 1 -Exactly
+		}
+	}
 }

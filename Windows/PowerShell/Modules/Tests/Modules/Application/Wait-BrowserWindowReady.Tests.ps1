@@ -42,6 +42,20 @@ Describe "Wait-BrowserWindowReady" {
 		@($script:clock.Sleeps) | Should -Be @(250, 250, 250, 250)
 	}
 
+	It "does not count windows that were there before the launch" {
+		$script:polls = 0
+		Mock Get-WindowHandle {
+			$script:polls++
+			$windows = @([PSCustomObject]@{ Handle = [IntPtr]11; Title = 'Inbox - Mozilla Firefox' })
+			if ($script:polls -ge 3) { $windows += [PSCustomObject]@{ Handle = [IntPtr]12; Title = 'New - Mozilla Firefox' } }
+			$windows
+		}
+
+		Wait-BrowserWindowReady -ProcessName "firefox" -ExcludeHandles @([IntPtr]11) -TimeoutSeconds 5 | Should -BeTrue
+
+		$script:clock.Sleeps.Count | Should -Be 2
+	}
+
 	It "returns false and logs when no window appears before the timeout" {
 		Mock Get-WindowHandle { @() }
 

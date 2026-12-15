@@ -10,8 +10,11 @@ Finds the browser tab, by the title it shows, that holds a configured URL, for t
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`BrowserGroupMatching.TabAware.RepositoryHosts`](../../configuration-reference.md#tab-aware-browser-groups) | hashtable of host name to `@{ ReservedOwners }` | `github.com` with 18 reserved first path segments | Hosts whose URLs name a repository as `owner/repo`. A tab matches such a URL only when its title holds `owner/repo` (spaces around the slash allowed, case ignored), never on the owner or the host name alone. An owner URL (`owner` alone) matches only the owner's own page: the tab name up to its first ` - `, ` | `, ` · `, `(` or `: ` must be the owner, compared without case, spaces or punctuation, and hold no `/`. A URL whose first path segment is one of the host's `ReservedOwners` (a site page such as `settings` or `notifications`) falls back to keyword matching. |
+| [`BrowserGroupMatching.TabAware.TitleHints`](../../configuration-reference.md#tab-aware-browser-groups) | hashtable of URL prefix to text | empty | For pages of one site that only a title word tells apart (two mail accounts, `/mail/u/0/` and `/mail/u/1/`, both titled "Inbox"): a URL starting with a listed prefix matches only a tab whose title holds that prefix's text as a whole word, such as the account address. The longest matching prefix wins. |
 
 An owner page whose display name differs from the login (a profile titled with a full name, say) is not recognized, since the owner rule compares the tab name with the login.
+
+A URL with words in its path (`/questions/111/how-to-merge-two-lists`) is found through its site's name only in a tab whose title shows one of those words; otherwise the URL is reported as unconfirmed and nothing is opened while another page of its site is in the window.
 
 ## Decisions
 
@@ -22,6 +25,10 @@ An owner page whose display name differs from the login (a profile titled with a
 2. Is a GitHub site page (not a repository) matched as if it were one?
     - Options: Add its first path segment to `github.com`'s `ReservedOwners`. That array replaces the shipped list, so copy the shipped list from `Configuration.psd1` and add to the copy.
     - Default: The shipped list (`orgs`, `settings`, `marketplace`, `features`, `topics`, `sponsors`, `apps`, `notifications`, `explore`, `search`, `login`, `pulls`, `issues`, `new`, `codespaces`, `dashboard`, `trending`, `discussions`).
+    - More detail: [`BrowserGroupMatching.TabAware`](../../configuration-reference.md#tab-aware-browser-groups)
+3. Does a group hold two pages of one site that differ only in a number the title never shows, such as two mail accounts?
+    - Options: Add each URL's prefix under `TitleHints` with a word its tab title always shows, such as the account address.
+    - Default: Empty; both pages match the same tabs, so one account's tab can be taken for the other's and moved.
     - More detail: [`BrowserGroupMatching.TabAware`](../../configuration-reference.md#tab-aware-browser-groups)
 
 ## Where to Put Values
@@ -94,6 +101,8 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 
 - [`Find-BrowserTabForUrl` in the Application module reference](../../../modules/application.md#find-browsertabforurl) - parameters, usage and behaviour
 - [Application configuration guides](README.md) - every guide for this module
+- [`Open-Browser`](Open-Browser.md) - the `TabAware` flag and the `BrowserGroups` entries
+- [`Repair-BrowserGroupTab`](Repair-BrowserGroupTab.md) - reads the rest of `BrowserGroupMatching.TabAware`
 - [`Get-BrowserTabRepairPlan`](Get-BrowserTabRepairPlan.md) - the group check that calls this matching
 - [`Test-BrowserGroupAlreadyOpen`](Test-BrowserGroupAlreadyOpen.md) - the keyword matching used for every other URL (skipped with `-Exact`)
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you

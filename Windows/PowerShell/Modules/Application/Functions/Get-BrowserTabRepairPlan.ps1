@@ -24,7 +24,14 @@ function Get-BrowserTabRepairPlan {
 		matched in that window and the window holds an unrecognized
 		tab not yet counted for another such URL, the URL is `Unconfirmed` instead. A page whose
 		title moved away from its URL's keywords (an opened message instead of the inbox) is
-		then never opened a second time; a tab that was closed still is.
+		then never opened a second time; a tab that was closed still is. A repository or owner
+		URL (a host of `BrowserGroupMatching.TabAware.RepositoryHosts`) is exempt: its title is
+		exact, so an unrecognized tab of its host is another repository. A URL with no tab is also
+		`Unconfirmed` while the window holds another page of its site that no URL took
+		(Find-BrowserTabForUrl -SiteOnly), each such page counted for one URL only: it may be the
+		URL's own page under a title that does not show its path. Such a page also leads a window
+		for the group; a window holding no URL of the group qualifies only when every URL has one of
+		its own there.
 
 		The result's `Status` is `NotOpen` when no qualifying window holds any URL of the group, `Complete`
 		when nothing is missing and every URL with a tab has it at its own position (the group's
@@ -88,12 +95,36 @@ function Get-BrowserTabRepairPlan {
 		$assignment = Get-BrowserTabAssignment -Candidates $candidates -TabCount $tabNames.Count
 		$matchedCount = @($assignment | Where-Object { $_ -ge 0 }).Count
 
+		# Other pages of a URL's site (its name or host in the title, no word of its path): any of
+		# them may be the URL's page under another title, so such a URL is unconfirmed, not missing.
+		# Only a URL left without a tab needs them; a whole group asks for none.
+		$siteOnlyTabs = @(for ($specIndex = 0; $specIndex -lt $Specs.Count; $specIndex++) {
+				$siteMatches = if ($assignment[$specIndex] -lt 0) {
+					Find-BrowserTabForUrl -TabName $tabNames -Url ([string]$Specs[$specIndex].Url) -Browser $Browser -All -SiteOnly
+				}
+				, [int[]]@($siteMatches)
+			})
+		# With no URL matched, other pages of a site make the window the group's only when every URL
+		# has one of its own there (each page counted for one URL): nothing is then opened into it.
+		# A window holding one such page among unrelated tabs (a video beside a group of a video
+		# site's subscriptions, or one question beside a group of two) is not the group's window.
+		$usedSiteOnlyTabs = [System.Collections.Generic.HashSet[int]]::new()
+		$everyUrlHasSiteOnlyTab = $true
+		foreach ($tabsOfUrl in $siteOnlyTabs) {
+			$freeTab = @(@($tabsOfUrl) | Where-Object { -not $usedSiteOnlyTabs.Contains([int]$_) }) | Select-Object -First 1
+			if ($null -eq $freeTab) {
+				$everyUrlHasSiteOnlyTab = $false
+				break
+			}
+			[void]$usedSiteOnlyTabs.Add([int]$freeTab)
+		}
+
 		# A window whose first tab is not one of the group's belongs to something else (another
 		# group, or tabs opened by hand); moving the group's tabs to its front would take the
 		# window away from whatever it shows now. Only windows led by a group tab qualify, also
 		# when that tab is a duplicate the assignment gave to no URL.
-		$ledByGroupTab = @($candidates | Where-Object { @($_) -contains 0 }).Count -gt 0
-		if ($matchedCount -eq 0 -or -not $ledByGroupTab) {
+		$ledByGroupTab = @(@($candidates) + @($siteOnlyTabs) | Where-Object { @($_) -contains 0 }).Count -gt 0
+		if (($matchedCount -eq 0 -and -not $everyUrlHasSiteOnlyTab) -or -not $ledByGroupTab) {
 			continue
 		}
 
@@ -108,6 +139,7 @@ function Get-BrowserTabRepairPlan {
 				MatchedCount       = $matchedCount
 				FirstTabIsFirstUrl = $firstTabIsFirstUrl
 				TabCount           = $tabNames.Count
+				SiteOnlyTabs       = $siteOnlyTabs
 			}
 		}
 	}
@@ -134,13 +166,33 @@ function Get-BrowserTabRepairPlan {
 			[void]$matchedHosts.Add(($uri.Host -replace '^www\.', ''))
 		}
 	}
+	# A repository or owner URL is matched by its exact `owner/repo` (or owner) title, so an
+	# unrecognized tab of its host is another repository, never this one: the rule above skips it.
+	$repositoryHosts = Get-ConfigSetting -Path 'BrowserGroupMatching.TabAware.RepositoryHosts' -Default @{}
 	$unrecognizedTabs = $best.TabCount - $best.MatchedCount
 	$missing = [System.Collections.Generic.List[int]]::new()
 	$unconfirmed = [System.Collections.Generic.List[int]]::new()
+	$assignedTabs = [System.Collections.Generic.HashSet[int]]::new()
+	foreach ($tabIndex in $best.Assignment) { if ($tabIndex -ge 0) { [void]$assignedTabs.Add([int]$tabIndex) } }
+	$countedSiteOnlyTabs = [System.Collections.Generic.HashSet[int]]::new()
 	for ($specIndex = 0; $specIndex -lt $Specs.Count; $specIndex++) {
 		if ($best.Assignment[$specIndex] -ge 0) { continue }
+		# Another page of the URL's site that no URL took: it may be this URL's page.
+		$freeSiteOnlyTab = @($best.SiteOnlyTabs[$specIndex] | Where-Object { -not $assignedTabs.Contains($_) -and -not $countedSiteOnlyTabs.Contains($_) }) | Select-Object -First 1
+		if ($null -ne $freeSiteOnlyTab) {
+			[void]$countedSiteOnlyTabs.Add([int]$freeSiteOnlyTab)
+			$unconfirmed.Add($specIndex)
+			continue
+		}
 		$uri = $null
 		$sameSiteMatched = [System.Uri]::TryCreate([string]$Specs[$specIndex].Url, [System.UriKind]::Absolute, [ref]$uri) -and $matchedHosts.Contains(($uri.Host -replace '^www\.', ''))
+		if ($sameSiteMatched -and $repositoryHosts) {
+			$hostName = $uri.Host.ToLowerInvariant() -replace '^www\.', ''
+			$firstSegment = @($uri.AbsolutePath.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)) | Select-Object -First 1
+			if ($repositoryHosts.ContainsKey($hostName) -and $firstSegment -and @($repositoryHosts[$hostName].ReservedOwners) -notcontains $firstSegment) {
+				$sameSiteMatched = $false
+			}
+		}
 		if ($sameSiteMatched -and $unrecognizedTabs -gt $unconfirmed.Count) {
 			$unconfirmed.Add($specIndex)
 		}

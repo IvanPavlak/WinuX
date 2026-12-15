@@ -11,12 +11,23 @@ function Open-Browser {
 		open by matching browser window titles against URL keywords. Already-open groups
 		are skipped unless `-Override` is set.
 
+		Tab-aware check: for a browser whose `Universal.Browsers.<Name>.TabAware` is `$true`, a
+		group (without `-Instances` or `-Override`) is checked by reading every tab of the
+		browser's windows instead (Repair-BrowserGroupTab). A group whose window lacks URLs gets
+		them opened in that window, its tabs are put first in config order, and its first tab is
+		made active, so a window title always shows the group it holds. A group no window holds
+		opens as a new window; one that cannot be completed in place is reported and left as it
+		is, never opened again as a duplicate. Each window is read once
+		per call. A window whose tab strip cannot be read still counts through the tab its title
+		shows; when no window of the browser can be read, the title check is used for the rest
+		of the call.
+
 		When `-Search` is provided, performs a Google search directly without showing the
 		group menu. When `-NoMenu` is set, opens the browser bare (or opens the specified
 		number of browser instances) without group selection.
 
 		The default browser is read from `Configuration.Universal.DefaultBrowser`.
-		Browser definitions (exe path, private arg, new-window arg) come from
+		Browser definitions (exe path, private arg, new-window arg, new-tab arg, tab-aware flag) come from
 		`Configuration.Universal.Browsers`.
 
 	.PARAMETER Groups
@@ -265,6 +276,11 @@ function Open-Browser {
 
 			Write-LogStep "Opening $Browser group(s)..."
 
+			$tabAware = ($browserConfig.TabAware -eq $true)
+			$tabStripUnreadable = $false
+			# Tabs read per window, shared by the group checks of this call (Repair-BrowserGroupTab).
+			$browserTabCache = @{}
+
 			# Cache browser windows once for all duplicate checks (avoids re-enumerating per group)
 			$cachedWindows = $null
 			$browserWarm = $true
@@ -370,6 +386,9 @@ function Open-Browser {
 					continue
 				}
 
+				# One object per URL, in group order, for the tab-aware check.
+				$urlSpecs = @($urlsToOpen | ForEach-Object { [PSCustomObject]@{ Url = [string]$_ } })
+
 				# Instances mode: open exactly N windows, accounting for already-open ones
 				if ($Instances -gt 0) {
 					$countParams = @{
@@ -436,7 +455,47 @@ function Open-Browser {
 					continue
 				}
 
-				if (-not $Override) {
+				# Tab-aware check (Universal.Browsers.<Name>.TabAware): reads every tab instead of
+				# window titles, repairs a partial or misordered group in place, and leaves the
+				# group's first tab active. Off (the default), the title check below runs as before.
+				$useTitleCheck = $true
+				if (-not $Override -and $tabAware -and -not $tabStripUnreadable) {
+					$repairParams = @{
+						Browser  = $Browser
+						Specs    = $urlSpecs
+						TabCache = $browserTabCache
+					}
+					if ($ProtectedWindowHandles) { $repairParams['ExcludeHandles'] = $ProtectedWindowHandles }
+					$repair = Repair-BrowserGroupTab @repairParams
+
+					if ($repair.Status -eq 'Complete' -or $repair.Status -eq 'Repaired') {
+						$repairNote = @()
+						if ($repair.Opened -gt 0) { $repairNote += "opened $($repair.Opened) missing tab(s)" }
+						if ($repair.Moved -gt 0) { $repairNote += "reordered $($repair.Moved) tab(s)" }
+						Write-LogWarning "[$displayName] is already opened!$(if ($repairNote.Count -gt 0) { " ($($repairNote -join ', '))" })"
+						if ($repair.Message) {
+							Write-LogWarning "[$displayName] $($repair.Message)"
+						}
+						continue
+					}
+
+					if ($repair.Status -eq 'Unreadable') {
+						Write-LogWarning "[$Browser] tab strip could not be read - using window titles for the rest of this open"
+						$tabStripUnreadable = $true
+					}
+					elseif ($repair.Status -eq 'Failed') {
+						# A window holding the group was found: a new window of the whole group would
+						# only duplicate it, so the group is left as the repair left it.
+						Write-LogWarning "[$displayName] is already opened, but could not be completed in place ($($repair.Message)) - not opened again"
+						continue
+					}
+					else {
+						# NotOpen: no window holds the group; open it as a new window.
+						$useTitleCheck = $false
+					}
+				}
+
+				if (-not $Override -and $useTitleCheck) {
 					$testParams = @{
 						Urls             = $urlsToOpen
 						Browser          = $Browser
@@ -457,6 +516,14 @@ function Open-Browser {
 					}
 				}
 
+				# Tab-aware: the next group may open a missing tab in its own window, and the browser
+				# puts a new tab into its newest window. Waiting for this launch's window keeps that
+				# tab from landing here.
+				$settleLaunch = (-not $Override -and $tabAware -and -not $tabStripUnreadable)
+				$handlesBeforeLaunch = if ($settleLaunch) {
+					[IntPtr[]]@(Get-WindowHandle -ProcessName $browserProcessName -ErrorAction SilentlyContinue | ForEach-Object { $_.Handle })
+				}
+
 				if ($urlsToOpen.Count -eq 1) {
 					if (-not $newWindowArg) {
 						Start-Process $browserPath -ArgumentList $urlsToOpen[0] -NoNewWindow -ErrorAction Stop
@@ -473,6 +540,11 @@ function Open-Browser {
 					else {
 						Start-Process $browserPath -ArgumentList $newWindowArg, $urlString -NoNewWindow -ErrorAction Stop
 					}
+				}
+
+				if ($settleLaunch) {
+					$settleSeconds = Get-ConfigSetting -Path 'BrowserGroupMatching.TabAware.NewTabLoadSeconds' -Default 10
+					[void](Wait-BrowserWindowReady -ProcessName $browserProcessName -TitlePattern $groupTitlePattern -ExcludeHandles $handlesBeforeLaunch -TimeoutSeconds $settleSeconds)
 				}
 
 				Write-LogStep " Opened [$displayName]!"

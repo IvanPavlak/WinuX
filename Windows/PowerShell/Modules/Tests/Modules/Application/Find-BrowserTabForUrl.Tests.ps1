@@ -177,6 +177,115 @@ Describe "Find-BrowserTabForUrl" {
 		}
 	}
 
+	Context "Words of the URL's path" {
+		It "takes a tab of the same site only when its title shows a word of the URL's path" {
+			$tabs = @('Why does sort fail - AskHub', 'How to merge two lists - AskHub')
+
+			Find-BrowserTabForUrl -TabName $tabs -Url 'https://askhub.example/questions/111/how-to-merge-two-lists' -All | Should -Be @(1)
+		}
+
+		It "never takes another page of the site by the site's name alone, also with -Exact" {
+			# Any page of a site holds its name: a URL with a path read as open beside any of them.
+			$url = 'https://tube.example/feed/subscriptions'
+
+			Find-BrowserTabForUrl -TabName @('Some video - Tube') -Url $url | Should -Be -1
+			Find-BrowserTabForUrl -TabName @('Some video - Tube') -Url $url -Exact | Should -Be -1
+		}
+
+		It "never takes a page that the keyword matching accepts by the host alone" {
+			Mock Test-BrowserGroupAlreadyOpen { 1 }
+
+			Find-BrowserTabForUrl -TabName @('general (Channel) - MyOrg - Chatter') -Url 'https://app.chatter.example/client/T01/C02' | Should -Be -1
+		}
+
+		It "takes a word of the URL's fragment as a path word" {
+			Mock Test-BrowserGroupAlreadyOpen { 1 }
+
+			Find-BrowserTabForUrl -TabName @('Inbox (3) - you@example.com - Postbox') -Url 'https://mail.example.com/mail/u/0/#inbox' | Should -Be 0
+		}
+
+		It "matches a path slug written with spaces" {
+			# Each word of the slug is too short to be a path word: only the whole slug can match.
+			Find-BrowserTabForUrl -TabName @('Top Gun | AP News') -Url 'https://apnews.com/hub/top-gun' -Exact | Should -Be 0
+		}
+
+		It "keeps the site-name match for a URL without path words" {
+			Find-BrowserTabForUrl -TabName @('Ground News - Compare Coverage') -Url 'https://groundnews.com/' -Exact | Should -Be 0
+			Find-BrowserTabForUrl -TabName @('Ground News - Compare Coverage') -Url 'https://groundnews.com/new' -Exact | Should -Be 0
+		}
+	}
+
+	Context "Title hints" {
+		BeforeEach {
+			$script:SavedConfiguration = $global:Configuration
+			$global:Configuration = @{ BrowserGroupMatching = @{ TabAware = @{ TitleHints = @{
+							'https://mail.example.com/mail/u/0/' = 'first@example.com'
+							'https://mail.example.com/mail/u/1/' = 'second@example.com'
+						}
+					}
+				}
+			}
+		}
+		AfterEach {
+			$global:Configuration = $script:SavedConfiguration
+		}
+
+		It "tells two accounts of one site apart by the address their titles show" {
+			$tabs = @('Inbox - second@example.com - Mail', 'A message - first@example.com - Mail')
+
+			Find-BrowserTabForUrl -TabName $tabs -Url 'https://mail.example.com/mail/u/0/#inbox' | Should -Be 1
+			Find-BrowserTabForUrl -TabName $tabs -Url 'https://mail.example.com/mail/u/1/#inbox' | Should -Be 0
+		}
+
+		It "takes no tab without the address, and reports no other page of the site" {
+			$tabs = @('Inbox - second@example.com - Mail')
+
+			Find-BrowserTabForUrl -TabName $tabs -Url 'https://mail.example.com/mail/u/0/#inbox' | Should -Be -1
+			$found = Find-BrowserTabForUrl -TabName $tabs -Url 'https://mail.example.com/mail/u/0/#inbox' -All -SiteOnly
+			$found.Count | Should -Be 0
+		}
+
+		It "never takes an address that only ends with the hint" {
+			Find-BrowserTabForUrl -TabName @('Inbox - xfirst@example.com - Mail') -Url 'https://mail.example.com/mail/u/0/#inbox' | Should -Be -1
+		}
+	}
+
+	Context "Other pages of the URL's site (-SiteOnly)" {
+		It "returns the tabs of the site that show no word of the URL's path" {
+			$tabs = @('Why does sort fail - AskHub', 'How to merge two lists - AskHub', 'Inbox')
+
+			Find-BrowserTabForUrl -TabName $tabs -Url 'https://askhub.example/questions/111/how-to-merge-two-lists' -All -SiteOnly | Should -Be @(0)
+		}
+
+		It "returns a page the keyword matching accepts by the host alone" {
+			Mock Test-BrowserGroupAlreadyOpen { 1 }
+
+			Find-BrowserTabForUrl -TabName @('general (Channel) - MyOrg - Chatter') -Url 'https://app.chatter.example/client/T01/C02' -SiteOnly | Should -Be 0
+		}
+
+		It "skips the keyword matching for a URL without path words" {
+			Mock Test-BrowserGroupAlreadyOpen { 1 }
+
+			$found = Find-BrowserTabForUrl -TabName @('Ground News - Compare Coverage') -Url 'https://groundnews.com/' -All -SiteOnly
+
+			$found.Count | Should -Be 0
+			Should -Invoke Test-BrowserGroupAlreadyOpen -Times 0
+		}
+
+		It "returns nothing for a URL without path words" {
+			$found = Find-BrowserTabForUrl -TabName @('Ground News - Compare Coverage') -Url 'https://groundnews.com/' -All -SiteOnly
+
+			$found.Count | Should -Be 0
+		}
+
+		It "returns nothing for a repository URL" {
+			# The tab is the repository's own: a repository URL has no other page of its site.
+			$found = Find-BrowserTabForUrl -TabName @('MyOrg/MyRepo: Some issue title') -Url 'https://github.com/MyOrg/MyRepo' -All -SiteOnly
+
+			$found.Count | Should -Be 0
+		}
+	}
+
 	Context "Every match" {
 		It "returns every matching tab with -All, as one array" {
 			$tabs = @('MyOrg/MyRepo: first', 'Inbox', 'MyOrg/MyRepo: second')

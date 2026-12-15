@@ -22,6 +22,7 @@
 		'Find-BrowserTabForUrl',
 		'Get-BrowserTabAssignment',
 		'Get-BrowserTabRepairPlan',
+		'Repair-BrowserGroupTab',
 		'Open-Acrobat',
 		'Open-Browser',
 		'Open-ClaudeDesktop',

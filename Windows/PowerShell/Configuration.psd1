@@ -334,27 +334,42 @@
 		# Maps browser names to their executable paths and command-line arguments
 		# Used by Open-Browser to support multiple browsers, and by Resolve-LayoutTokens to
 		# expand the "Browser" token in window-layout files to every browser listed here
+		#
+		# TabAware = $true makes Open-Browser read every tab of the browser's windows (UI
+		# Automation) instead of only the window title, which shows just the active tab: a group
+		# already open is found even behind another tab, a partial group gets its missing tabs
+		# opened in its window, and its tabs are put first in config order with the first one
+		# active. Off ($false) keeps the title check. NewTabArg is the argument that opens a URL as a new tab of the last active window
+		# (empty: the URL alone does that). Checked with Firefox, Chrome and Edge.
 		Browsers                 = @{
 			Firefox = @{
 				Exe          = "C:\Program Files\Mozilla Firefox\firefox.exe"
 				PrivateArg   = "-private-window"
 				NewWindowArg = "-new-window"
+				NewTabArg    = "-new-tab"
+				TabAware     = $false
 			}
 			Chrome  = @{
 				Exe          = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 				PrivateArg   = "--incognito"
 				NewWindowArg = "--new-window"
+				NewTabArg    = ""
+				TabAware     = $false
 			}
 			Edge    = @{
 				Exe          = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 				PrivateArg   = "-inprivate"
 				NewWindowArg = "--new-window"
+				NewTabArg    = ""
+				TabAware     = $false
 			}
 			# For Brave to work with Open-Browser as expected, check Settings > On startup > New tab page option
 			Brave   = @{
 				Exe          = "{User}\AppData\Local\BraveSoftware\Brave-Browser\Application\brave.exe"
 				PrivateArg   = "--incognito"
 				NewWindowArg = "--new-window"
+				NewTabArg    = ""
+				TabAware     = $false
 			}
 		}
 
@@ -3234,8 +3249,19 @@
 			MultiUrlSecondaryOnlyThreshold     = 3
 		}
 
-		# Tab-aware group check: Find-BrowserTabForUrl.
+		# Tab-aware group check (Universal.Browsers.<Name>.TabAware = $true): Repair-BrowserGroupTab,
+		# Find-BrowserTabForUrl.
 		TabAware            = @{
+			# How long one read of a window's tab strip keeps retrying while the browser builds
+			# its accessibility tree (it builds it lazily, per window).
+			TabReadMilliseconds = 1000
+			# How long to wait for a tab opened into a group's window to show its page title.
+			NewTabLoadSeconds   = 10
+			# URL prefix -> text the URL's tab title must hold, for pages of one site that only a
+			# title word tells apart (two mail accounts: /mail/u/0/ and /mail/u/1/ both show
+			# "Inbox"). A URL starting with a prefix matches only a tab whose title holds its text.
+			# Example: "https://mail.example.com/mail/u/0/" = "you@example.com"
+			TitleHints          = @{}
 			# Hosts whose URLs name a repository as owner/repo. A tab matches such a URL only when
 			# its title holds "owner/repo" - never on the owner or the host name alone. The first
 			# path segments listed under ReservedOwners are site pages, not owners.
@@ -3310,6 +3336,9 @@
 	#            @{ Name = "ServiceA"; Url = "https://servicea.example.com" }
 	#        )}
 	#    )}
+	#
+	# Order matters for tab-aware browsers: a group's URLs are kept as its window's first tabs
+	# in the order listed here, with the first URL's tab active.
 	#
 	# Example:
 	#   BrowserGroups = @(
