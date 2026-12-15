@@ -8,6 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-15
+
+### Added
+
+- **Tab-aware browser groups: the new `Universal.Browsers.<Name>.TabAware` flag makes `Open-Browser` read every tab of a browser's windows through UI Automation instead of only the window title, which shows just the active tab.** A group already open is found even behind another tab, a partial group gets its missing tabs opened in its own window, and its tabs are put first in config order with the first one active, so the window title shows the group. No tab is ever closed. The base ships `TabAware = $false` for every browser, so nothing changes until it is set in `Configuration.local.psd1`.
+- `BrowserGroupMatching.TabAware.TitleHints` maps a URL prefix to the text its tab title must hold (ships empty): two pages of one site that only a title word tells apart, such as two mail accounts (`/mail/u/0/`, `/mail/u/1/`) both titled "Inbox", are told apart by the address each title shows, so one account's tab is never taken for the other's.
+- `Universal.Browsers.<Name>.NewTabArg` is the argument that opens a URL as a new tab of the last active window: Firefox ships `-new-tab`, Chrome, Edge and Brave `""` (the URL alone does that).
+- `BrowserGroupMatching.TabAware` gains `TabReadMilliseconds` (1000), how long one read of a tab strip retries while the browser builds its accessibility tree, and `NewTabLoadSeconds` (10), how long a tab opened into a group's window has to show its title.
+- Application module: `Repair-BrowserGroupTab` is the tab-aware already-open check (open the missing tabs, reorder, select the first tab, or report the group as not open, failed or unreadable). A window whose tab strip cannot be read counts as a title-only window holding the page its title shows and is never changed; a browser that `Start-Process` cannot start returns `Failed`, and the result's `Message` names any unconfirmed URL.
+
+### Changed
+
+- **`Open-Browser` checks a group of a tab-aware browser tab by tab** (`Repair-BrowserGroupTab`), without `-Instances` or `-Override`. A repaired group is reported as already opened with the number of tabs opened and reordered; a group no window holds opens as a new window, and one that cannot be completed in place (a missing tab arrives in another window, or a page whose loaded title no longer matches its URL) is reported with a warning and never opened again as a duplicate window; an `Unconfirmed` URL is named in a warning; when no window of the browser can be read, the title check is used for the rest of the call. One tab cache (`-TabCache`) is shared across the groups of a call, so each window is read once, and each group opened as a new window is waited for before the next group is checked, so a missing tab opened in place right after cannot land in that still-appearing window.
+- `Wait-BrowserWindowReady` takes `-ExcludeHandles`: only a window not in that list ends the wait.
+- `Find-BrowserTabForUrl`: a URL whose path or fragment holds words (`/questions/111/how-to-merge-two-lists`) is found by its site's name or the keyword matching only in a tab whose title shows one of them, so another page of the same site (another question, a video instead of the subscriptions page) is no longer taken for it. `Get-BrowserTabRepairPlan` reports such a URL `Unconfirmed` while its window holds another page of the site that no URL took, so nothing is opened and the URL is named in a warning (a chat client's channel page, whose title never shows its ids, is not opened twice); `Find-BrowserTabForUrl -SiteOnly` lists those pages.
+
 ## [3.19.0] - 2026-12-15
 
 ### Added
@@ -2235,7 +2251,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.19.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.20.0...HEAD
+[3.20.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.19.0...winux/v3.20.0
 [3.19.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.18.0...winux/v3.19.0
 [3.18.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.1...winux/v3.18.0
 [3.17.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.0...winux/v3.17.1

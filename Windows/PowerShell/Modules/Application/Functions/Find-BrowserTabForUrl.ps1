@@ -30,7 +30,14 @@ function Find-BrowserTabForUrl {
 		   before it. A title that leads with the site's name ("BBC News - Home") is left to the
 		   keyword matching. A URL on a repository host that neither rule above covers (a
 		   reserved first segment, the bare host) never matches by the host's own name, which
-		   every page of that host carries.
+		   every page of that host carries. A URL with words in its path or fragment (as the
+		   keyword matching extracts them) names one page of its site: a tab these two rules
+		   find counts only when its name shows one of those words.
+		3. Before either, a URL that starts with a prefix listed in
+		   `BrowserGroupMatching.TabAware.TitleHints` matches only a tab whose name holds that
+		   prefix's text as a whole word (the longest prefix wins). Two pages of one site that
+		   differ only in a number the title never shows, such as two mail accounts
+		   (`/mail/u/0/`, `/mail/u/1/`), are told apart by the account address their titles show.
 
 	.PARAMETER TabName
 		The tab names of one window, in tab strip order (Get-BrowserTab `Name`).
@@ -50,6 +57,12 @@ function Find-BrowserTabForUrl {
 	.PARAMETER Exact
 		Only the exact rules: the repository and owner rules, and the site's name. The keyword
 		matching is skipped, so a generic word ("news", "world") never counts.
+
+	.PARAMETER SiteOnly
+		Return instead the tabs that match the URL's site (its name, or the keyword matching on
+		its host) but show no word of the URL's path: other pages of the same site, any of which
+		may be this URL's page under another title. Get-BrowserTabRepairPlan reports a URL with
+		such a tab as unconfirmed instead of missing. A URL without path words has none.
 
 	.OUTPUTS
 		Int. The zero-based index of the first matching tab, or -1. With `-All`, int[] of every
@@ -80,7 +93,10 @@ function Find-BrowserTabForUrl {
 		[switch]$All,
 
 		[Parameter()]
-		[switch]$Exact
+		[switch]$Exact,
+
+		[Parameter()]
+		[switch]$SiteOnly
 	)
 
 	$found = [System.Collections.Generic.List[int]]::new()
@@ -122,6 +138,26 @@ function Find-BrowserTabForUrl {
 		}
 	}
 
+	# A title hint (BrowserGroupMatching.TabAware.TitleHints): the URL's tab is the one whose title
+	# holds the text configured for the longest URL prefix that starts the URL, such as an account
+	# address that tells two mail accounts of one site apart. Nothing else counts for such a URL.
+	if (-not $nameMatches) {
+		$titleHints = Get-ConfigSetting -Path 'BrowserGroupMatching.TabAware.TitleHints' -Default @{}
+		$hintPrefix = @($titleHints.Keys | Where-Object { $_ -and $Url.StartsWith([string]$_, [System.StringComparison]::OrdinalIgnoreCase) } |
+				Sort-Object { ([string]$_).Length } -Descending) | Select-Object -First 1
+		if ($hintPrefix -and -not [string]::IsNullOrWhiteSpace([string]$titleHints[$hintPrefix])) {
+			$hintPattern = "(?i)(?<![\w.@-])$([regex]::Escape(([string]$titleHints[$hintPrefix]).Trim()))(?![\w@-]|\.\w)"
+			$nameMatches = { param($name) $name -match $hintPattern }
+		}
+	}
+
+	# A repository or owner URL, or one with a title hint, is matched by its own name, never by
+	# its site's.
+	if ($SiteOnly -and $nameMatches) {
+		if ($All) { return , [int[]]@() }
+		return -1
+	}
+
 	if ($nameMatches) {
 		foreach ($index in $candidateIndexes) {
 			if (& $nameMatches $TabName[$index]) {
@@ -153,6 +189,29 @@ function Find-BrowserTabForUrl {
 			}
 		}
 
+		# The words of the URL's path and fragment, as the keyword matching extracts them. A URL
+		# that has any names one page of its site, so a tab matched only by the site (its name or
+		# its host keyword) is another page of that site unless its title shows one of them.
+		$pathWordPatterns = @()
+		if ($siteUri -or [System.Uri]::TryCreate($Url, [System.UriKind]::Absolute, [ref]$siteUri)) {
+			$extraction = Get-ConfigSetting -Path 'BrowserGroupMatching.KeywordExtraction' -Default @{}
+			$minimumLength = if ($extraction.MinimumKeywordLength) { [int]$extraction.MinimumKeywordLength } else { 4 }
+			$genericWords = @($extraction.GenericWords)
+			$ignoredSegments = @($extraction.IgnoredPathSegments)
+			$parts = @($siteUri.AbsolutePath.Trim('/').Split('/') | Where-Object { $_ -and $ignoredSegments -notcontains $_.ToLowerInvariant() } | ForEach-Object { ([System.Uri]::UnescapeDataString($_) -split ':')[-1] })
+			$parts += @($siteUri.Fragment.TrimStart('#').Split('/') | Where-Object { $_ })
+			$pathWords = @(foreach ($part in $parts) {
+					@($part -split '[_\-]') + @($part) | Where-Object { $_.Length -ge $minimumLength -and $genericWords -notcontains $_.ToLowerInvariant() }
+				}) | Select-Object -Unique
+			$pathWordPatterns = @($pathWords | ForEach-Object { "(?i)(?<![\p{L}\p{N}])$([regex]::Escape($_) -replace '[-_]', '[\s\-_]')(?![\p{L}\p{N}])" })
+		}
+
+		# Without path words there is no other page of the site to tell apart.
+		if ($SiteOnly -and $pathWordPatterns.Count -eq 0) {
+			if ($All) { return , [int[]]@() }
+			return -1
+		}
+
 		$matchParams = @{
 			Urls             = @($Url)
 			Browser          = $Browser
@@ -174,6 +233,14 @@ function Find-BrowserTabForUrl {
 			if (-not $isMatch -and $anyKeywordMatch -and -not $Exact) {
 				$oneName = @([PSCustomObject]@{ Title = $TabName[$index]; Handle = [IntPtr]::Zero })
 				$isMatch = [int](Test-BrowserGroupAlreadyOpen @matchParams -CachedBrowserWindows $oneName) -gt 0
+			}
+			if ($isMatch -and $pathWordPatterns.Count -gt 0) {
+				$candidateName = $TabName[$index]
+				$showsPathWord = @($pathWordPatterns | Where-Object { $candidateName -match $_ }).Count -gt 0
+				$isMatch = if ($SiteOnly) { -not $showsPathWord } else { $showsPathWord }
+			}
+			elseif ($SiteOnly) {
+				$isMatch = $false
 			}
 			if ($isMatch) {
 				$found.Add($index)

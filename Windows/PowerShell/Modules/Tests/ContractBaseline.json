@@ -1,5 +1,5 @@
 {
-  "Version": "3.19.0",
+  "Version": "3.20.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -1273,6 +1273,10 @@
           "Aliases": []
         },
         "Exact": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "SiteOnly": {
           "Mandatory": false,
           "Aliases": []
         },
@@ -5043,6 +5047,27 @@
         }
       }
     },
+    "Repair-BrowserGroupTab": {
+      "Module": "Application",
+      "Parameters": {
+        "Browser": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ExcludeHandles": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Specs": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "TabCache": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Repair-RpcServer": {
       "Module": "System",
       "Parameters": {
@@ -8163,6 +8188,10 @@
       "Module": "Application",
       "Parameters": {
         "Clock": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ExcludeHandles": {
           "Mandatory": false,
           "Aliases": []
         },

@@ -55,12 +55,13 @@ Defines executable paths and command-line arguments for each browser.
 **Keys:**
 
 - `Browsers` - Hashtable mapping browser names to configurations
-    - Each browser: `Exe` (path), `PrivateArg` (privacy mode flag), `NewWindowArg` (new window flag)
+    - Each browser: `Exe` (path), `PrivateArg` (privacy mode flag), `NewWindowArg` (new window flag), `NewTabArg` (the argument that opens a URL as a new tab of the last active window: Firefox ships `-new-tab`, the Chromium browsers `""` because the URL alone does that), `TabAware` (boolean, ships `$false` for every browser)
+    - `TabAware = $true` makes `Open-Browser` read every tab of the browser's windows through UI Automation instead of only the window title, which shows just the active tab: a group already open is found even behind another tab, a partial group gets its missing tabs opened in its window, and its tabs are put first in config order with the first one active. `$false` keeps the title check. Checked with Firefox, Chrome and Edge. Tuning lives in [`BrowserGroupMatching.TabAware`](#tab-aware-browser-groups)
 - `DefaultBrowser` - Browser used by `Open-Browser` when no browser specified. The base ships it
   empty; `Open-Browser` warns and returns until you set one (any `Browsers` key) in
   `Configuration.local.psd1`.
 
-**Consumer functions:** `Open-Browser`, `Invoke-Browser`, `Resolve-LayoutTokens` (expands the `Browser` layout token from this map)
+**Consumer functions:** `Open-Browser`, `Invoke-Browser`, `Resolve-LayoutTokens` (expands the `Browser` layout token from this map), `Repair-BrowserGroupTab` (`Exe`, `NewTabArg`)
 
 **Example (opt-in via `Configuration.local.psd1`):**
 
@@ -70,6 +71,8 @@ Browsers = @{
         Exe          = "C:\Program Files\Mozilla Firefox\firefox.exe"
         PrivateArg   = "-private-window"
         NewWindowArg = "-new-window"
+        NewTabArg    = "-new-tab"
+        TabAware     = $true
     }
 }
 DefaultBrowser = "Firefox"
@@ -617,25 +620,35 @@ Defines hierarchical URL groups for the `Open-Browser` function. Supports three 
     )
     ```
 
-**Consumer functions:** `Open-Browser`, `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup`, `Get-SwaggerCloseTitlePatterns`
+**Order matters for tab-aware browsers:** a group's URLs are kept as its window's first tabs in the order listed, with the first URL's tab active.
+
+**Consumer functions:** `Open-Browser`, `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup`, `Get-SwaggerCloseTitlePatterns`, `Repair-BrowserGroupTab` (group order, handed on by `Open-Browser`)
 
 **Important:** Names must be unique across all groups (used by `Test-BrowserGroupAlreadyOpen` for idempotency checking).
 
 ### Tab-Aware Browser Groups
 
-**Key:** `BrowserGroupMatching.TabAware` - tuning for the tab-aware group check, which matches a browser group's URLs to the tabs of a window by the titles the tabs show.
+**Key:** `BrowserGroupMatching.TabAware` - tuning for the tab-aware group check of every browser whose `Universal.Browsers.<Name>.TabAware` is `$true`.
 
+- `TabReadMilliseconds` - how long one read of a window's tab strip keeps retrying while the browser builds its accessibility tree, which it builds lazily, per window (ships `1000`)
+- `NewTabLoadSeconds` - how long to wait for a tab opened into a group's window to show its page title (ships `10`)
 - `RepositoryHosts` - hosts whose URLs name a repository as `owner/repo`, each `@{ ReservedOwners = @(...) }`. A tab matches such a URL only when its title holds `owner/repo`, never on the owner or the host name alone. An owner URL (`https://host/owner`) matches only the owner's own page: the tab title up to its first ` - `, ` | `, ` · `, `(` or `: ` must be the owner, compared without case, spaces or punctuation, and hold no `/`; an owner page whose display name differs from the login is not recognized. First path segments listed under `ReservedOwners` are site pages, not owners. Ships `github.com` with `orgs`, `settings`, `marketplace`, `features`, `topics`, `sponsors`, `apps`, `notifications`, `explore`, `search`, `login`, `pulls`, `issues`, `new`, `codespaces`, `dashboard`, `trending` and `discussions`
+- `TitleHints` - URL prefix to the text a tab title must hold for a URL starting with that prefix (the longest prefix wins). For pages of one site that only a title word tells apart, such as two mail accounts (`/mail/u/0/`, `/mail/u/1/`) whose titles both say "Inbox" but show different addresses: such a URL matches only a tab whose title holds its text as a whole word, and no other rule counts for it (ships empty)
 
-**Consumer functions:** `Find-BrowserTabForUrl` (`RepositoryHosts`)
+**Consumer functions:** `Repair-BrowserGroupTab` (`TabReadMilliseconds`, `NewTabLoadSeconds`), `Find-BrowserTabForUrl` (`RepositoryHosts`, `TitleHints`)
 
 **Example (opt-in via `Configuration.local.psd1`):**
 
 ```powershell
 BrowserGroupMatching = @{
     TabAware = @{
-        RepositoryHosts = @{
+        TabReadMilliseconds = 2000
+        RepositoryHosts     = @{
             "git.example.com" = @{ ReservedOwners = @("explore", "admin") }
+        }
+        TitleHints          = @{
+            "https://mail.example.com/mail/u/0/" = "you@example.com"
+            "https://mail.example.com/mail/u/1/" = "you@work.example"
         }
     }
 }
@@ -1811,7 +1824,7 @@ Sections not detailed above, with their real shapes and consumers:
 | `AutoEnvironmentVariables` | name → path (placeholders allowed) | User environment variables written by `Set-EnvironmentVariables -Auto` (ships empty - no-ops until set in `Configuration.local.psd1`) | `Set-EnvironmentVariables` |
 | `AutoPathAdditions` | array of directories | Directories persisted onto the User `PATH`, e.g. Oh My Posh install locations (ships empty - no-ops until set in `Configuration.local.psd1`) | `Set-EnvironmentVariables` |
 | `Logging` | `@{ DefaultLevel; Colors; FileLogging; Maintenance }` | Console verbosity at session start (`Quiet`/`Normal`/`Verbose`), per-level console colors (plus `Info`, Blue, a color that belongs to no level, for `-Style Info` and `Write-LogSegments`), file-logging settings, and automatic idle-time log maintenance | Logging module (`Write-Log*`, `Set-LogLevel`, `Invoke-LogMaintenance`) |
-| `BrowserGroupMatching` | `@{ BrowserProcessNames; KeywordExtraction; Matching; ExactTitle; NegativeMatching; TabAware }` | Maps browser labels to process names and tunes URL-keyword extraction for detecting already-open browser groups; `ExactTitle` holds the exact-title rules for provider homepages and `NegativeMatching` the shared-provider services excluded when checking a bare provider homepage; `TabAware` tunes the tab-aware check (see [Tab-Aware Browser Groups](#tab-aware-browser-groups)) | `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup`, `Find-BrowserTabForUrl` |
+| `BrowserGroupMatching` | `@{ BrowserProcessNames; KeywordExtraction; Matching; ExactTitle; NegativeMatching; TabAware }` | Maps browser labels to process names and tunes URL-keyword extraction for detecting already-open browser groups; `ExactTitle` holds the exact-title rules for provider homepages and `NegativeMatching` the shared-provider services excluded when checking a bare provider homepage; `TabAware` tunes the tab-aware check (see [Tab-Aware Browser Groups](#tab-aware-browser-groups)) | `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup`, `Repair-BrowserGroupTab`, `Find-BrowserTabForUrl` |
 | `LaptopChassisTypes` | array of WMI chassis type codes | The chassis types that count as a laptop (ships `@(8, 9, 10, 11, 14, 30, 31, 32)`), which decides the power plan `Test-PowerPlan` expects | `Test-PowerPlan` |
 | `RunProject` | `@{ Steps = @{ Docker = <bool or per-machine-type hashtable> } }` | Optional `Run-Project` steps, resolved like `KillAll.Steps`; `Docker` (on by default) starts the Docker stacks a project mapping declares through `DatabaseProviders` or `UsesDocker` | `Run-Project` (via `Resolve-RunProjectSteps`) |
 | `DockerCleanupActions` | array of `@{ Name; Description; Command; PreviewCommand; ConfirmationMessage }` (`Description`, `PreviewCommand` and `ConfirmationMessage` optional) | The `Docker-Cleanup` menu entries, run in this order (the menu adds an `All` option). `PreviewCommand` lists what the action would stop or remove and an empty list skips it; an entry with a `ConfirmationMessage` runs only after an explicit "Yes". Ships five actions that together wipe containers, images, volumes, unused networks and the build cache. The array replaces wholesale on merge | `Docker-Cleanup` |

@@ -15,7 +15,7 @@ The [Application module reference](../../../modules/application.md) is the autho
 | `Create-CondaEnvironments` | `BootstrapConfig.DataFiles.CondaEnvironments`, `CondaUpdateBase`, `PathTemplates.Projects.Self.Root`, `AutoEnvironmentVariables.Conda`, `BootstrapConfig.Steps` | [Create-CondaEnvironments](Create-CondaEnvironments.md) |
 | `Deploy-VSCodeProfiles` | `VSCodeProfiles`, `BootstrapConfig.Steps` | [Deploy-VSCodeProfiles](Deploy-VSCodeProfiles.md) |
 | `Export-VSCodeProfile` | `VSCodeProfiles` | [Export-VSCodeProfile](Export-VSCodeProfile.md) |
-| `Find-BrowserTabForUrl` | `BrowserGroupMatching.TabAware.RepositoryHosts` | [Find-BrowserTabForUrl](Find-BrowserTabForUrl.md) |
+| `Find-BrowserTabForUrl` | `BrowserGroupMatching.TabAware.RepositoryHosts`, `BrowserGroupMatching.TabAware.TitleHints` | [Find-BrowserTabForUrl](Find-BrowserTabForUrl.md) |
 | `Get-ExternalToolSettings` | `ExternalTools` | [Get-ExternalToolSettings](Get-ExternalToolSettings.md) |
 | `Get-VSCodeProfileLocation` | `VSCodeProfiles.UserData` | [Get-VSCodeProfileLocation](Get-VSCodeProfileLocation.md) |
 | `Get-VSCodeWorkspaceNames` | `PathTemplates.Projects.Self.VSCodeWorkspaces` | [Get-VSCodeWorkspaceNames](Get-VSCodeWorkspaceNames.md) |
@@ -25,7 +25,7 @@ The [Application module reference](../../../modules/application.md) is the autho
 | `Install-VSCodeLocalExtensions` | `VSCodeProfiles.Extensions` | [Install-VSCodeLocalExtensions](Install-VSCodeLocalExtensions.md) |
 | `Install-WingetApps` | `BootstrapConfig.DataFiles` | [Install-WingetApps](Install-WingetApps.md) |
 | `Open-Acrobat` | `AcrobatPdfGroups`, `PathTemplates` | [Open-Acrobat](Open-Acrobat.md) |
-| `Open-Browser` | `BrowserGroups`, `Universal.DefaultBrowser`, `Universal.Browsers` | [Open-Browser](Open-Browser.md) |
+| `Open-Browser` | `BrowserGroups`, `Universal.DefaultBrowser`, `Universal.Browsers` (including `TabAware`) | [Open-Browser](Open-Browser.md) |
 | `Open-NotepadPlusPlus` | `Universal.NotepadPlusPlusExe` | [Open-NotepadPlusPlus](Open-NotepadPlusPlus.md) |
 | `Open-Obsidian` | `PathTemplates.ObsidianDirectory`, `Obsidian`, `AutoPathAdditions` | [Open-Obsidian](Open-Obsidian.md) |
 | `Open-Steam` | `Universal.SteamExe` | [Open-Steam](Open-Steam.md) |
@@ -33,6 +33,7 @@ The [Application module reference](../../../modules/application.md) is the autho
 | `Open-VSCode` | `VSCodeProjects`, `PathTemplates.Projects` | [Open-VSCode](Open-VSCode.md) |
 | `Open-VSCodeWorkspace` | `PathTemplates.Projects.Self.VSCodeWorkspaces` | [Open-VSCodeWorkspace](Open-VSCodeWorkspace.md) |
 | `Open-WSLTab` | `DefaultWSLDistribution` | [Open-WSLTab](Open-WSLTab.md) |
+| `Repair-BrowserGroupTab` | `Universal.Browsers.<Name>.Exe`, `Universal.Browsers.<Name>.NewTabArg`, `BrowserGroupMatching.BrowserProcessNames`, `BrowserGroupMatching.TabAware` | [Repair-BrowserGroupTab](Repair-BrowserGroupTab.md) |
 | `Resolve-ExternalToolPackage` | `ExternalTools.Tools`, `PackageManagers` | [Resolve-ExternalToolPackage](Resolve-ExternalToolPackage.md) |
 | `Resolve-VSCodeProfilesConfig` | `VSCodeProfiles` | [Resolve-VSCodeProfilesConfig](Resolve-VSCodeProfilesConfig.md) |
 | `Start-Application` | `Universal.<ConfigKey>` (the `*Exe` paths of the `ConfigPath` launchers) | [Start-Application](Start-Application.md) |

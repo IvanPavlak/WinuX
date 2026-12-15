@@ -20,8 +20,15 @@ BeforeAll {
 Describe "Get-BrowserTabRepairPlan" {
 	BeforeEach {
 		# A tab holds a URL when its name is the URL's last path segment, or one of the names that
-		# segment lists after '=' (a loose match on several tabs): enough to drive the plan.
+		# segment lists after '=' (a loose match on several tabs): enough to drive the plan. With
+		# -SiteOnly, a tab named "Another page..." is another page of every URL's site.
 		Mock Find-BrowserTabForUrl {
+			if ($SiteOnly) {
+				$indexes = @(for ($i = 0; $i -lt $TabName.Count; $i++) { if ($TabName[$i] -like 'Another page*') { $i } })
+				if ($All) { return , [int[]]$indexes }
+				if ($indexes.Count -gt 0) { return $indexes[0] }
+				return -1
+			}
 			$wanted = ($Url -split '/')[-1]
 			$accepted = if ($wanted -match '=') { ($wanted -split '=')[1] -split ',' } else { @($wanted) }
 			$indexes = @(for ($i = 0; $i -lt $TabName.Count; $i++) {
@@ -37,6 +44,65 @@ Describe "Get-BrowserTabRepairPlan" {
 			[PSCustomObject]@{ Url = 'https://example.com/Two' }
 			[PSCustomObject]@{ Url = 'https://example.com/Three' }
 		)
+	}
+
+	It "reports a URL unconfirmed, not missing, when its window holds only another page of its site" {
+		# A path URL beside another page of its site: that page may be it under another title.
+		$plan = Get-BrowserTabRepairPlan -Windows @(New-TestWindow 1 @('Another page')) -Specs @($script:Specs[0])
+
+		$plan.Status | Should -Be 'Complete'
+		$plan.WindowHandle | Should -Be ([IntPtr]1)
+		$plan.Assignment | Should -Be @(-1)
+		$plan.Missing.Count | Should -Be 0
+		$plan.Unconfirmed | Should -Be @(0)
+	}
+
+	It "looks for other pages of a site only for a URL left without a tab" {
+		Get-BrowserTabRepairPlan -Windows @(New-TestWindow 1 @('One', 'Two', 'Three')) -Specs $script:Specs | Out-Null
+
+		Should -Invoke Find-BrowserTabForUrl -Times 0 -ParameterFilter { $SiteOnly }
+	}
+
+	It "does not take a window where only one URL of the group has another page of its site" {
+		# A video window beside a group of the video site's subscriptions, a tracker and a wiki.
+		Mock Find-BrowserTabForUrl {
+			if ($SiteOnly -and $Url -like '*/One') { return , [int[]]@(0) }
+			return , [int[]]@()
+		}
+
+		$plan = Get-BrowserTabRepairPlan -Windows @(New-TestWindow 1 @('Another page', 'Weather')) -Specs $script:Specs
+
+		$plan.Status | Should -Be 'NotOpen'
+	}
+
+	It "does not take a window where one other page of a site would have to serve two URLs" {
+		# Two questions of one site against a window of one unrelated question and a weather page.
+		$plan = Get-BrowserTabRepairPlan -Windows @(New-TestWindow 1 @('Another page', 'Weather')) -Specs @($script:Specs[0], $script:Specs[1])
+
+		$plan.Status | Should -Be 'NotOpen'
+	}
+
+	It "counts each other page of a site for one URL only" {
+		$plan = Get-BrowserTabRepairPlan -Windows @(New-TestWindow 1 @('One', 'Another page')) -Specs $script:Specs
+
+		$plan.Unconfirmed | Should -Be @(1)
+		$plan.Missing | Should -Be @(2)
+		$plan.Status | Should -Be 'NeedsRepair'
+	}
+
+	It "reports a closed repository URL missing even beside an unrecognized tab of its host" {
+		# Another repository of the same owner is unrecognized, but owner/repo titles are exact:
+		# it is never this repository, so the same-host rule must not hold the URL back.
+		Mock Get-ConfigSetting { @{ 'example.com' = @{ ReservedOwners = @('settings') } } } -ParameterFilter { $Path -eq 'BrowserGroupMatching.TabAware.RepositoryHosts' }
+		$specs = @(
+			[PSCustomObject]@{ Url = 'https://example.com/MyOrg/One' }
+			[PSCustomObject]@{ Url = 'https://example.com/MyOrg/Two' }
+		)
+
+		$plan = Get-BrowserTabRepairPlan -Windows @(New-TestWindow 1 @('One', 'MyOrg/Other')) -Specs $specs
+
+		$plan.Missing | Should -Be @(1)
+		$plan.Unconfirmed.Count | Should -Be 0
 	}
 
 	It "reports Complete when the group is the window's first tabs in config order" {

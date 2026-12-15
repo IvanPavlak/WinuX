@@ -1326,6 +1326,36 @@ All names must be unique across all groups:
 @{ Work = @( @{ Name = "WorkProfile"; Url = "..." } )}
 ```
 
+### A Browser Group Is "Already Opened" But The Layout Reports "Window not found"
+
+**Problem:** `Open-Browser` reports `[GroupName] is already opened!` and opens nothing, yet the workspace layout lists a browser entry under `Layout verification failed` whose `Actual` line reads `Window not found`.
+
+**Why it happened:** By default a browser window is recognised by its title, and a window title shows only the active tab. The group was taken as open because some window's active tab matched one of its URL keywords - an unrelated page that happens to share a keyword, or a window that holds only part of the group. The layout entry's `WindowTitle` then matched no window, because the tab it names sits behind another tab or is not open at all.
+
+**Solution:** Make the browser tab-aware in `Configuration.local.psd1`:
+
+```powershell
+Universal = @{
+    Browsers = @{
+        Firefox = @{ TabAware = $true }
+    }
+}
+```
+
+`Open-Browser` then reads every tab of the browser's windows ([Repair-BrowserGroupTab](../modules/application.md#repair-browsergrouptab)): a partial group gets its missing tabs opened in its own window, its tabs are put first in config order and its first tab is made active. A repository URL on a host listed in `BrowserGroupMatching.TabAware.RepositoryHosts` (GitHub ships there) matches only a tab whose title holds its `owner/repo`, and an owner or profile URL (`https://github.com/MyOrg`) only the owner's own page, so a group holding the owner page no longer reads as open because a repository tab of the same owner is open.
+
+A page whose title does not resemble its URL (a local dev server titled after the app, or an owner page whose display name differs from the login, say) is not matched to its URL.
+
+See the [Open-Browser configuration guide](../configuration/guides/application/Open-Browser.md) and [Tab-Aware Browser Groups](../configuration/configuration-reference.md#tab-aware-browser-groups).
+
+### A Tab-Aware Group Of Two URLs On One Site Keeps Opening Its Second Tab
+
+**Problem:** A group holding two URLs of the same site (two accounts of one mail service, say) gets its second tab opened again on every `Open-Browser` run, although that tab is already open.
+
+**Why it happened:** Both URLs share their keywords, and a tab whose page moved on (an opened message instead of the inbox) no longer matches either, so the second URL found no tab of its own and was reported missing.
+
+**Solution:** Fixed. When another URL of the same host matched in the group's window and the window still holds a tab no URL was matched to, the URL is reported as unconfirmed instead of missing ([Get-BrowserTabRepairPlan](../modules/application.md#get-browsertabrepairplan)): nothing is opened, and `Open-Browser` prints a warning naming it. A tab that was really closed is still reopened once no unrecognized tab is left.
+
 ## Git Issues
 
 ### Authentication Failed

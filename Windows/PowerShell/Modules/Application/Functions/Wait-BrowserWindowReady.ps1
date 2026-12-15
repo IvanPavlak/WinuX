@@ -23,6 +23,12 @@ function Wait-BrowserWindowReady {
 		browser's own windows (Get-BrowserTitlePattern), not helper windows of
 		the same process such as a Picture-in-Picture player.
 
+	.PARAMETER ExcludeHandles
+		Window handles that do not count: the browser's windows from before a launch, so the
+		wait ends only when the launch's own window has appeared. Used by `Open-Browser` with
+		tab-aware matching on, so the next group's in-place repair does not hand its tab to a
+		window that is still appearing (the browser puts a new tab into its newest window).
+
 	.PARAMETER TimeoutSeconds
 		Maximum time to wait. Defaults to 30 seconds; fast browsers exit the
 		poll in well under a second per 250ms tick.
@@ -38,6 +44,10 @@ function Wait-BrowserWindowReady {
 	.EXAMPLE
 		Wait-BrowserWindowReady -ProcessName "msedge" -TitlePattern "Microsoft.{0,2}Edge" -TimeoutSeconds 10
 		Waits up to 10s for an Edge window.
+
+	.EXAMPLE
+		Wait-BrowserWindowReady -ProcessName "firefox" -ExcludeHandles $handlesBefore -TimeoutSeconds 10
+		Waits up to 10s for a Firefox window that was not there before the launch.
 	#>
 	[CmdletBinding()]
 	[OutputType([bool])]
@@ -53,6 +63,11 @@ function Wait-BrowserWindowReady {
 
 		[Parameter()]
 		[AllowNull()]
+		[AllowEmptyCollection()]
+		[IntPtr[]]$ExcludeHandles,
+
+		[Parameter()]
+		[AllowNull()]
 		[object]$Clock
 	)
 
@@ -60,6 +75,9 @@ function Wait-BrowserWindowReady {
 		$browserWindows = @(Get-WindowHandle -ProcessName $ProcessName -ErrorAction SilentlyContinue)
 		if ($TitlePattern) {
 			$browserWindows = @($browserWindows | Where-Object { $_.Title -match $TitlePattern })
+		}
+		if ($ExcludeHandles) {
+			$browserWindows = @($browserWindows | Where-Object { $ExcludeHandles -notcontains $_.Handle })
 		}
 		return ($browserWindows.Count -gt 0)
 	}
