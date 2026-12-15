@@ -1,5 +1,5 @@
 {
-  "Version": "3.17.1",
+  "Version": "3.18.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -761,6 +761,19 @@
           "Aliases": []
         },
         "Template": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "ConvertTo-BrowserTab": {
+      "Module": "Window",
+      "Parameters": {
+        "PageTabId": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "TabRecord": {
           "Mandatory": true,
           "Aliases": []
         }
@@ -1616,6 +1629,19 @@
       "Parameters": {
         "Force": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-BrowserTab": {
+      "Module": "Window",
+      "Parameters": {
+        "TimeoutMilliseconds": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "WindowHandle": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -4158,6 +4184,23 @@
         }
       }
     },
+    "Move-BrowserTab": {
+      "Module": "Window",
+      "Parameters": {
+        "FromIndex": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ToIndex": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "WindowHandle": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Move-StableWindowEarly": {
       "Module": "Window",
       "Parameters": {
@@ -6111,6 +6154,19 @@
         }
       }
     },
+    "Select-BrowserTab": {
+      "Module": "Window",
+      "Parameters": {
+        "Tab": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "TimeoutMilliseconds": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Select-PublishApiProject": {
       "Module": "Helper",
       "Parameters": {
@@ -6209,6 +6265,19 @@
         },
         "MonitorY": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Send-KeyStroke": {
+      "Module": "Window",
+      "Parameters": {
+        "KeySequence": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "WindowHandle": {
+          "Mandatory": false,
           "Aliases": []
         }
       }
