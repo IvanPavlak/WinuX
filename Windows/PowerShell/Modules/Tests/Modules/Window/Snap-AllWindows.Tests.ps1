@@ -169,8 +169,9 @@ Describe "Snap-AllWindows" {
 
 	It "refreshes a stale handle before the reset, so the reset and the snap get the live window" {
 		Add-TestTrackedWindow -Desktop 1
-		# A fingerprint that no longer matches: the tracked process is gone.
-		$script:PositionedWindowHandles[0].ProcessId = [uint32]1
+		# A dead handle: no window behind it, so its process reads as 0 and the fingerprint fails.
+		$staleHandle = [IntPtr]0x7FFFFFF0
+		$script:PositionedWindowHandles[0].Handle = $staleHandle
 		$script:entryOrder = [System.Collections.Generic.List[string]]::new()
 		Mock Resolve-PositionedWindowHandle { $script:entryOrder.Add('resolve'); [PSCustomObject]@{ Handle = $script:TestHandle; ProcessId = [uint32]$PID } }
 		Mock Reset-FancyZonesDesktopAssignment { $script:entryOrder.Add('reset'); [PSCustomObject]@{ Cleared = 0; SwitchedAway = $false } }
@@ -179,8 +180,9 @@ Describe "Snap-AllWindows" {
 
 		$script:entryOrder[0] | Should -Be 'resolve'
 		$script:entryOrder[1] | Should -Be 'reset'
-		Should -Invoke Reset-FancyZonesDesktopAssignment -Times 1 -Exactly -ParameterFilter { @($WindowHandle) -contains $script:TestHandle }
-		$script:PositionedWindowHandles[0].ProcessId | Should -Be ([uint32]$PID)
+		Should -Invoke Reset-FancyZonesDesktopAssignment -Times 1 -Exactly -ParameterFilter { @($WindowHandle) -contains $script:TestHandle -and @($WindowHandle) -notcontains $staleHandle }
+		Should -Invoke Invoke-MultiZoneWindowSnap -Times 1 -Exactly -ParameterFilter { $WindowHandle -eq $script:TestHandle }
+		$script:PositionedWindowHandles[0].Handle | Should -Be $script:TestHandle
 		$script:LastSnapAllWindowsResult.SnappedCount | Should -Be 1
 	}
 
