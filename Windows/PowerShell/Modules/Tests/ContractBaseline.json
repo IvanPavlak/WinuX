@@ -1,5 +1,5 @@
 {
-  "Version": "3.18.0",
+  "Version": "3.19.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -1261,6 +1261,35 @@
         }
       }
     },
+    "Find-BrowserTabForUrl": {
+      "Module": "Application",
+      "Parameters": {
+        "All": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Browser": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Exact": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "SkipIndex": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "TabName": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Url": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Find-ConfigurationSection": {
       "Module": "Configuration",
       "Parameters": {
@@ -1641,6 +1670,36 @@
           "Aliases": []
         },
         "WindowHandle": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-BrowserTabAssignment": {
+      "Module": "Application",
+      "Parameters": {
+        "Candidates": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "TabCount": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-BrowserTabRepairPlan": {
+      "Module": "Application",
+      "Parameters": {
+        "Browser": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Specs": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Windows": {
           "Mandatory": true,
           "Aliases": []
         }
@@ -8689,6 +8748,7 @@
     "BrowserGroupMatching.KeywordExtraction",
     "BrowserGroupMatching.Matching",
     "BrowserGroupMatching.NegativeMatching",
+    "BrowserGroupMatching.TabAware",
     "BrowserGroups",
     "CenterTerminalSizing",
     "CenterTerminalSizing.Default",

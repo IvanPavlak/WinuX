@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-15
+
+### Added
+
+- **Application module: the tab matching engine for tab-aware browser groups, pure functions that decide from tab titles alone which tab holds which URL and what a group's window lacks.** Nothing calls them yet, so no behaviour changes. `Find-BrowserTabForUrl` finds the tab that holds a URL by the title it shows (`-All` returns every matching tab, `-Exact` only the exact rules: repository, owner page, site name, never a generic keyword such as `news`); `Get-BrowserTabAssignment` gives as many of a group's URLs as possible a tab of their own, each URL keeping its preferred tab whenever no other URL needs it; `Get-BrowserTabRepairPlan` picks the window that holds a group and lists its missing URLs, and reports a URL as `Unconfirmed` instead of missing when another URL of the same host matched and an unrecognized tab is left (two mail accounts, one showing an opened message).
+- The new `BrowserGroupMatching.TabAware.RepositoryHosts` lists hosts whose URLs name a repository as `owner/repo` (ships `github.com` with its `ReservedOwners`): a tab matches such a URL only when its title holds `owner/repo`, never on the owner or the host name alone, an owner URL matches only the owner's own page, and a site page of such a host (a reserved first segment, the bare host) never matches by the host's own name. A tab whose title holds the site's name ("AP News" for apnews.com) also matches; a name of two or three characters ("BBC" for bbc.com) only as the first word of the title's last segment ("Home - BBC News"), never inside another word or in the page's own words before it.
+
 ## [3.18.0] - 2026-12-15
 
 ### Added
@@ -2228,7 +2235,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.18.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.19.0...HEAD
+[3.19.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.18.0...winux/v3.19.0
 [3.18.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.1...winux/v3.18.0
 [3.17.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.17.0...winux/v3.17.1
 [3.17.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.16.0...winux/v3.17.0

@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # OVERVIEW
 # ==============================================================================
 # This file is the central configuration hub for the entire PowerShell system.
@@ -3232,6 +3232,37 @@
 			SlugScoreMultiplier                = 1
 			HighConfidencePrimaryKeywordLength = 6
 			MultiUrlSecondaryOnlyThreshold     = 3
+		}
+
+		# Tab-aware group check: Find-BrowserTabForUrl.
+		TabAware            = @{
+			# Hosts whose URLs name a repository as owner/repo. A tab matches such a URL only when
+			# its title holds "owner/repo" - never on the owner or the host name alone. The first
+			# path segments listed under ReservedOwners are site pages, not owners.
+			RepositoryHosts     = @{
+				"github.com" = @{
+					ReservedOwners = @(
+						"orgs",
+						"settings",
+						"marketplace",
+						"features",
+						"topics",
+						"sponsors",
+						"apps",
+						"notifications",
+						"explore",
+						"search",
+						"login",
+						"pulls",
+						"issues",
+						"new",
+						"codespaces",
+						"dashboard",
+						"trending",
+						"discussions"
+					)
+				}
+			}
 		}
 	}
 
