@@ -288,6 +288,8 @@
 		})
 
 	$results = [System.Collections.Generic.List[PSObject]]::new()
+	# Work items of this pass in layout order: issued in the search loop, settled after it.
+	$pendingWorkItems = [System.Collections.Generic.List[PSObject]]::new()
 	$movedWindows = @{} # Track windows by handle to prevent duplicate moves
 	# Single source of truth for the pre-snap inset (SnapInsetPercent in configuration)
 	$insetPercent = Get-WindowInsetPercent
@@ -423,7 +425,13 @@
 		[void]$abandonedEntryKeySet.Add((& $entryKeyOf $resolvedAbandoned))
 	}
 
-	$applyPositionWorkItem = {
+	# Placement runs in two steps per pass. The issue step looks each window up again, decides
+	# whether it moves and moves it; the settle step, run for every entry after the whole pass
+	# has been issued and read back once, verifies, tracks and records it. Moving every window
+	# first and reading them back together replaces a fixed settle and a cached read per window.
+	# The issue step records its outcome on the work item: Gone (the window vanished, no row),
+	# Skipped (already in place), NoCoords (nothing to position) or Moved.
+	$issuePositionWorkItem = {
 		param(
 			[Parameter(Mandatory = $true)]
 			[PSCustomObject]$Item
@@ -514,6 +522,7 @@
 							Write-LogDebug "No windows found for process [$($config.ProcessName)]"
 						}
 					}
+					$Item | Add-Member -NotePropertyName Outcome -NotePropertyValue 'Gone' -Force
 					return
 				}
 			}
@@ -541,6 +550,7 @@
 				if (Test-LogVerbose) {
 					Write-LogDebug "Window already in correct position, skipping..." -Style Warning
 				}
+				$Item | Add-Member -NotePropertyName Outcome -NotePropertyValue 'Skipped' -Force
 			}
 			else {
 				if (Test-LogVerbose) {
@@ -604,190 +614,230 @@
 					-TargetHeight $posHeight `
 					-InsetPercent $insetPercent
 				$positionResult = $script:LastResizeWindowsResult
+				$Item | Add-Member -NotePropertyName Outcome -NotePropertyValue 'Moved' -Force
+				$Item | Add-Member -NotePropertyName PositionResult -NotePropertyValue $positionResult -Force
+				$Item | Add-Member -NotePropertyName AdjustedBounds -NotePropertyValue $resizeBounds -Force
+			}
+		}
+		else {
+			$Item | Add-Member -NotePropertyName Outcome -NotePropertyValue 'NoCoords' -Force
+		}
 
-				if ($positionResult -and $positionResult.ResizedCount -gt 0) {
-					Start-Sleep -Milliseconds $script:WindowModuleDelays.WindowPositionMs
+		# The window this entry ended up with (a recreated window replaces the matched one) and the
+		# entry key of the search that found it, for the settle step.
+		$Item | Add-Member -NotePropertyName PositionedWindow -NotePropertyValue $positionedWindowObj -Force
+		$Item | Add-Member -NotePropertyName Window -NotePropertyValue $window -Force
+		$Item | Add-Member -NotePropertyName EntryKey -NotePropertyValue $currentEntryKey -Force
+	}
 
+	$settlePositionWorkItem = {
+		param(
+			[Parameter(Mandatory = $true)]
+			[PSCustomObject]$Item
+		)
+
+		if ($Item.Outcome -eq 'Gone') { return }
+		if ($Item.Outcome -eq 'NotFound') {
+			$results.Add($Item.Row)
+			return
+		}
+
+		$window = $Item.Window
+		$config = $Item.Config
+		$posX = $Item.PosX
+		$posY = $Item.PosY
+		$posWidth = $Item.PosWidth
+		$posHeight = $Item.PosHeight
+		$positionedWindowObj = $Item.PositionedWindow
+		$currentEntryKey = $Item.EntryKey
+
+		if ($Item.Outcome -eq 'Moved') {
+			$positionResult = $Item.PositionResult
+			$adjustedX = $Item.AdjustedBounds.AdjustedX
+			$adjustedY = $Item.AdjustedBounds.AdjustedY
+			$adjustedWidth = $Item.AdjustedBounds.AdjustedWidth
+			$adjustedHeight = $Item.AdjustedBounds.AdjustedHeight
+
+			if ($positionResult -and $positionResult.ResizedCount -gt 0) {
+				$verifyWindow = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue |
+					Where-Object { $_.Handle -eq $window.Handle } |
+					Select-Object -First 1
+
+				# Both verify-by-title fallbacks exclude protected windows for the same reason
+				# as the recreated-window recovery above: a title match is exactly how a
+				# preserved workspace's window would be mistaken for the one just positioned.
+				if (-not $verifyWindow -and $window.Title) {
 					$verifyWindow = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue |
-						Where-Object { $_.Handle -eq $window.Handle } |
+						Where-Object { $_.Title -eq $window.Title -and -not $Claims.Protected.Contains($_.Handle) } |
 						Select-Object -First 1
 
-					# Both verify-by-title fallbacks exclude protected windows for the same reason
-					# as the recreated-window recovery above: a title match is exactly how a
-					# preserved workspace's window would be mistaken for the one just positioned.
-					if (-not $verifyWindow -and $window.Title) {
-						$verifyWindow = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue |
-							Where-Object { $_.Title -eq $window.Title -and -not $Claims.Protected.Contains($_.Handle) } |
-							Select-Object -First 1
-
-						if ($verifyWindow -and (Test-LogVerbose)) {
-							Write-LogDebug "Window handle changed after positioning (was: $($window.Handle), now: $($verifyWindow.Handle))" -Style Warning
-						}
+					if ($verifyWindow -and (Test-LogVerbose)) {
+						Write-LogDebug "Window handle changed after positioning (was: $($window.Handle), now: $($verifyWindow.Handle))" -Style Warning
 					}
+				}
 
-					if (-not $verifyWindow -and $config.WindowTitle) {
-						$verifyWindow = Get-WindowHandle -WindowTitle $config.WindowTitle -ErrorAction SilentlyContinue |
-							Where-Object { -not $Claims.Protected.Contains($_.Handle) } |
-							Select-Object -First 1
+				if (-not $verifyWindow -and $config.WindowTitle) {
+					$verifyWindow = Get-WindowHandle -WindowTitle $config.WindowTitle -ErrorAction SilentlyContinue |
+						Where-Object { -not $Claims.Protected.Contains($_.Handle) } |
+						Select-Object -First 1
 
-						if ($verifyWindow -and (Test-LogVerbose)) {
-							Write-LogDebug "Found window by WindowTitle pattern (new handle: $($verifyWindow.Handle))" -Style Warning
-						}
+					if ($verifyWindow -and (Test-LogVerbose)) {
+						Write-LogDebug "Found window by WindowTitle pattern (new handle: $($verifyWindow.Handle))" -Style Warning
 					}
+				}
 
-					if ($verifyWindow) {
-						$verifyTolerance = 20
-						$verifyXMatch = [Math]::Abs($verifyWindow.Left - $adjustedX) -le $verifyTolerance
-						$verifyYMatch = [Math]::Abs($verifyWindow.Top - $adjustedY) -le $verifyTolerance
-						$verifyWidthMatch = [Math]::Abs($verifyWindow.Width - $adjustedWidth) -le $verifyTolerance
-						$verifyHeightMatch = [Math]::Abs($verifyWindow.Height - $adjustedHeight) -le $verifyTolerance
+				if ($verifyWindow) {
+					$verifyTolerance = 20
+					$verifyXMatch = [Math]::Abs($verifyWindow.Left - $adjustedX) -le $verifyTolerance
+					$verifyYMatch = [Math]::Abs($verifyWindow.Top - $adjustedY) -le $verifyTolerance
+					$verifyWidthMatch = [Math]::Abs($verifyWindow.Width - $adjustedWidth) -le $verifyTolerance
+					$verifyHeightMatch = [Math]::Abs($verifyWindow.Height - $adjustedHeight) -le $verifyTolerance
 
-						if ($verifyXMatch -and $verifyYMatch) {
-							if ($verifyWidthMatch -and $verifyHeightMatch) {
-								if (Test-LogVerbose) {
-									Write-LogDebug "✓ Position and dimensions verified!" -Style Success
-								}
+					if ($verifyXMatch -and $verifyYMatch) {
+						if ($verifyWidthMatch -and $verifyHeightMatch) {
+							if (Test-LogVerbose) {
+								Write-LogDebug "✓ Position and dimensions verified!" -Style Success
 							}
-							else {
-								if (Test-LogVerbose) {
-									Write-LogDebug "✓ Position verified, but dimensions differ (app may enforce size constraints)" -Style Warning
-									Write-LogDebug "Expected: ${adjustedWidth}x${adjustedHeight}, Actual: $($verifyWindow.Width)x$($verifyWindow.Height)"
-									Write-LogDebug "Proceeding with snap - FancyZones will use current window position"
-								}
-							}
-
-							$positionedWindowObj = $verifyWindow
-							$trackingDesktopNumber = $config.DesktopNumber + $DesktopOffset
-							Add-PositionedWindow `
-								-WindowHandle $verifyWindow.Handle `
-								-ExpectedX $posX `
-								-ExpectedY $posY `
-								-ExpectedWidth $posWidth `
-								-ExpectedHeight $posHeight `
-								-WindowTitle $verifyWindow.Title `
-								-DesktopNumber $trackingDesktopNumber `
-								-ExpectedProcessName $verifyWindow.ProcessName `
-								-ExpectedProcessId ([uint32]$verifyWindow.ProcessId) `
-								-SingleZone:([bool]$Item.SingleZone) `
-								-LayoutOrder $Item.LayoutOrder
 						}
 						else {
 							if (Test-LogVerbose) {
-								Write-LogDebug "Post-positioning verification failed, retrying once..." -Style Warning
-								Write-LogDebug "Expected: ($adjustedX, $adjustedY) ${adjustedWidth}x${adjustedHeight}"
-								Write-LogDebug "Actual: ($($verifyWindow.Left), $($verifyWindow.Top)) $($verifyWindow.Width)x$($verifyWindow.Height)"
-							}
-
-							$null = Resize-Windows `
-								-WindowHandle $verifyWindow.Handle `
-								-TargetX $posX `
-								-TargetY $posY `
-								-TargetWidth $posWidth `
-								-TargetHeight $posHeight `
-								-InsetPercent $insetPercent
-							$retryResult = $script:LastResizeWindowsResult
-
-							if ($retryResult -and $retryResult.ResizedCount -gt 0) {
-								Start-Sleep -Milliseconds $script:WindowModuleDelays.WindowPositionMs
-
-								$retryVerifyWindow = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue |
-									Where-Object { $_.Handle -eq $verifyWindow.Handle } |
-									Select-Object -First 1
-
-								if (-not $retryVerifyWindow -and $verifyWindow.Title) {
-									$retryVerifyWindow = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue |
-										Where-Object { $_.Title -eq $verifyWindow.Title -and -not $Claims.Protected.Contains($_.Handle) } |
-										Select-Object -First 1
-								}
-
-								if (-not $retryVerifyWindow -and $config.WindowTitle) {
-									$retryVerifyWindow = Get-WindowHandle -WindowTitle $config.WindowTitle -ErrorAction SilentlyContinue |
-										Where-Object { -not $Claims.Protected.Contains($_.Handle) } |
-										Select-Object -First 1
-								}
-
-								if ($retryVerifyWindow) {
-									$retryXMatch = [Math]::Abs($retryVerifyWindow.Left - $adjustedX) -le $verifyTolerance
-									$retryYMatch = [Math]::Abs($retryVerifyWindow.Top - $adjustedY) -le $verifyTolerance
-									$retryWidthMatch = [Math]::Abs($retryVerifyWindow.Width - $adjustedWidth) -le $verifyTolerance
-									$retryHeightMatch = [Math]::Abs($retryVerifyWindow.Height - $adjustedHeight) -le $verifyTolerance
-
-									if ($retryXMatch -and $retryYMatch) {
-										if ($retryWidthMatch -and $retryHeightMatch) {
-											if (Test-LogVerbose) {
-												Write-LogDebug "✓ Retry successful!" -Style Success
-											}
-										}
-										else {
-											if (Test-LogVerbose) {
-												Write-LogDebug "✓ Retry: Position verified, dimensions differ (app constraints)" -Style Warning
-											}
-										}
-
-										$positionedWindowObj = $retryVerifyWindow
-										$trackingDesktopNumber = $config.DesktopNumber + $DesktopOffset
-										Add-PositionedWindow `
-											-WindowHandle $retryVerifyWindow.Handle `
-											-ExpectedX $posX `
-											-ExpectedY $posY `
-											-ExpectedWidth $posWidth `
-											-ExpectedHeight $posHeight `
-											-WindowTitle $retryVerifyWindow.Title `
-											-DesktopNumber $trackingDesktopNumber `
-											-ExpectedProcessName $retryVerifyWindow.ProcessName `
-											-ExpectedProcessId ([uint32]$retryVerifyWindow.ProcessId) `
-											-SingleZone:([bool]$Item.SingleZone) `
-											-LayoutOrder $Item.LayoutOrder
-									}
-									else {
-										if (Test-LogVerbose) {
-											Write-LogDebug "Retry failed, window position still incorrect" -Style Error
-											Write-LogDebug "Expected: ($adjustedX, $adjustedY), Actual: ($($retryVerifyWindow.Left), $($retryVerifyWindow.Top))"
-										}
-									}
-								}
+								Write-LogDebug "✓ Position verified, but dimensions differ (app may enforce size constraints)" -Style Warning
+								Write-LogDebug "Expected: ${adjustedWidth}x${adjustedHeight}, Actual: $($verifyWindow.Width)x$($verifyWindow.Height)"
+								Write-LogDebug "Proceeding with snap - FancyZones will use current window position"
 							}
 						}
+
+						$positionedWindowObj = $verifyWindow
+						$trackingDesktopNumber = $config.DesktopNumber + $DesktopOffset
+						Add-PositionedWindow `
+							-WindowHandle $verifyWindow.Handle `
+							-ExpectedX $posX `
+							-ExpectedY $posY `
+							-ExpectedWidth $posWidth `
+							-ExpectedHeight $posHeight `
+							-WindowTitle $verifyWindow.Title `
+							-DesktopNumber $trackingDesktopNumber `
+							-ExpectedProcessName $verifyWindow.ProcessName `
+							-ExpectedProcessId ([uint32]$verifyWindow.ProcessId) `
+							-SingleZone:([bool]$Item.SingleZone) `
+							-LayoutOrder $Item.LayoutOrder
 					}
 					else {
 						if (Test-LogVerbose) {
-							Write-LogDebug "Window not found after positioning!" -Style Error
-							Write-LogDebug "Original handle: [$($window.Handle)], Title: [$($window.Title)]"
+							Write-LogDebug "Post-positioning verification failed, retrying once..." -Style Warning
+							Write-LogDebug "Expected: ($adjustedX, $adjustedY) ${adjustedWidth}x${adjustedHeight}"
+							Write-LogDebug "Actual: ($($verifyWindow.Left), $($verifyWindow.Top)) $($verifyWindow.Width)x$($verifyWindow.Height)"
+						}
 
-							if ($config.WindowTitle) {
-								$diagWindows = Get-WindowHandle -WindowTitle $config.WindowTitle -ErrorAction SilentlyContinue
-								if ($diagWindows) {
-									Write-LogDebug "Windows matching WindowTitle pattern [$($config.WindowTitle)]:"
-									foreach ($diagWin in $diagWindows | Select-Object -First 3) {
-										Write-LogDebug "• Handle: [$($diagWin.Handle)] Title: [$($diagWin.Title)]"
+						$null = Resize-Windows `
+							-WindowHandle $verifyWindow.Handle `
+							-TargetX $posX `
+							-TargetY $posY `
+							-TargetWidth $posWidth `
+							-TargetHeight $posHeight `
+							-InsetPercent $insetPercent
+						$retryResult = $script:LastResizeWindowsResult
+
+						if ($retryResult -and $retryResult.ResizedCount -gt 0) {
+							Start-Sleep -Milliseconds $script:WindowModuleDelays.WindowPositionMs
+
+							$retryVerifyWindow = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue |
+								Where-Object { $_.Handle -eq $verifyWindow.Handle } |
+								Select-Object -First 1
+
+							if (-not $retryVerifyWindow -and $verifyWindow.Title) {
+								$retryVerifyWindow = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue |
+									Where-Object { $_.Title -eq $verifyWindow.Title -and -not $Claims.Protected.Contains($_.Handle) } |
+									Select-Object -First 1
+							}
+
+							if (-not $retryVerifyWindow -and $config.WindowTitle) {
+								$retryVerifyWindow = Get-WindowHandle -WindowTitle $config.WindowTitle -ErrorAction SilentlyContinue |
+									Where-Object { -not $Claims.Protected.Contains($_.Handle) } |
+									Select-Object -First 1
+							}
+
+							if ($retryVerifyWindow) {
+								$retryXMatch = [Math]::Abs($retryVerifyWindow.Left - $adjustedX) -le $verifyTolerance
+								$retryYMatch = [Math]::Abs($retryVerifyWindow.Top - $adjustedY) -le $verifyTolerance
+								$retryWidthMatch = [Math]::Abs($retryVerifyWindow.Width - $adjustedWidth) -le $verifyTolerance
+								$retryHeightMatch = [Math]::Abs($retryVerifyWindow.Height - $adjustedHeight) -le $verifyTolerance
+
+								if ($retryXMatch -and $retryYMatch) {
+									if ($retryWidthMatch -and $retryHeightMatch) {
+										if (Test-LogVerbose) {
+											Write-LogDebug "✓ Retry successful!" -Style Success
+										}
 									}
+									else {
+										if (Test-LogVerbose) {
+											Write-LogDebug "✓ Retry: Position verified, dimensions differ (app constraints)" -Style Warning
+										}
+									}
+
+									$positionedWindowObj = $retryVerifyWindow
+									$trackingDesktopNumber = $config.DesktopNumber + $DesktopOffset
+									Add-PositionedWindow `
+										-WindowHandle $retryVerifyWindow.Handle `
+										-ExpectedX $posX `
+										-ExpectedY $posY `
+										-ExpectedWidth $posWidth `
+										-ExpectedHeight $posHeight `
+										-WindowTitle $retryVerifyWindow.Title `
+										-DesktopNumber $trackingDesktopNumber `
+										-ExpectedProcessName $retryVerifyWindow.ProcessName `
+										-ExpectedProcessId ([uint32]$retryVerifyWindow.ProcessId) `
+										-SingleZone:([bool]$Item.SingleZone) `
+										-LayoutOrder $Item.LayoutOrder
 								}
 								else {
-									Write-LogDebug "No windows found matching WindowTitle pattern [$($config.WindowTitle)]"
+									if (Test-LogVerbose) {
+										Write-LogDebug "Retry failed, window position still incorrect" -Style Error
+										Write-LogDebug "Expected: ($adjustedX, $adjustedY), Actual: ($($retryVerifyWindow.Left), $($retryVerifyWindow.Top))"
+									}
 								}
-							}
-
-							$diagProcessWindows = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue
-							if ($diagProcessWindows) {
-								Write-LogDebug "Windows for process [$($config.ProcessName)]:"
-								foreach ($diagWin in $diagProcessWindows | Select-Object -First 3) {
-									Write-LogDebug "• Handle: [$($diagWin.Handle)] Title: [$($diagWin.Title)]"
-								}
-							}
-							else {
-								Write-LogDebug "No windows found for process [$($config.ProcessName)]"
 							}
 						}
 					}
 				}
 				else {
 					if (Test-LogVerbose) {
-						Write-LogDebug "Failed to set window position!" -Style Error
+						Write-LogDebug "Window not found after positioning!" -Style Error
+						Write-LogDebug "Original handle: [$($window.Handle)], Title: [$($window.Title)]"
+
+						if ($config.WindowTitle) {
+							$diagWindows = Get-WindowHandle -WindowTitle $config.WindowTitle -ErrorAction SilentlyContinue
+							if ($diagWindows) {
+								Write-LogDebug "Windows matching WindowTitle pattern [$($config.WindowTitle)]:"
+								foreach ($diagWin in $diagWindows | Select-Object -First 3) {
+									Write-LogDebug "• Handle: [$($diagWin.Handle)] Title: [$($diagWin.Title)]"
+								}
+							}
+							else {
+								Write-LogDebug "No windows found matching WindowTitle pattern [$($config.WindowTitle)]"
+							}
+						}
+
+						$diagProcessWindows = Get-WindowHandle -ProcessName $config.ProcessName -ErrorAction SilentlyContinue
+						if ($diagProcessWindows) {
+							Write-LogDebug "Windows for process [$($config.ProcessName)]:"
+							foreach ($diagWin in $diagProcessWindows | Select-Object -First 3) {
+								Write-LogDebug "• Handle: [$($diagWin.Handle)] Title: [$($diagWin.Title)]"
+							}
+						}
+						else {
+							Write-LogDebug "No windows found for process [$($config.ProcessName)]"
+						}
 					}
 				}
 			}
+			else {
+				if (Test-LogVerbose) {
+					Write-LogDebug "Failed to set window position!" -Style Error
+				}
+			}
 		}
-		else {
+		elseif ($Item.Outcome -eq 'NoCoords') {
 			if (Test-LogVerbose) {
 				Write-LogDebug "No positioning required" -Style Step
 			}
@@ -1098,11 +1148,16 @@
 				}
 			}
 
-			$results.Add([PSCustomObject]@{
-					ProcessName   = $config.ProcessName
-					Status        = "Not Found"
-					DesktopNumber = $config.DesktopNumber
-					EntryKey      = $currentEntryKey
+			# Queued, not added: rows come back in layout order, and the placed entries'
+			# rows are only written once the whole pass has been read back.
+			$pendingWorkItems.Add([PSCustomObject]@{
+					Outcome = 'NotFound'
+					Row     = [PSCustomObject]@{
+						ProcessName   = $config.ProcessName
+						Status        = "Not Found"
+						DesktopNumber = $config.DesktopNumber
+						EntryKey      = $currentEntryKey
+					}
 				})
 			continue
 		}
@@ -1271,11 +1326,14 @@
 					Write-LogDebug "✗ No unclaimed window left for duplicate entry [$layoutKey]" -Style Warning
 				}
 
-				$results.Add([PSCustomObject]@{
-						ProcessName   = $config.ProcessName
-						Status        = "Not Found"
-						DesktopNumber = $config.DesktopNumber
-						EntryKey      = $currentEntryKey
+				$pendingWorkItems.Add([PSCustomObject]@{
+						Outcome = 'NotFound'
+						Row     = [PSCustomObject]@{
+							ProcessName   = $config.ProcessName
+							Status        = "Not Found"
+							DesktopNumber = $config.DesktopNumber
+							EntryKey      = $currentEntryKey
+						}
 					})
 				continue
 			}
@@ -1462,11 +1520,46 @@
 				Start-Sleep -Milliseconds $script:WindowModuleDelays.WindowPositionMs
 			}
 
-			& $applyPositionWorkItem -Item $positionWorkItem
+			& $issuePositionWorkItem -Item $positionWorkItem
+			$pendingWorkItems.Add($positionWorkItem)
 
 			# Mark this handle as claimed so no later entry (duplicate or not) takes it again
 			[void]$claimedHandles.Add($window.Handle)
 		}
+	}
+
+	# Read every moved window back together: one rect read per window per poll, until each sits
+	# where it was put (position within the verification tolerance; an app may enforce its own
+	# size) or the budget runs out. This is what the per-window settle used to wait for. A window
+	# whose handle is no longer readable ends its wait at once: the settle step looks for it
+	# again. A window still elsewhere after the budget gets the settle step's single retry.
+	$movedWorkItems = @($pendingWorkItems | Where-Object {
+			$_.Outcome -eq 'Moved' -and $_.PositionResult -and $_.PositionResult.ResizedCount -gt 0
+		})
+	if ($movedWorkItems.Count -gt 0) {
+		$readBackTolerance = $script:WindowModuleTolerances.PositionVerificationPx
+		$readBack = Wait-Until -TimeoutMs $script:WindowModuleDelays.PlacementReadBackMs -PollIntervalMs 15 -Condition {
+			foreach ($movedItem in $movedWorkItems) {
+				$rect = New-Object WindowModule.RECT
+				if (-not [WindowModule.Native]::GetWindowRect($movedItem.Window.Handle, [ref]$rect)) { continue }
+				if ([Math]::Abs($rect.Left - $movedItem.AdjustedBounds.AdjustedX) -gt $readBackTolerance -or
+					[Math]::Abs($rect.Top - $movedItem.AdjustedBounds.AdjustedY) -gt $readBackTolerance) {
+					return $false
+				}
+			}
+			return $true
+		}
+		# A read-back that ran out its budget cost the whole PlacementReadBackMs: say so, or a slow
+		# pass looks like slow placement.
+		if (-not $readBack) {
+			Write-LogDebug "Placement read-back hit its $($script:WindowModuleDelays.PlacementReadBackMs) ms ceiling with $($movedWorkItems.Count) moved window(s); the settle step retries any still elsewhere" -Style Warning
+		}
+		# The settle step reads windows through the cache: start it from what the read-back saw.
+		Clear-WindowCache
+	}
+
+	foreach ($pendingWorkItem in $pendingWorkItems) {
+		& $settlePositionWorkItem -Item $pendingWorkItem
 	}
 
 	Write-LogDebug "=> Window layouts applied!" -Style Success

@@ -24,6 +24,10 @@ $script:WindowModuleDelays = @{
 	WindowRestoreMs    = 25
 	# Delay after SetWindowPos for window to settle
 	WindowPositionMs   = 25
+	# Budget for reading a placement pass's moved windows back together (Set-WindowLayouts): the
+	# wait ends as soon as every moved window reads where it was put, so this is a ceiling, paid
+	# only when a window never gets there (its settle step then retries it once).
+	PlacementReadBackMs = 300
 	# Delay after Move-Window for virtual desktop operations
 	VirtualDesktopMs   = 25
 	# Delay after writing applied-layouts.json before the probe shortcut that confirms FancyZones
