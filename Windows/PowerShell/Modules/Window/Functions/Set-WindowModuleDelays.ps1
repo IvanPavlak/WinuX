@@ -16,10 +16,13 @@ function Set-WindowModuleDelays {
 		  virtual-desktop switch fires
 		- WindowRestoreMs: Delay after ShowWindow restore operations
 		- WindowPositionMs: Delay after SetWindowPos for window to settle
+		- PlacementReadBackMs: Ceiling on Set-WindowLayouts' read-back of a pass's moved windows
+		  (ends as soon as every window reads where it was put)
 		- VirtualDesktopMs: Delay after Move-Window for virtual desktop operations
 		- AppliedLayoutsReloadMs: Delay after writing applied-layouts.json before the probe
 		  shortcut that confirms FancyZones reloaded it
-		Defaults (WindowModuleState.ps1): 25 for every key except AppliedLayoutsReloadMs (150).
+		Defaults (WindowModuleState.ps1): 25 for every key except AppliedLayoutsReloadMs (150) and
+		PlacementReadBackMs (300).
 
 	.EXAMPLE
 		Set-WindowModuleDelays -Delays @{ FocusSettleMs = 10; WindowRestoreMs = 10 }

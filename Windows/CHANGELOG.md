@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.23.0] - 2026-12-16
+
+### Added
+
+- Window module: the `PlacementReadBackMs` delay (300 ms, set through `Set-WindowModuleDelays`) caps how long `Set-WindowLayouts` waits for the windows it moved in one pass to read back where they were put.
+
+### Changed
+
+- **`Set-WindowLayouts` places a pass's windows as a batch: it issues every move first, reads all the moved windows back together, then verifies and records each entry in layout order.** Each moved window used to pay a fixed 25 ms settle and a read-back of its own before the next one moved, so a pass cost the sum of its windows; it now costs about its slowest window, and the placement phase of a workspace open drops by about half. The verification, the single re-position retry and the FancyZones snap are unchanged, a read-back that runs out its budget says so in the debug log, and the result rows, `Not Found` included, still come back in layout order.
+
 ## [3.22.0] - 2026-12-15
 
 ### Added
@@ -2271,7 +2281,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.22.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.23.0...HEAD
+[3.23.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.22.0...winux/v3.23.0
 [3.22.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.21.0...winux/v3.22.0
 [3.21.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.20.0...winux/v3.21.0
 [3.20.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.19.0...winux/v3.20.0

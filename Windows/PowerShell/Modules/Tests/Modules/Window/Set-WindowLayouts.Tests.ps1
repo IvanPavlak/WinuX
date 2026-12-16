@@ -212,6 +212,8 @@ Describe "Set-WindowLayouts" {
 				[PSCustomObject]@{ AdjustedX = 100; AdjustedY = 50; AdjustedWidth = 1800; AdjustedHeight = 900; ZoneCenterX = 1000; ZoneCenterY = 500 }
 			}
 			Mock Resize-Windows { $script:LastResizeWindowsResult = [PSCustomObject]@{ ResizedCount = 1 } }
+			# The pass's read-back of its moved windows (its own context covers it).
+			Mock Wait-Until { $true }
 			Mock Add-PositionedWindow { }
 			Mock Get-WindowHandle {
 				@([PSCustomObject]@{
@@ -646,6 +648,118 @@ Describe "Set-WindowLayouts" {
 		}
 	}
 
+	Context "Batched placement (every move issued, then one read-back)" {
+		# A pass moves every window first and reads them back together, instead of a fixed settle
+		# and a cached read after each move: the pass costs about its slowest window, not the sum.
+		BeforeEach {
+			Mock Test-LogVerbose { $false }
+			Mock Write-LogDebug { }
+			Mock Clear-WindowCache { }
+			Mock Start-Sleep { }
+			Mock Get-MonitorSpecs {
+				[PSCustomObject]@{
+					Primary = [PSCustomObject]@{ X = 0; Y = 0; WorkX = 0; WorkY = 0; WorkWidth = 2000; WorkHeight = 1000 }
+				}
+			}
+			Mock Move-WindowToVirtualDesktop { $true }
+			Mock Get-InsetWindowBounds {
+				[PSCustomObject]@{ AdjustedX = 100; AdjustedY = 50; AdjustedWidth = 1800; AdjustedHeight = 900; ZoneCenterX = 1000; ZoneCenterY = 500 }
+			}
+			Mock Get-FancyZone {
+				[PSCustomObject]@{ X = 0; Y = 0; Width = 2000; Height = 1000; ZoneIndex = 0; ZoneName = $ZoneName; TotalZoneCount = 2 }
+			}
+			$script:placementSteps = [System.Collections.Generic.List[string]]::new()
+			Mock Resize-Windows {
+				$script:placementSteps.Add("move $([int64]$WindowHandle)")
+				$script:LastResizeWindowsResult = [PSCustomObject]@{ ResizedCount = 1 }
+			}
+			Mock Wait-Until { $script:placementSteps.Add('read-back'); $true }
+			Mock Add-PositionedWindow { $script:placementSteps.Add("track $([int64]$WindowHandle)") }
+			$script:batchWindows = @(
+				[PSCustomObject]@{ Handle = [IntPtr]0xA001; Title = 'One'; ProcessName = 'one'; ProcessId = 1; Left = 100; Top = 50; Width = 1800; Height = 900 }
+				[PSCustomObject]@{ Handle = [IntPtr]0xA002; Title = 'Two'; ProcessName = 'two'; ProcessId = 2; Left = 100; Top = 50; Width = 1800; Height = 900 }
+				[PSCustomObject]@{ Handle = [IntPtr]0xA003; Title = 'Three'; ProcessName = 'three'; ProcessId = 3; Left = 100; Top = 50; Width = 1800; Height = 900 }
+			)
+			Mock Get-WindowHandle {
+				param($ProcessName, $WindowTitle)
+				@($script:batchWindows | Where-Object { $_.ProcessName -eq $ProcessName })
+			}
+			$script:LastMoveWindowToVirtualDesktopResult = $null
+			$script:batchLayout = @(
+				@{ ProcessName = 'one'; DesktopNumber = 1; Monitor = 'Primary'; Zone = 'Left' }
+				@{ ProcessName = 'two'; DesktopNumber = 1; Monitor = 'Primary'; Zone = 'Right' }
+				@{ ProcessName = 'three'; DesktopNumber = 1; Monitor = 'Primary'; Zone = 'Right' }
+			)
+			$script:batchMonitorConfig = @{ Primary = @{ VirtualDesktopLayouts = @{ 1 = 'Two' } } }
+			$script:batchMonitorInfo = @([PSCustomObject]@{ DeviceName = '\\.\DISPLAY1' })
+		}
+
+		It "moves every window, reads them back once, then tracks each in layout order" {
+			$results = @(Set-WindowLayouts -LayoutConfig $script:batchLayout -MonitorInfo $script:batchMonitorInfo -MonitorConfig $script:batchMonitorConfig)
+
+			$script:placementSteps | Should -Be @(
+				"move $(0xA001)", "move $(0xA002)", "move $(0xA003)",
+				'read-back',
+				"track $(0xA001)", "track $(0xA002)", "track $(0xA003)"
+			)
+			@($results | Where-Object { $_.Status -eq 'Configured' }).Count | Should -Be 3
+			($results | ForEach-Object { [int64]$_.Handle }) | Should -Be @(0xA001, 0xA002, 0xA003)
+		}
+
+		It "pays no fixed settle after a move that reads back in place" {
+			$null = Set-WindowLayouts -LayoutConfig $script:batchLayout -MonitorInfo $script:batchMonitorInfo -MonitorConfig $script:batchMonitorConfig
+
+			Should -Invoke Start-Sleep -Times 0 -Exactly
+			Should -Invoke Wait-Until -Times 1 -Exactly
+		}
+
+		It "reads back only the windows that moved, and says when the read-back hits its ceiling" {
+			Mock Resize-Windows {
+				$script:placementSteps.Add("move $([int64]$WindowHandle)")
+				$moved = if ([int64]$WindowHandle -eq 0xA002) { 0 } else { 1 }
+				$script:LastResizeWindowsResult = [PSCustomObject]@{ ResizedCount = $moved }
+			}
+			Mock Wait-Until { $false }
+
+			$null = Set-WindowLayouts -LayoutConfig $script:batchLayout -MonitorInfo $script:batchMonitorInfo -MonitorConfig $script:batchMonitorConfig
+
+			Should -Invoke Write-LogDebug -Times 1 -Exactly -ParameterFilter { $Message -like '*read-back hit its*ceiling with 2 moved window(s)*' }
+		}
+
+		It "skips the read-back when no window moved" {
+			Mock Resize-Windows { $script:LastResizeWindowsResult = [PSCustomObject]@{ ResizedCount = 0 } }
+
+			$null = Set-WindowLayouts -LayoutConfig $script:batchLayout -MonitorInfo $script:batchMonitorInfo -MonitorConfig $script:batchMonitorConfig
+
+			Should -Invoke Wait-Until -Times 0 -Exactly
+		}
+
+		It "retries a window that still reads elsewhere only after the whole pass was read back" {
+			Mock Wait-Until { $script:placementSteps.Add('read-back'); $false }
+			$script:batchWindows = @(
+				[PSCustomObject]@{ Handle = [IntPtr]0xA001; Title = 'One'; ProcessName = 'one'; ProcessId = 1; Left = 900; Top = 600; Width = 1800; Height = 900 }
+			)
+
+			$null = Set-WindowLayouts -LayoutConfig @($script:batchLayout[0]) -MonitorInfo $script:batchMonitorInfo -MonitorConfig $script:batchMonitorConfig
+
+			$script:placementSteps | Should -Be @("move $(0xA001)", 'read-back', "move $(0xA001)")
+			Should -Invoke Add-PositionedWindow -Times 0 -Exactly
+		}
+
+		It "keeps a Not Found row in its layout position among the placed rows" {
+			$layout = @(
+				$script:batchLayout[0]
+				@{ ProcessName = 'missing'; DesktopNumber = 1; Monitor = 'Primary'; Zone = 'Left' }
+				$script:batchLayout[1]
+			)
+
+			$results = @(Set-WindowLayouts -LayoutConfig $layout -MonitorInfo $script:batchMonitorInfo -MonitorConfig $script:batchMonitorConfig)
+
+			@($results | ForEach-Object { $_.ProcessName }) | Should -Be @('one', 'missing', 'two')
+			@($results | ForEach-Object { $_.Status }) | Should -Be @('Configured', 'Not Found', 'Configured')
+		}
+	}
+
 	Context "Layout order through zone positioning" {
 		# Same harness as the SingleZone cases: every window already sits at the inset bounds, so
 		# the post-positioning verification passes and Add-PositionedWindow is reached.
@@ -664,6 +778,8 @@ Describe "Set-WindowLayouts" {
 				[PSCustomObject]@{ AdjustedX = 100; AdjustedY = 50; AdjustedWidth = 1800; AdjustedHeight = 900; ZoneCenterX = 1000; ZoneCenterY = 500 }
 			}
 			Mock Resize-Windows { $script:LastResizeWindowsResult = [PSCustomObject]@{ ResizedCount = 1 } }
+			# The pass's read-back of its moved windows (its own context covers it).
+			Mock Wait-Until { $true }
 			Mock Add-PositionedWindow { }
 			Mock Get-FancyZone {
 				[PSCustomObject]@{ X = 0; Y = 0; Width = 2000; Height = 1000; ZoneIndex = 0; ZoneName = $ZoneName; TotalZoneCount = 2 }
