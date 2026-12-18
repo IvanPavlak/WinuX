@@ -1,5 +1,5 @@
 {
-  "Version": "3.23.0",
+  "Version": "3.24.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -4749,6 +4749,10 @@
           "Mandatory": false,
           "Aliases": []
         },
+        "FocusTabIndex": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "InSameShell": {
           "Mandatory": false,
           "Aliases": []
@@ -4831,6 +4835,10 @@
       "Module": "Application",
       "Parameters": {
         "Distribution": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "FocusTabIndex": {
           "Mandatory": false,
           "Aliases": []
         },

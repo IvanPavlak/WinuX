@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.24.0] - 2026-12-18
+
+### Added
+
+- `Open-Terminal -FocusTabIndex` and `Open-WSLTab -FocusTabIndex` end the `wt` invocation that opens the tabs with `focus-tab -t <n>`, so the tab to focus is chosen after every tab exists.
+
+### Fixed
+
+- **`Open-ProjectTerminals` focuses the requested tab when its tabs open in a new window, instead of leaving the last one active.** The focus was a separate `wt focus-tab` call that reached Windows Terminal before the tabs did, after which each new tab activated itself; it now rides at the end of the `wt` invocation that opens the window's last tab. The spawns are queued while the projects are read and opened afterwards, so each project's success line follows its tabs. In the shell's own window the target is still selected through UI Automation; when that window cannot be identified or its tab strip cannot be read, the last opened tab now stays active instead of racing the tabs with `wt focus-tab` or Ctrl+Shift+Tab keystrokes, and the `origin` fallback no longer passes `focus-tab -n`, which `wt` does not support.
+- `Open-ProjectTerminals -FocusTab origin` gives the calling tab its own title back once it is selected, instead of leaving it named `OriginTab_<number>`.
+
 ## [3.23.0] - 2026-12-16
 
 ### Added
@@ -2281,7 +2292,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.23.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.24.0...HEAD
+[3.24.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.23.0...winux/v3.24.0
 [3.23.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.22.0...winux/v3.23.0
 [3.22.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.21.0...winux/v3.22.0
 [3.21.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.20.0...winux/v3.21.0

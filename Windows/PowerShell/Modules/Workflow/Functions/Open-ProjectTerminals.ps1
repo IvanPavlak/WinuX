@@ -87,14 +87,20 @@ function Open-ProjectTerminals {
 		Options:
 		- "origin": Returns focus to the original tab where the function was called
 		- "ProjectName.PathKey": Focuses a specific project tab (e.g., "ExampleProject.Api", "WinuX.Root")
-		- Numeric index: Focuses tab at specific position (e.g., "0" for first tab, "1" for second tab)
+		- Numeric index: Focuses the tab at that position in the target window (e.g., "0" for the
+		  first tab, "1" for the second). In a new window that is the first project tab; in this
+		  shell's own window it is the window's first tab, where a workspace was started from
 		Default: "0" (focuses the first tab)
 
-		When the tabs open in this shell's own window, the function waits until every created tab is
-		in the tab strip and then selects the target through UI Automation (Select-WindowsTerminalTab).
-		Otherwise, or when UI Automation cannot select it, it falls back to `wt focus-tab` for "origin"
-		and numeric targets and to keyboard navigation (Ctrl+Shift+Tab) relative to the last created
-		tab for named targets.
+		Focus applies only when the tabs share one window and this call opened at least one tab. In
+		a new window, which holds exactly the tabs this call opens, the target's position is sent as
+		`focus-tab -t <n>` at the end of the wt invocation that opens the last of them, so Windows
+		Terminal runs it after the tabs exist. In this shell's own window the function waits until
+		every created tab is in the tab strip and then selects the target through UI Automation
+		(Select-WindowsTerminalTab): a named tab by its title, a position by its index. When that
+		window was only guessed or its tab strip cannot be read, nothing is focused and the last
+		opened tab stays active; there is no separate `wt focus-tab` call, which could reach Windows
+		Terminal before the tabs it follows.
 
 	.PARAMETER Force
 		Forces opening terminals even if they are already open. Bypasses the idempotency check that
@@ -269,8 +275,12 @@ function Open-ProjectTerminals {
 	}
 
 	# Handle origin tab naming for later focus
+	# The caller's tab is renamed to a unique marker so it can be selected by title once the project
+	# tabs are open; its own title is kept and put back at the end.
 	$originTabName = $null
+	$originalTabTitle = $null
 	if ($FocusTab -eq "origin" -and $InSameShell -and $InSameGroup) {
+		$originalTabTitle = $host.UI.RawUI.WindowTitle
 		$originTabName = "OriginTab_$(Get-Random -Minimum 10000 -Maximum 99999)"
 		$host.UI.RawUI.WindowTitle = $originTabName
 	}
@@ -314,9 +324,16 @@ function Open-ProjectTerminals {
 		$hostingTerminal = Resolve-HostingTerminalTab
 	}
 
-	# Track tab names and their relative positions for focus functionality
-	$tabNamesList = @()
-	$totalTabsCreated = 0
+	# Every wt spawn of the run, in order. Nothing is spawned inside the project loop: the focus has
+	# to ride on the LAST spawn into the focus window (see the focus step at the end), and which
+	# spawn that is is known only once every project has been read. Entries are Pwsh (one batched
+	# Open-Terminal call), WSL (one Open-WSLTab call) and Done (a project's success line, printed
+	# once its spawns are out).
+	$spawnPlan = [System.Collections.Generic.List[object]]::new()
+
+	# The titles of the tabs this call opens in the focus window ($sharedWindowId), in tab order -
+	# what a numeric -FocusTab counts over.
+	$focusWindowTabs = [System.Collections.Generic.List[string]]::new()
 
 	# Whether a tab's command should end in "; Invoke-Onefetch".
 	#
@@ -403,12 +420,19 @@ function Open-ProjectTerminals {
 			$flushPendingTabs = {
 				if ($pendingTabCommands.Count -eq 0) { return }
 				$batchWindowId = if ($projectWindowId) { $projectWindowId } else { [guid]::NewGuid().ToString() }
-				Open-Terminal -Command $pendingTabCommands.ToArray() -WindowId $batchWindowId -TabTitles $pendingTabTitles.ToArray()
+				$spawnPlan.Add([pscustomobject]@{
+						Kind          = 'Pwsh'
+						Project       = $terminal
+						WindowId      = $batchWindowId
+						Commands      = $pendingTabCommands.ToArray()
+						Titles        = $pendingTabTitles.ToArray()
+						FocusTabIndex = -1
+					})
+				if ($sharedWindowId -and $batchWindowId -eq $sharedWindowId) {
+					$focusWindowTabs.AddRange([string[]]$pendingTabTitles.ToArray())
+				}
 				$pendingTabCommands.Clear()
 				$pendingTabTitles.Clear()
-				# Small settle between separate wt invocations targeting the same window
-				# (one per batch, not per tab).
-				Start-Sleep -Milliseconds 25
 			}
 
 			$queueTab = {
@@ -446,11 +470,18 @@ function Open-ProjectTerminals {
 						& $flushPendingTabs
 
 						$wslWindowId = if ($projectWindowId) { $projectWindowId } else { [guid]::NewGuid().ToString() }
-						Open-WSLTab -Distribution $tab.Distribution -Path $tab.Path -TabTitle $tabName -WindowId $wslWindowId -Quiet
-
-						# Track tab names in order
-						$tabNamesList += $tabName
-						$totalTabsCreated++
+						$spawnPlan.Add([pscustomobject]@{
+								Kind          = 'WSL'
+								Project       = $terminal
+								WindowId      = $wslWindowId
+								Distribution  = $tab.Distribution
+								Path          = $tab.Path
+								Title         = $tabName
+								FocusTabIndex = -1
+							})
+						if ($sharedWindowId -and $wslWindowId -eq $sharedWindowId) {
+							$focusWindowTabs.Add($tabName)
+						}
 					}
 					catch {
 						Write-LogError "Error opening WSL tab: [$_]" -NoLeadingNewline
@@ -469,50 +500,115 @@ function Open-ProjectTerminals {
 					}
 
 					& $queueTab $cmd $tabName
-
-					# Track tab names in order
-					$tabNamesList += $tabName
-					$totalTabsCreated++
 				}
 				catch {
 					Write-LogError "Error opening [$tabName] tab: [$_]" -NoLeadingNewline
 				}
 			}
 
-			# Open whatever is still queued for this project in one wt invocation.
+			# Queue whatever is still pending for this project as one wt invocation.
 			& $flushPendingTabs
 
-			Write-LogSuccess "Project [$terminal] terminals opened!"
+			$spawnPlan.Add([pscustomobject]@{ Kind = 'Done'; Project = $terminal })
 		}
 		catch {
 			Write-LogError "Error: $($_.Exception.Message)" -BlankLineAfter
 		}
 	}
 
-	# Focus tab based on FocusTab parameter (only when tabs share a window)
-	$focusWindowId = $sharedWindowId
-	$focusedThroughUia = $false
+	# Work out which tab to focus. A numeric -FocusTab is a position in the target window's tab strip.
+	# A new window this call creates holds exactly the tabs this call opens there, in order, so its
+	# positions are known up front and the focus rides on the last spawn into that window
+	# (`focus-tab -t <n>` at the end of that same wt invocation). The caller's own window already
+	# holds tabs of its own - "0" there is the tab the command was typed in, which is where a
+	# workspace returns to - so there the target is selected through UI Automation once the tabs
+	# have landed (see below): a named tab by its title, a position by its index.
+	$focusIsOwnWindow = [bool]($sharedWindowId -and $sharedWindowId -eq $callerWindowId)
+	$focusTargetTitle = $null
+	$focusTargetIndex = -1
 
-	# Tabs that went into this shell's own window can be selected through UI Automation once they
-	# have all landed. `wt focus-tab` cannot promise that: it is a separate wt.exe call that can
-	# reach Windows Terminal before the new-tab calls queued ahead of it, and the last created tab
-	# then ends up active instead of the requested one. The window was resolved before the tabs
-	# opened; only an identified window is used, because selecting a tab in a guessed window could
-	# act on another terminal window. A guess leaves the focus to `wt focus-tab` below, which
-	# targets window 0 - the caller's window, which Open-Terminal activated before the spawn.
-	if ($hostingTerminal -and $hostingTerminal.Exact) {
-		$selectParams = @{ WindowHandle = $hostingTerminal.Handle }
-		if ($FocusTab -eq "origin" -and $originTabName) {
-			$selectParams["TabTitle"] = $originTabName
+	if ($FocusTab -and $sharedWindowId -and $focusWindowTabs.Count -gt 0) {
+		if ($FocusTab -eq "origin") {
+			if ($focusIsOwnWindow -and $originTabName) {
+				$focusTargetTitle = $originTabName
+			}
 		}
 		elseif ($FocusTab -match '^\d+$') {
-			$selectParams["TabIndex"] = [int]$FocusTab
+			$position = [int]$FocusTab
+			if ($focusIsOwnWindow -or $position -lt $focusWindowTabs.Count) {
+				$focusTargetIndex = $position
+			}
 		}
-		elseif ($tabNamesList -contains $FocusTab) {
-			$selectParams["TabTitle"] = $FocusTab
+		elseif ($focusWindowTabs.Contains($FocusTab)) {
+			$focusTargetTitle = $FocusTab
+			if (-not $focusIsOwnWindow) {
+				$focusTargetIndex = $focusWindowTabs.IndexOf($FocusTab)
+			}
 		}
 
-		if ($selectParams.Count -gt 1) {
+		if (-not $focusTargetTitle -and $focusTargetIndex -lt 0) {
+			Write-LogWarning "Warning: Tab [$FocusTab] not found in opened tabs!"
+		}
+	}
+
+	if (-not $focusIsOwnWindow -and $focusTargetIndex -ge 0) {
+		for ($i = $spawnPlan.Count - 1; $i -ge 0; $i--) {
+			if ($spawnPlan[$i].Kind -ne 'Done' -and $spawnPlan[$i].WindowId -eq $sharedWindowId) {
+				$spawnPlan[$i].FocusTabIndex = $focusTargetIndex
+				break
+			}
+		}
+	}
+
+	# Spawn everything, in the order it was queued.
+	foreach ($spawn in $spawnPlan) {
+		try {
+			switch ($spawn.Kind) {
+				'Pwsh' {
+					$terminalParams = @{
+						Command       = $spawn.Commands
+						WindowId      = $spawn.WindowId
+						TabTitles     = $spawn.Titles
+						FocusTabIndex = $spawn.FocusTabIndex
+					}
+					Open-Terminal @terminalParams
+					# Small settle between separate wt invocations targeting the same window
+					# (one per batch, not per tab).
+					Start-Sleep -Milliseconds 25
+				}
+				'WSL' {
+					$wslParams = @{
+						Distribution  = $spawn.Distribution
+						Path          = $spawn.Path
+						TabTitle      = $spawn.Title
+						WindowId      = $spawn.WindowId
+						FocusTabIndex = $spawn.FocusTabIndex
+						Quiet         = $true
+					}
+					Open-WSLTab @wslParams
+				}
+				'Done' {
+					Write-LogSuccess "Project [$($spawn.Project)] terminals opened!"
+				}
+			}
+		}
+		catch {
+			Write-LogError "Error opening [$($spawn.Project)] tabs: [$_]" -NoLeadingNewline
+		}
+	}
+
+	# The caller's own window: select the target through UI Automation once every tab this call
+	# opened there is in the tab strip. The window was resolved before the tabs opened; only an
+	# identified window is used, because selecting a tab in a guessed window could act on another
+	# terminal window. Nothing here falls back to a separate `wt focus-tab` call: it can reach
+	# Windows Terminal before the tabs it follows, after which every new tab activates itself and
+	# the last one stays active.
+	if ($focusIsOwnWindow -and ($focusTargetTitle -or $focusTargetIndex -ge 0)) {
+		$focusedThroughUia = $false
+		$selectParams = @{ WindowHandle = $null }
+		if ($focusTargetTitle) { $selectParams.TabTitle = $focusTargetTitle } else { $selectParams.TabIndex = $focusTargetIndex }
+
+		if ($hostingTerminal -and $hostingTerminal.Exact) {
 			# Normally met within a few polls; the budget only bounds a tab that never appears.
 			$tabStrip = @{ Readable = $true }
 			[void](Wait-Until -TimeoutMs 3000 -PollIntervalMs 50 -Condition {
@@ -521,63 +617,23 @@ function Open-ProjectTerminals {
 						$tabStrip.Readable = $false
 						return $true
 					}
-					@($tabNamesList | Where-Object { $liveTabTitles -notcontains $_ }).Count -eq 0
+					@($focusWindowTabs | Where-Object { $liveTabTitles -notcontains $_ }).Count -eq 0
 				})
 
 			if ($tabStrip.Readable) {
+				$selectParams.WindowHandle = $hostingTerminal.Handle
 				$focusedThroughUia = Select-WindowsTerminalTab @selectParams
 			}
 		}
+
+		if (-not $focusedThroughUia) {
+			Write-LogDebug "Could not select tab [$FocusTab] in this shell's window - the last opened tab stays active"
+		}
 	}
 
-	if ($FocusTab -and $focusWindowId -and -not $focusedThroughUia) {
-
-		if ($FocusTab -eq "origin" -and $originTabName) {
-			# Focus by tab name (origin tab)
-			Start-Process wt -ArgumentList @("-w", $focusWindowId, "focus-tab", "-n", $originTabName) -WindowStyle Hidden
-		}
-		elseif ($FocusTab -match '^\d+$') {
-			# Focus by tab index (numeric string)
-			Start-Process wt -ArgumentList @("-w", $focusWindowId, "focus-tab", "-t", $FocusTab) -WindowStyle Hidden
-		}
-		elseif ($tabNamesList -contains $FocusTab) {
-			# Focus by tracked tab name (navigate relative to last created tab)
-			# The last created tab is currently active, find how many tabs back we need to go
-			$targetPosition = $tabNamesList.IndexOf($FocusTab)
-			$lastPosition = $tabNamesList.Count - 1
-			$stepsBack = $lastPosition - $targetPosition
-
-			if ($stepsBack -gt 0) {
-				# Use keyboard shortcuts to navigate backwards through tabs
-				# Load Windows Forms for SendKeys
-				Add-Type -AssemblyName System.Windows.Forms
-
-				# Focus the Windows Terminal window first
-				$wtProcess = Get-Process | Where-Object { $_.ProcessName -eq "WindowsTerminal" } | Select-Object -First 1
-				if ($wtProcess) {
-					# Bring Windows Terminal to foreground
-					[void][System.Reflection.Assembly]::LoadWithPartialName("Microsoft.VisualBasic")
-					try {
-						[Microsoft.VisualBasic.Interaction]::AppActivate($wtProcess.Id)
-					}
-					catch {
-						# Process may have exited or lacks a visible window - fall back to window handle
-						$wtWindow = Get-WindowsTerminalWindow | Select-Object -First 1
-						if ($wtWindow) {
-							[void](Set-WindowForeground -Handle $wtWindow.Handle)
-						}
-					}
-
-					# Send Ctrl+Shift+Tab to move backwards through tabs
-					for ($i = 0; $i -lt $stepsBack; $i++) {
-						Send-TerminalKeys "^+{TAB}"
-					}
-				}
-			}
-			# If stepsBack is 0, the tab is already active (it's the last created tab)
-		}
-		else {
-			Write-LogWarning "Warning: Tab [$FocusTab] not found in opened tabs!"
-		}
+	# The marker has done its job (the select above is the only reader): give the caller's tab its
+	# own title back.
+	if ($originTabName -and $null -ne $originalTabTitle) {
+		$host.UI.RawUI.WindowTitle = $originalTabTitle
 	}
 }

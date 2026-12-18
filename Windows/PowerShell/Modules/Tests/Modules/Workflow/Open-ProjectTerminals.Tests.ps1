@@ -21,8 +21,8 @@ BeforeAll {
 	function Resolve-Selection { param($InputObject, $OptionList, $MenuTitle, [switch]$AllowMultipleSelections) $InputObject }
 	function Resolve-ProjectPath { param($ProjectName, $PathKey) "C:\Fake\$ProjectName\$PathKey" }
 	function Test-TerminalTabsAlreadyOpen { param($ExpectedTabNames, $ProjectName) [PSCustomObject]@{ AllOpen = $false; FoundTabs = @() } }
-	function Open-Terminal { param($Command, [switch]$InSameShell, $WindowId, $TabTitles) }
-	function Open-WSLTab { param($Distribution, $Path, $TabTitle, $WindowId, [switch]$Quiet) }
+	function Open-Terminal { param($Command, [switch]$InSameShell, $WindowId, $TabTitles, [int]$FocusTabIndex = -1) }
+	function Open-WSLTab { param($Distribution, $Path, $TabTitle, $WindowId, [int]$FocusTabIndex = -1, [switch]$Quiet) }
 
 	# HOW a WSL tab is spawned belongs to Open-WSLTab and its own tests; what this function owns
 	# is WHICH tab it asks for, so the WSL cases assert the parameters it hands over.
@@ -57,8 +57,8 @@ Describe "Open-ProjectTerminals" {
 		Mock Resolve-Selection { param($InputObject) $InputObject }
 		Mock Resolve-ProjectPath { param($ProjectName, $PathKey) "C:\Fake\$ProjectName\$PathKey" }
 		Mock Test-TerminalTabsAlreadyOpen { [PSCustomObject]@{ AllOpen = $false; FoundTabs = @() } }
-		# No hosting terminal: the focus path falls back to the mocked `wt focus-tab` and never touches
-		# a live window. The "Focusing the requested tab" context overrides this with a fake handle.
+		# No hosting terminal: the own-window focus selects nothing and never touches a live window.
+		# The "own window" focus context overrides this with a fake handle.
 		Mock Resolve-HostingTerminalTab { $null }
 
 		$global:Configuration = @{
@@ -494,10 +494,9 @@ Describe "Open-ProjectTerminals" {
 		}
 	}
 
-	Context "Focusing the requested tab" {
+	Context "Focusing the requested tab in this shell's own window" {
 		BeforeAll {
 			# The UI Automation seams live in the Helper module, which this file never loads.
-			function Resolve-HostingTerminalTab { }
 			function Get-WindowsTerminalTabTitles { param([IntPtr]$WindowHandle) }
 			function Select-WindowsTerminalTab { param([IntPtr]$WindowHandle, [string]$TabTitle, [int]$TabIndex = -1) }
 			function Wait-Until { param([scriptblock]$Condition, [int]$TimeoutMs, [int]$PollIntervalMs) [bool](& $Condition) }
@@ -507,17 +506,42 @@ Describe "Open-ProjectTerminals" {
 			Mock Resolve-HostingTerminalTab { [PSCustomObject]@{ Handle = [IntPtr]4242; ProcessId = 1; TabTitle = "PowerShell"; Exact = $true } }
 			Mock Get-WindowsTerminalTabTitles { @("PowerShell", "TestProject.Api", "TestProject.Ui") }
 			Mock Select-WindowsTerminalTab { $true }
+			Mock Write-LogDebug { }
+			Mock Write-LogWarning { }
 		}
 
-		It "selects tab 0 of this shell's own window through UI Automation, with no wt focus-tab race" {
-			# `wt focus-tab` is a separate wt.exe call that can overtake the new-tab calls queued
-			# ahead of it, leaving the LAST created tab active - the bug this path replaces.
+		It "selects the window's first tab for the default 0, where a workspace was started from" {
 			Open-ProjectTerminals -Project "TestProject" -InSameShell
 
 			Should -Invoke Select-WindowsTerminalTab -Times 1 -Exactly -ParameterFilter {
-				$WindowHandle -eq [IntPtr]4242 -and $TabIndex -eq 0
+				$WindowHandle -eq [IntPtr]4242 -and $TabIndex -eq 0 -and [string]::IsNullOrEmpty($TabTitle)
 			}
-			Should -Invoke Start-Process -Times 0 -ParameterFilter { $ArgumentList -contains "focus-tab" }
+		}
+
+		It "selects a numeric position in the window, even past the tabs this call opened" {
+			Open-ProjectTerminals -Project "TestProject" -InSameShell -FocusTab "2"
+
+			Should -Invoke Select-WindowsTerminalTab -Times 1 -Exactly -ParameterFilter { $TabIndex -eq 2 }
+			Should -Invoke Write-LogWarning -Times 0
+		}
+
+		It "selects the caller's tab by its marker for origin and gives it its own title back" {
+			$previousTitle = $host.UI.RawUI.WindowTitle
+			try {
+				$host.UI.RawUI.WindowTitle = "CallerTab"
+				$script:titleAtSelect = $null
+				Mock Select-WindowsTerminalTab { $script:titleAtSelect = $host.UI.RawUI.WindowTitle; $true }
+
+				Open-ProjectTerminals -Project "TestProject" -InSameShell -FocusTab "origin"
+
+				Should -Invoke Select-WindowsTerminalTab -Times 1 -Exactly -ParameterFilter { $TabTitle -like "OriginTab_*" }
+				# The marker is still the title while the select looks for it, and only then restored.
+				$script:titleAtSelect | Should -BeLike "OriginTab_*"
+				$host.UI.RawUI.WindowTitle | Should -Be "CallerTab"
+			}
+			finally {
+				$host.UI.RawUI.WindowTitle = $previousTitle
+			}
 		}
 
 		It "selects a named project tab by title instead of stepping back with Ctrl+Shift+Tab" {
@@ -527,12 +551,24 @@ Describe "Open-ProjectTerminals" {
 			Should -Invoke Send-TerminalKeys -Times 0
 		}
 
-		It "falls back to wt focus-tab when the tab cannot be selected" {
+		It "never chains a focus index into the own window's spawn" {
+			# The window holds tabs of its own, so a position counted over this call's tabs would
+			# point at the wrong tab there.
+			Open-ProjectTerminals -Project "TestProject" -InSameShell
+
+			Should -Invoke Open-Terminal -Times 1 -Exactly -ParameterFilter { $FocusTabIndex -eq -1 }
+		}
+
+		It "leaves the last tab active, with no wt focus-tab spawn, when the tab cannot be selected" {
+			# A separate `wt focus-tab` can reach Windows Terminal before the tabs it follows - the
+			# race that left the last tab active.
 			Mock Select-WindowsTerminalTab { $false }
 
 			Open-ProjectTerminals -Project "TestProject" -InSameShell
 
-			Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains "focus-tab" }
+			Should -Invoke Start-Process -Times 0 -ParameterFilter { $ArgumentList -contains "focus-tab" }
+			Should -Invoke Send-TerminalKeys -Times 0
+			Should -Invoke Write-LogDebug -Times 1 -ParameterFilter { $Message -like "*this shell's window*" }
 		}
 
 		It "does not select anything while the tab strip is unreadable" {
@@ -541,7 +577,26 @@ Describe "Open-ProjectTerminals" {
 			Open-ProjectTerminals -Project "TestProject" -InSameShell
 
 			Should -Invoke Select-WindowsTerminalTab -Times 0
-			Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains "focus-tab" }
+			Should -Invoke Start-Process -Times 0 -ParameterFilter { $ArgumentList -contains "focus-tab" }
+			Should -Invoke Write-LogDebug -Times 1 -ParameterFilter { $Message -like "*this shell's window*" }
+		}
+
+		It "does not select anything when its own window is only a guess" {
+			Mock Resolve-HostingTerminalTab { [PSCustomObject]@{ Handle = [IntPtr]4242; ProcessId = 1; TabTitle = "PowerShell"; Exact = $false } }
+
+			Open-ProjectTerminals -Project "TestProject" -InSameShell
+
+			Should -Invoke Select-WindowsTerminalTab -Times 0
+			Should -Invoke Start-Process -Times 0 -ParameterFilter { $ArgumentList -contains "focus-tab" }
+		}
+
+		It "focuses nothing when every tab was already open" {
+			Mock Test-TerminalTabsAlreadyOpen { [PSCustomObject]@{ AllOpen = $true; FoundTabs = @("TestProject.Api", "TestProject.Ui") } }
+
+			Open-ProjectTerminals -Project "TestProject" -InSameShell
+
+			Should -Invoke Select-WindowsTerminalTab -Times 0
+			Should -Invoke Start-Process -Times 0 -ParameterFilter { $ArgumentList -contains "focus-tab" }
 		}
 
 		It "resolves this shell's window before any tab opens" {
@@ -556,21 +611,82 @@ Describe "Open-ProjectTerminals" {
 			Should -Invoke Resolve-HostingTerminalTab -Times 1 -Exactly
 			$script:order[0] | Should -Be 'resolve'
 		}
+	}
 
-		It "leaves the focus to wt focus-tab when its own window is only a guess" {
-			Mock Resolve-HostingTerminalTab { [PSCustomObject]@{ Handle = [IntPtr]4242; ProcessId = 1; TabTitle = "PowerShell"; Exact = $false } }
-
-			Open-ProjectTerminals -Project "TestProject" -InSameShell
-
-			Should -Invoke Select-WindowsTerminalTab -Times 0
-			Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains "focus-tab" }
+	Context "Focusing the requested tab in a new window" {
+		BeforeEach {
+			Mock Open-WSLTab { }
+			Mock Write-LogDebug { }
+			Mock Write-LogWarning { }
 		}
 
-		It "leaves tabs opened in a new window to wt focus-tab" {
+		It "chains the first tab's position into the spawn that opens the window" {
+			# focus-tab rides at the end of the same wt invocation, so it runs after the tabs exist.
 			Open-ProjectTerminals -Project "TestProject" -InSameShell:$false
 
+			Should -Invoke Open-Terminal -Times 1 -Exactly -ParameterFilter { $FocusTabIndex -eq 0 -and @($TabTitles).Count -eq 2 }
 			Should -Invoke Resolve-HostingTerminalTab -Times 0
-			Should -Invoke Select-WindowsTerminalTab -Times 0
+		}
+
+		It "chains a named tab's position" {
+			Open-ProjectTerminals -Project "TestProject" -InSameShell:$false -FocusTab "TestProject.Ui"
+
+			Should -Invoke Open-Terminal -Times 1 -Exactly -ParameterFilter { $FocusTabIndex -eq 1 }
+		}
+
+		It "counts over every project grouped into the window and rides on the LAST spawn only" {
+			$script:spawns = [System.Collections.ArrayList]@()
+			Mock Open-Terminal { [void]$script:spawns.Add([PSCustomObject]@{ Titles = @($TabTitles); FocusTabIndex = $FocusTabIndex }) }
+
+			Open-ProjectTerminals -Project "ProjectA", "ProjectB" -InSameShell:$false -FocusTab "0"
+
+			$script:spawns.Count | Should -Be 2
+			$script:spawns[0].Titles | Should -Be @("ProjectA.Root")
+			$script:spawns[0].FocusTabIndex | Should -Be -1
+			$script:spawns[1].Titles | Should -Be @("ProjectB.Root")
+			$script:spawns[1].FocusTabIndex | Should -Be 0
+		}
+
+		It "chains the focus into the WSL tab when that tab opens last" {
+			Open-ProjectTerminals -Project "DefaultProject" -InSameShell:$false -FocusTab "0"
+
+			Should -Invoke Open-Terminal -Times 1 -Exactly -ParameterFilter { $FocusTabIndex -eq -1 }
+			Should -Invoke Open-WSLTab -Times 1 -Exactly -ParameterFilter { $FocusTabIndex -eq 0 -and $TabTitle -eq "DefaultProject.WSL" }
+		}
+
+		It "warns and chains nothing for a position past the opened tabs" {
+			Open-ProjectTerminals -Project "TestProject" -InSameShell:$false -FocusTab "5"
+
+			Should -Invoke Open-Terminal -Times 1 -Exactly -ParameterFilter { $FocusTabIndex -eq -1 }
+			Should -Invoke Write-LogWarning -Times 1 -ParameterFilter { $Message -like "*5*" }
+		}
+
+		It "chains nothing when the tabs do not share one window" {
+			Open-ProjectTerminals -Project "TestProject" -InSameShell:$false -InSameGroup:$false
+
+			Should -Invoke Open-Terminal -Times 2 -Exactly -ParameterFilter { $FocusTabIndex -eq -1 }
+		}
+
+		It "never spawns a separate wt focus-tab or sends keystrokes" {
+			Open-ProjectTerminals -Project "TestProject" -InSameShell:$false -FocusTab "TestProject.Ui"
+
+			Should -Invoke Start-Process -Times 0 -ParameterFilter { $ArgumentList -contains "focus-tab" }
+			Should -Invoke Send-TerminalKeys -Times 0
+		}
+	}
+
+	Context "Spawning after every project is read" {
+		It "prints a project's success line only after its tabs were opened" {
+			$script:events = [System.Collections.Generic.List[string]]::new()
+			Mock Open-Terminal { $script:events.Add("open $(@($TabTitles)[0])") }
+			Mock Write-LogSuccess { $script:events.Add("done $Message") }
+
+			Open-ProjectTerminals -Project "ProjectA", "ProjectB" -InSameShell:$false
+
+			$script:events[0] | Should -Be "open ProjectA.Root"
+			$script:events[1] | Should -BeLike "done *ProjectA*"
+			$script:events[2] | Should -Be "open ProjectB.Root"
+			$script:events[3] | Should -BeLike "done *ProjectB*"
 		}
 	}
 }
