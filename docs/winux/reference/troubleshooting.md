@@ -127,6 +127,14 @@ Enable-ClassicContextMenu
 code --diff (Get-ChildItem (Join-Path $env:LOCALAPPDATA "Win11Debloat") -Filter "LastUsedSettings.unlinked.*.json" | Select-Object -Last 1).FullName (Join-Path $global:MachineSpecificPaths.Projects.Self.Root "Windows\Win11Debloat\LastUsedSettings.json")
 ```
 
+### A Personal Step Runs As Administrator, Or Its Output Is Missing From The Bootstrap Log
+
+**Symptom:** a `BootstrapConfig.PersonalSteps` `Command` entry without `Elevation = "Administrator"` still runs elevated, or the Bootstrap log file does not show what the program printed.
+
+**Cause:** `Bootstrap` itself runs as Administrator, and every personal step runs inside it, so the `Elevation` marker only says which entries need the rights; it does not take them away from the others. `Command` entries run in the same console so that their prompts and progress stay visible, which keeps their output out of the transcript.
+
+**Solution:** run a step that must not run elevated on its own from a normal terminal, or as a [startup task](../configuration/configuration-reference.md#startup-tasks) without `Elevation`. To keep a program's output, have it write its own log.
+
 ## Configuration Issues
 
 ### Machine Type Not Detected

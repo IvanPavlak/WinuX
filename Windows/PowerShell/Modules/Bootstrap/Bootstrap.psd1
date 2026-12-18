@@ -11,6 +11,7 @@
 		'Import-AppCsv',
 		'Initialize-Configuration',
 		'Install-WinGetPackageManager',
+		'Invoke-PersonalStepCommand',
 		'Invoke-PersonalSteps',
 		'Load-PathConfiguration',
 		'Merge-Hashtable',

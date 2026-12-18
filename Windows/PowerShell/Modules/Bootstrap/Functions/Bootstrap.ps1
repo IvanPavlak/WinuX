@@ -29,7 +29,9 @@ function Bootstrap {
 		5. Nerd Font, PowerShell modules, special folder redirections
 		6. WSL configuration (Steps.WSL)
 		7. WinGet, Scoop, and Chocolatey - install package managers then apps from CSVs
-		8. Upgrade all packages, fork-defined personal steps (BootstrapConfig.PersonalSteps, optionally machine-gated), .NET EF CLI
+		8. Upgrade all packages, fork-defined personal steps (BootstrapConfig.PersonalSteps: functions or
+		   external commands, optionally machine-gated; a failing entry is reported at the end of the
+		   run instead of stopping it), .NET EF CLI
 		9. Environment variables, Conda environments, NuGet config, npm config, taskbar pins, then
 		   Set-TaskbarSettings and Set-VisualEffects (no step toggle - both no-op until their
 		   configuration sections are set)
@@ -257,8 +259,9 @@ function Bootstrap {
 
 		# Fork-defined optional install steps (BootstrapConfig.PersonalSteps) - the base config
 		# ships an empty list, so a vanilla WinuX bootstrap runs nothing here. Entries are plain
-		# function names or machine-gated hashtables; see Invoke-PersonalSteps.
-		Invoke-PersonalSteps
+		# function names, machine-gated hashtables or external commands; see Invoke-PersonalSteps.
+		# A failing entry does not stop the run: its name comes back and is reported at the end.
+		$failedPersonalSteps = @(Invoke-PersonalSteps)
 
 		if ($steps.DotnetEf) { Install-DotnetEf } else { Write-LogWarning "dotnet-ef skipped (BootstrapConfig.Steps.DotnetEf)" }
 
@@ -353,7 +356,12 @@ function Bootstrap {
 
 		Restart-Explorer
 
-		Write-LogSuccess "Bootstrap completed"
+		if ($failedPersonalSteps.Count -gt 0) {
+			Write-LogError "Bootstrap completed with failed personal steps => $($failedPersonalSteps -join ', ') - rerun them with Invoke-PersonalSteps"
+		}
+		else {
+			Write-LogSuccess "Bootstrap completed"
+		}
 
 		Restart-Machine
 	}

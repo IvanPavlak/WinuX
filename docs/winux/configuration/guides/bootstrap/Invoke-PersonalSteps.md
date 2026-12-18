@@ -25,6 +25,11 @@ Runs the fork-defined personal install steps from `BootstrapConfig.PersonalSteps
     - Options: `LogFileLocation` (for example `Desktop`) plus `LogFilePrefix`.
     - Default: `Desktop` with prefix `BootstrapLog`.
     - More detail: [`BootstrapConfig`](../../configuration-reference.md#bootstrapconfig)
+4. Which of your own steps should Bootstrap run, and on which machine types?
+    - Options: `BootstrapConfig.PersonalSteps` entries - a function name, `@{ Function = "Name"; Machine = "PC/Laptop" }`, or an external program or script `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }`. Add `Elevation = "Administrator"` to a `Command` entry that needs administrator rights (for example an installer's machine-wide subcommand, as its own entry). Write paths with backslashes; a path must be absolute after expansion and runs in its own folder.
+    - Default: An empty list - no personal steps.
+    - Notes: Every entry reruns on every `Bootstrap`, so each must be safe to rerun. A script in another repository needs `Steps.RepositoryUpdate` on (or the clone already there). A failing entry does not stop the others; `Bootstrap` names it at the end. For a recurring run, add a [startup task](../../configuration-reference.md#startup-tasks) with the same command instead.
+    - More detail: [`BootstrapConfig`](../../configuration-reference.md#bootstrapconfig)
 
 ## Where to Put Values
 
@@ -47,6 +52,10 @@ BootstrapConfig = @{
     Steps = @{
         AiArtifacts = $true
     }
+    PersonalSteps = @(
+        @{ Function = "Install-MyBackupTool"; Machine = "PC" }
+        @{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }
+    )
 }
 ```
 
@@ -80,8 +89,14 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 @{
     BootstrapConfig = @{
         Steps = @{
-            AiArtifacts = $true
+            AiArtifacts      = $true
+            RepositoryUpdate = $true
         }
+        PersonalSteps = @(
+            @{ Function = "Install-MyBackupTool"; Machine = "PC" }
+            @{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }
+            @{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("admin-setup"); Elevation = "Administrator"; Machine = "PC/Laptop" }
+        )
     }
 }
 ```
@@ -89,6 +104,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 ## Related
 
 - [`Invoke-PersonalSteps` in the Bootstrap module reference](../../../modules/bootstrap.md#invoke-personalsteps) - parameters, usage and behaviour
+- [`Invoke-PersonalStepCommand`](Invoke-PersonalStepCommand.md) - runs each `Command` entry
 - [Bootstrap configuration guides](README.md) - every guide for this module
 - [Add New Machine](add-new-machine.md) - the full 7-step walk for bringing a new machine type online
 - [`Create-CondaEnvironments`](../application/Create-CondaEnvironments.md) - reads the same configuration

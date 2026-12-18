@@ -486,5 +486,17 @@ Describe "Bootstrap" {
 		Bootstrap
 
 		Should -Invoke Invoke-PersonalSteps -Times 1 -Exactly
+		Should -Invoke Write-LogSuccess -Times 1 -Exactly -ParameterFilter { $Message -eq 'Bootstrap completed' }
+	}
+
+	It "finishes with an error instead of success when personal steps failed, and still completes the run" {
+		$global:MachineType = 'Test'
+		Mock Invoke-PersonalSteps { 'Install-MyTool'; 'C:\Dev\MyRepo\install.ps1' }
+
+		Bootstrap
+
+		Should -Invoke Write-LogSuccess -Times 0 -ParameterFilter { $Message -eq 'Bootstrap completed' }
+		Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like '*Install-MyTool*' -and $Message -like '*MyRepo*' }
+		Should -Invoke Restart-Machine -Times 1 -Exactly
 	}
 }
