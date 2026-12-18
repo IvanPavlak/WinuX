@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.25.0] - 2026-12-18
+
+### Added
+
+- **`BootstrapConfig.PersonalSteps` entries can run an external program or script: `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }`.** A fork can now have `Bootstrap` call another repository's installer on each machine type without wrapping it in a function of its own. `Command` is a full path (placeholders and `%VARIABLES%` expanded, written with backslashes, absolute after expansion; it runs in its own folder) or a bare program name found on `PATH`; `Arguments` are expanded the same way. A `.ps1` runs in a child `pwsh -NoProfile -File`, a `.exe`, `.cmd` or `.bat` directly, in the same console, so the program's prompts and progress stay visible. `Elevation = "Administrator"` marks an entry that needs administrator rights and announces it before it runs; `Bootstrap` already runs elevated, so the marker names the entries that need it rather than granting anything. An unknown key, both `Function` and `Command`, `Arguments` or `Elevation` on a function, another `Elevation` value, a relative or missing path and a non-zero exit code fail that entry; the others still run. Documented on the Invoke-PersonalSteps guide, the Bootstrap module reference, the configuration reference and troubleshooting.
+- Bootstrap module: `Invoke-PersonalStepCommand` runs one `Command` entry in the current console and returns only its exit code.
+
+### Changed
+
+- **A failing personal step no longer stops `Bootstrap`.** A function entry that throws used to abort the whole run; it is now logged as an error, the remaining entries and steps still run, and `Bootstrap` ends with an error naming the failed entries instead of `Bootstrap completed`. `Invoke-PersonalSteps` writes those names to the pipeline (nothing when every entry succeeded), and the output of the steps themselves goes to the console only. An entry with neither `Function` nor `Command` is still skipped with a warning.
+
 ## [3.24.0] - 2026-12-18
 
 ### Added
@@ -2292,7 +2303,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.24.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.25.0...HEAD
+[3.25.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.24.0...winux/v3.25.0
 [3.24.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.23.0...winux/v3.24.0
 [3.23.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.22.0...winux/v3.23.0
 [3.22.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.21.0...winux/v3.22.0

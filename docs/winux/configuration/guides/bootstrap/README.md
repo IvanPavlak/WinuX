@@ -34,7 +34,7 @@ Longer walkthroughs that cut across several functions and keys.
 
 These read no `Configuration.psd1` keys. Their guides record that fact and show how to call them.
 
-[Expand-Hashtable](Expand-Hashtable.md), [Initialize-Configuration](Initialize-Configuration.md), [Install-WinGetPackageManager](Install-WinGetPackageManager.md), [Merge-Hashtable](Merge-Hashtable.md)
+[Expand-Hashtable](Expand-Hashtable.md), [Initialize-Configuration](Initialize-Configuration.md), [Install-WinGetPackageManager](Install-WinGetPackageManager.md), [Invoke-PersonalStepCommand](Invoke-PersonalStepCommand.md), [Merge-Hashtable](Merge-Hashtable.md)
 
 ## Related
 

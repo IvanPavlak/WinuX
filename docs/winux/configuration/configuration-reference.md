@@ -1462,9 +1462,24 @@ Anything other than the three valid values is reported as unknown rather than si
   `@{ Function = "Install-MyTool"; Machine = "PC/Laptop" }` gated per machine type exactly like
   the app CSVs' `Machine` column (`All` covers every machine; tokens are validated via
   `Test-MachineTypeScope`, so unknown machine types are reported instead of silently never
-  matching). The base ships an empty list, so a vanilla bootstrap runs none; a fork lists its
-  personal tools in `Configuration.local.psd1`. Steps that do not resolve are skipped with a
-  warning.
+  matching). An entry may instead run an external program or script:
+  `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }`.
+  `Command` is a full path (placeholders and `%VARIABLES%` expanded, written with backslashes,
+  absolute after expansion; it runs in its own folder) or a bare program name found on `PATH`;
+  `.ps1` runs in a child `pwsh -NoProfile -File`, `.exe` / `.cmd` / `.bat` directly, in the
+  same console. `Arguments` (a string or an array) are expanded the same way; write paths there with
+  backslashes too, since a `/` path that expands to a drive becomes a WSL `/mnt` path.
+  `Elevation = "Administrator"` marks a `Command` entry that needs administrator rights and is
+  announced before it runs (Bootstrap itself runs elevated, so on Windows every entry does).
+  Valid keys: `Function`, `Command`, `Arguments`, `Machine`, `Elevation`. The base ships an
+  empty list, so a vanilla bootstrap runs none; a fork lists its personal tools in
+  `Configuration.local.psd1`. Functions and bare names that do not resolve are skipped with a
+  warning; an invalid entry, a missing path, a non-zero exit code or a function that throws
+  fails that entry, the others still run, and `Bootstrap` names the failed entries at the end
+  instead of reporting success. Every entry reruns on every `Bootstrap`, so make each one safe
+  to rerun; a recurring run is a [startup task](#startup-tasks), not a personal step. An entry
+  whose script lives in another repository needs `Steps.RepositoryUpdate` on, or that clone
+  already in place.
 - `ExternalScripts` / `LocalScripts` - URLs and vendored script paths used by optional steps
   (Microsoft Activation Scripts, Win11Debloat; the `MicrosoftActivationScripts` URL entry is not
   read today, that step uses its built-in URL). The steps themselves are enabled via

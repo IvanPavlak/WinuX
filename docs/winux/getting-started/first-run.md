@@ -75,7 +75,7 @@ Every step is individually toggleable via `BootstrapConfig.Steps` (or per invoca
 │  └─→ Upgrade-All (opt-in via Steps.UpgradeAll; OFF by default)              │
 │                                                                             │
 │  PHASE 5: DEVELOPMENT TOOLS                                                 │
-│  ├─→ PersonalSteps (fork-defined; base config runs none)                    │
+│  ├─→ PersonalSteps (fork-defined functions or commands; base runs none)     │
 │  └─→ Install-DotnetEf (Entity Framework tools)                              │
 │                                                                             │
 │  PHASE 6: ENVIRONMENT CONFIGURATION                                         │

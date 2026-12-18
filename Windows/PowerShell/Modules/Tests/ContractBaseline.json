@@ -1,5 +1,5 @@
 {
-  "Version": "3.24.0",
+  "Version": "3.25.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -3494,6 +3494,23 @@
           "Aliases": []
         },
         "TimeoutSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Invoke-PersonalStepCommand": {
+      "Module": "Bootstrap",
+      "Parameters": {
+        "Arguments": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Path": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "WorkingDirectory": {
           "Mandatory": false,
           "Aliases": []
         }

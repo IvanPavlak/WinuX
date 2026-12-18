@@ -238,17 +238,28 @@ Invoked automatically by Bootstrap as the first of the package-manager setup ste
 Install-WinGetPackageManager
 ```
 
+## [Invoke-PersonalStepCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Invoke-PersonalStepCommand.ps1)
+
+- **Description:** Runs one external program or script of a `BootstrapConfig.PersonalSteps` `Command` entry in the current console, waits for it and returns its exit code as the only pipeline output. A `.ps1` runs in a child `pwsh -NoProfile -File` (the one in `$PSHOME`), so it cannot change the calling session; a `.exe`, `.cmd` or `.bat` starts directly; any other file type is refused with an error and exit code 1. Each argument is passed as one argument (quoted when it holds a space or a double quote). The program's prompts, colour and progress reach the terminal, but not the Bootstrap log file. Called by `Invoke-PersonalSteps`, which validates and expands the entry first.
+- **Parameters:** -Path, -Arguments, -WorkingDirectory
+- **Usage:** `Invoke-PersonalStepCommand -Path "C:\Dev\MyRepo\install.ps1" -Arguments "deploy" -WorkingDirectory "C:\Dev\MyRepo"`
+
+**See also:** [Invoke-PersonalSteps](#invoke-personalsteps)
+
 ## [Invoke-PersonalSteps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Invoke-PersonalSteps.ps1)
 
-- **Description:** Runs the fork-defined personal install steps from `BootstrapConfig.PersonalSteps`. Each entry is either a plain function name (runs on every machine type) or `@{ Function = "Name"; Machine = "PC/Laptop" }` gated per machine type exactly like the app CSVs' `Machine` column, with scope tokens validated via `Test-MachineTypeScope`. Entries without a `Function` name and entries that do not resolve to an exported command are skipped with a warning; out-of-scope entries are skipped silently. When nothing applies - the list is empty (the base config ships it empty) or every entry is gated to other machine types - it reports so with a warning naming the current machine type. Requires administrator privileges (asserted up front via `Test-AdminPrivileges`, so a non-elevated run fails fast instead of mid-step). Called automatically by `Bootstrap` right after `Upgrade-All`.
+- **Description:** Runs the fork-defined personal install steps from `BootstrapConfig.PersonalSteps`. Each entry is a plain function name (runs on every machine type), `@{ Function = "Name"; Machine = "PC/Laptop" }`, or an external program or script `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All"; Elevation = "Administrator" }` run through `Invoke-PersonalStepCommand`. `Machine` gates an entry per machine type exactly like the app CSVs' `Machine` column, with scope tokens validated via `Test-MachineTypeScope`; out-of-scope entries are skipped silently. Placeholders and `%VARIABLES%` are expanded in `Command` and `Arguments`; a path must be absolute after expansion and exist, and runs in its own folder; a bare name is looked up on `PATH`. `Elevation = "Administrator"` (only on `Command` entries) is announced before the entry runs. Entries with neither `Function` nor `Command`, and functions or bare names that do not resolve, are skipped with a warning. An invalid entry (unknown key, both `Function` and `Command`, `Arguments` or `Elevation` on a function, another `Elevation` value), a missing or relative path, a non-zero exit code and a function that throws are logged as errors and fail that entry without stopping the others; the failed entry names are the function's only pipeline output, and `Bootstrap` reports them at the end instead of success. Step output goes to the console, never to the pipeline. When nothing applies - the list is empty (the base config ships it empty) or every entry is gated to other machine types - it reports so with a warning naming the current machine type. Requires administrator privileges (asserted up front via `Test-AdminPrivileges`, so a non-elevated run fails fast instead of mid-step). Called automatically by `Bootstrap` right after `Upgrade-All`.
 - **Usage:** `Invoke-PersonalSteps`
 
 ```powershell
 # Run every configured personal step applicable to the current machine type
 Invoke-PersonalSteps
+
+# Keep the names of the entries that failed
+$failed = @(Invoke-PersonalSteps)
 ```
 
-**See also:** [Test-MachineTypeScope](#test-machinetypescope)
+**See also:** [Invoke-PersonalStepCommand](#invoke-personalstepcommand), [Test-MachineTypeScope](#test-machinetypescope)
 
 ## [Load-PathConfiguration](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Load-PathConfiguration.ps1)
 

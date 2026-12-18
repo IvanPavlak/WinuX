@@ -114,6 +114,7 @@ decisions behind them, and where the values go. Each module's `README.md` indexe
 | `KillAll.Steps`                                    | `Kill-All`, `Resolve-KillAllSteps`                 |
 | `Universal.VisibleWindowExclusions`                | `Terminate-AllProcessesWithVisibleWindows`, `Report-KillAllSurvivors`, `Get-WorkspaceOpenDelta` (via `Resolve-VisibleWindowExclusions`) |
 | `BootstrapConfig.Steps`                            | `Bootstrap`, `Resolve-BootstrapSteps` (incl. the default-on `StartupTasks` step → `Set-StartupTasks`, the default-on `LoginItems` step → `Set-LoginItems`, the opt-in `AiArtifacts` step → `Deploy-AiArtifacts`, the `AiMarketplaces` step → `Deploy-AiMarketplaces`, the `AiMcpServers` step → `Deploy-AiMcpServers`, and the `AiProfileInit` step → `Initialize-AiProfile`) |
+| `BootstrapConfig.PersonalSteps`                    | `Invoke-PersonalSteps` (called by `Bootstrap`; `Command` entries run through `Invoke-PersonalStepCommand`, `Machine` scopes through `Test-MachineTypeScope`, placeholders through `Expand-Hashtable`) |
 | `AiArtifacts`, `AiHarnesses`                       | `Deploy-AiArtifacts`, `Update-AiArtifacts`, `List-AiArtifacts`, `Get-AiArtifactPlan`, `Get-AiArtifactRoster` (via `Resolve-AiArtifactsConfig`); the `claude-plugin-dirs` hook of `Deploy-AiArtifacts` writes `env.CLAUDE_CODE_PLUGIN_DIRS` of `~\.claude\settings.json` through `Resolve-AiModsPluginDirs` and `Set-ClaudeSettingsEnv`, and checks the CLI with `Test-AiModsCli` |
 | `AiProfiles`                                       | `Resolve-AiProfile`, and through it `Deploy-AiArtifacts` (rules item, harnesses, includes and excludes; the `managed-settings` destination rendered by `ConvertTo-AiManagedSettings` and written by `Deploy-AiManagedSettings` with `ai-profile.conf`, the ownership guard and the repository policy hook), `Deploy-AiMcpServers`, `Deploy-AiMarketplaces`, `List-AiArtifacts`, `Test-AiProfile`, `Initialize-AiProfile`, `Switch-AiProfile` (writes the switch file `Resolve-AiProfile` reads, then redeploys) |
 | `AiArtifacts.Checkouts`, `AiArtifacts.Manifests`  | `Get-AiArtifactRoster` (checkout and manifest sources), `Get-AiArtifactManifest` (the manifest format), `Sync-AiManifestCache` (the `%LOCALAPPDATA%\WinuX\ai-manifests` cache, run by `Deploy-AiArtifacts` and `Update-AiArtifacts`) |
@@ -208,7 +209,8 @@ Phase 4 (Packages):              Resolve-PackageManagers (base => WinGet alone)
                                  → Install-ScoopPackageManager → Install-ScoopApps
                                  → Install-ChocolateyPackageManager → Install-ChocolateyApps → Upgrade-All
                                  (each manager runs only if in play: PackageManagers + non-empty app list)
-Phase 5 (Dev Tools):             PersonalSteps (fork-defined; base runs none) → Install-DotnetEf
+Phase 5 (Dev Tools):             PersonalSteps (fork-defined functions or external commands via
+                                 Invoke-PersonalStepCommand; base runs none) → Install-DotnetEf
 Phase 6 (Environment):           Set-EnvironmentVariables -Auto → Create-CondaEnvironments
                                  → Configure-NuGetConfig → Configure-NpmConfig
 Phase 7 (Taskbar):               Configure-Taskbar -FromBootstrap → Set-TaskbarSettings → Set-VisualEffects
