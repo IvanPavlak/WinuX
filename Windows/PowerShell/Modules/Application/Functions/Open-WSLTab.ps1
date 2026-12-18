@@ -42,6 +42,12 @@ function Open-WSLTab {
 	.PARAMETER WindowId
 		The Windows Terminal window to open the tab in. Omitted, the caller's window is used.
 
+	.PARAMETER FocusTabIndex
+		0-based position of the tab to focus once this tab is open, counted over the whole target
+		window. It is sent as `focus-tab -t <n>` at the end of the same wt invocation, so Windows
+		Terminal runs it after the tab exists - which is how a project whose last tab is a WSL tab
+		still focuses the tab it was asked to. -1 (default) focuses nothing.
+
 	.PARAMETER Quiet
 		Suppresses the title and success lines, for callers that do their own logging around a batch
 		of tabs. The unconfigured-distribution warning is suppressed with them.
@@ -68,6 +74,9 @@ function Open-WSLTab {
 
 		[Parameter()]
 		[string]$WindowId,
+
+		[Parameter()]
+		[int]$FocusTabIndex = -1,
 
 		[Parameter()]
 		[switch]$Quiet
@@ -107,6 +116,11 @@ function Open-WSLTab {
 
 		if (Test-ConfigValue $Path) {
 			$arguments += @("wsl.exe", "-d", $distro, "--cd", $Path)
+		}
+
+		# A standalone ";" ends the tab's commandline and starts the next subcommand.
+		if ($FocusTabIndex -ge 0) {
+			$arguments += @(";", "focus-tab", "-t", [string]$FocusTabIndex)
 		}
 
 		Start-Process wt -ArgumentList $arguments -WindowStyle Hidden

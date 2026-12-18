@@ -46,6 +46,14 @@ function Open-Terminal {
 		opened by hand from the default profile, instead of the pwsh.exe command line Windows
 		Terminal would otherwise fall back to.
 
+	.PARAMETER FocusTabIndex
+		0-based position of the tab to focus once the tabs are open, counted over the whole target
+		window. It is sent as `focus-tab -t <n>` at the end of the same wt invocation that opens the
+		tabs, so Windows Terminal runs it after every one of them exists. A separate `wt focus-tab`
+		call cannot promise that: it can reach Windows Terminal before the tabs it follows, and each
+		new tab then activates itself, leaving the last one active. -1 (default) focuses nothing.
+		Ignored when no -Command is given.
+
 	.EXAMPLE
 		Open-Terminal
 
@@ -60,6 +68,10 @@ function Open-Terminal {
 
 	.EXAMPLE
 		Open-Terminal -Command "docker ps", "kubectl get pods" -TabTitles "Docker", "K8s" -Administrator
+
+	.EXAMPLE
+		Open-Terminal -Command "Set-Location C:\Projects\API", "Set-Location C:\Projects\UI" -TabTitles "API", "UI" -WindowId "my-window" -FocusTabIndex 0
+		Opens both tabs in a new window and leaves the first one active.
 	#>
 	[CmdletBinding()]
 	param(
@@ -76,7 +88,10 @@ function Open-Terminal {
 		[string]$WindowId,
 
 		[Parameter()]
-		[string[]]$TabTitles
+		[string[]]$TabTitles,
+
+		[Parameter()]
+		[int]$FocusTabIndex = -1
 	)
 
 	try {
@@ -213,6 +228,13 @@ function Open-Terminal {
 			}
 
 			if ($batchArgs.Count -gt 0) {
+				# The focus rides on the LAST batch, after its tabs: subcommands of one wt command line
+				# run in order, so it cannot overtake them. Its few characters stay well inside the
+				# defensive margin below the Windows command-line limit.
+				if ($FocusTabIndex -ge 0) {
+					$batchArgs.AddRange([string[]]@(";", "focus-tab", "-t", [string]$FocusTabIndex))
+				}
+
 				& $spawnBatch $batchArgs.ToArray()
 			}
 		}

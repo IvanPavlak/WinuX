@@ -589,7 +589,15 @@ Get-CimInstance Win32_Process -Filter "Name = 'Obsidian.com'" | ForEach-Object {
 
 **Why it happened:** `Open-ProjectTerminals` applied `-FocusTab` (default `"0"`, the first tab) with a separate `wt focus-tab` call. Each `wt` call reaches Windows Terminal on its own, so the focus call could arrive before the new-tab calls queued ahead of it, and the last tab to be created became the active one.
 
-**Solution:** Fixed in 0.1.94. When the tabs open in the shell's own window, `Open-ProjectTerminals` waits until every created tab is in the tab strip and then selects the requested tab through UI Automation (`Select-WindowsTerminalTab`). `wt focus-tab` is only the fallback, for tabs opened in a new window or a tab strip that cannot be read.
+**Solution:** Fixed in 0.1.94. When the tabs open in the shell's own window, `Open-ProjectTerminals` waits until every created tab is in the tab strip and then selects the requested tab through UI Automation (`Select-WindowsTerminalTab`).
+
+### Project Tabs In A New Window End On The Last Tab
+
+**Problem:** `Open-ProjectTerminals` opens its tabs in a new window (because the current window already holds another project's tabs, or `-InSameShell:$false`) and the last tab is active instead of the first one, or the one `-FocusTab` names.
+
+**Why it happened:** For a new window, and as the fallback when the tab strip could not be read, the focus was a separate `wt focus-tab` call. It reached Windows Terminal before the new-tab call had built the tabs, and each new tab then activated itself.
+
+**Solution:** Fixed. In a new window the position of the tab to focus is sent as `focus-tab -t <n>` at the end of the same `wt` invocation that opens the tabs (`Open-Terminal -FocusTabIndex`), so it runs after they exist. There is no separate `wt focus-tab` call any more: in the shell's own window, a window that cannot be identified or a tab strip that cannot be read now leaves the last opened tab active (a debug line says so) instead of racing the tabs.
 
 ### Project Tabs Open In The Other Terminal Window
 

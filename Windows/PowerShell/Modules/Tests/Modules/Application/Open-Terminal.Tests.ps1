@@ -148,6 +148,52 @@ Describe "Open-Terminal" {
 		}
 	}
 
+	Context "Focusing a tab once the tabs are open" {
+		It "ends the wt invocation with focus-tab after the last new-tab" {
+			# Subcommands of one wt command line run in order, so the focus cannot overtake the tabs.
+			$script:capturedArgs = $null
+			Mock Start-Process { $script:capturedArgs = @($ArgumentList) }
+
+			Open-Terminal -Command "echo one", "echo two" -TabTitles "A", "B" -WindowId "focus-window" -FocusTabIndex 0
+
+			Should -Invoke Start-Process -Times 1 -Exactly
+			$count = $script:capturedArgs.Count
+			$script:capturedArgs[($count - 4)..($count - 1)] | Should -Be @(";", "focus-tab", "-t", "0")
+			[Array]::LastIndexOf($script:capturedArgs, 'new-tab') | Should -BeLessThan ($count - 4)
+		}
+
+		It "focuses nothing by default" {
+			$script:capturedArgs = $null
+			Mock Start-Process { $script:capturedArgs = @($ArgumentList) }
+
+			Open-Terminal -Command "echo one", "echo two" -WindowId "focus-window"
+
+			$script:capturedArgs | Should -Not -Contain "focus-tab"
+		}
+
+		It "puts the focus on the last batch only when the tabs are split over several" {
+			$script:spawns = [System.Collections.ArrayList]@()
+			Mock Start-Process { [void]$script:spawns.Add(@($ArgumentList)) }
+			# Each command is long enough that two of them pass the batch length limit.
+			$longCommand = "echo " + ("x" * 9000)
+
+			Open-Terminal -Command $longCommand, $longCommand, $longCommand -WindowId "focus-window" -FocusTabIndex 2
+
+			$script:spawns.Count | Should -BeGreaterThan 1
+			for ($i = 0; $i -lt $script:spawns.Count - 1; $i++) {
+				$script:spawns[$i] | Should -Not -Contain "focus-tab"
+			}
+			$last = $script:spawns[$script:spawns.Count - 1]
+			$last[($last.Count - 3)..($last.Count - 1)] | Should -Be @("focus-tab", "-t", "2")
+		}
+
+		It "ignores the focus when no command is given" {
+			Open-Terminal -FocusTabIndex 0
+
+			Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $null -eq $ArgumentList }
+		}
+	}
+
 	Context "Tab titles" {
 		It "Should title a tab left without a TabTitles entry after the shell" {
 			$script:capturedArgs = $null

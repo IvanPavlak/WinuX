@@ -110,6 +110,20 @@ Describe "Open-WSLTab" {
 		$arguments | Should -Contain "/mnt/c/Dev/Demo"
 	}
 
+	It "ends the wt invocation with focus-tab when a tab to focus is given" {
+		# The tab's commandline ends at the standalone ";", so the focus runs after the tab exists.
+		$arguments = Get-NewTabArguments -Parameters @{ Path = "/mnt/c/Dev/Demo"; FocusTabIndex = 1 }
+
+		$arguments[($arguments.Count - 4)..($arguments.Count - 1)] | Should -Be @(";", "focus-tab", "-t", "1")
+		[Array]::IndexOf($arguments, "/mnt/c/Dev/Demo") | Should -BeLessThan ($arguments.Count - 4)
+	}
+
+	It "focuses nothing by default" {
+		$arguments = Get-NewTabArguments
+
+		$arguments | Should -Not -Contain "focus-tab"
+	}
+
 	It "opens the tab in the window it is given" {
 		$arguments = Get-NewTabArguments -Parameters @{ WindowId = "project-window" }
 
