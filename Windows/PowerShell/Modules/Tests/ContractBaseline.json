@@ -1,5 +1,5 @@
 {
-  "Version": "3.25.0",
+  "Version": "3.26.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -3211,6 +3211,19 @@
     "Install-PowerShellModules": {
       "Module": "Application",
       "Parameters": {}
+    },
+    "Install-PublishUiDependencies": {
+      "Module": "Helper",
+      "Parameters": {
+        "Command": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "UiPath": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
     },
     "Install-ScoopApps": {
       "Module": "Application",
@@ -7740,6 +7753,15 @@
     "Test-ManifestCompleteness": {
       "Module": "Helper",
       "Parameters": {}
+    },
+    "Test-NpmDependenciesCurrent": {
+      "Module": "Helper",
+      "Parameters": {
+        "UiPath": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
     },
     "Test-PositionedWindow": {
       "Module": "Window",

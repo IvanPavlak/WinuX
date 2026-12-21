@@ -34,7 +34,10 @@ function Publish-Project {
 
 		Several profiles: a failure does not stop the others; a per-profile summary table is
 		printed and $LASTEXITCODE is set to 1 when any profile failed (0 otherwise). The npm
-		dependency install runs once per run.
+		dependency install runs once per run, is skipped when node_modules was installed after the
+		last change to package.json and the lockfile, and an npm ci that fails with a system error
+		while node_modules exists is retried once as npm install --no-save
+		(Install-PublishUiDependencies).
 
 		Steps (PublishProject.Steps, overridden by -Skip / -Include): InstallDependencies,
 		PruneAppSettings, UiRequire, VerifyMarkers, OpenFolder ("Ask" prompts, $true opens,
@@ -279,11 +282,9 @@ function Publish-Project {
 
 	# ---- Dependencies, once per run ----
 	if ($uiFolder -and $requireFailures.Count -lt $profiles.Count -and $steps.InstallDependencies -and -not [string]::IsNullOrWhiteSpace([string]$settings.UiInstall)) {
-		$installCommand = Resolve-NpmInstallCommand -Command ([string]$settings.UiInstall) -UiPath $uiFolder
-		Write-LogStep "Installing UI dependencies => $installCommand"
-		$installExit = Invoke-NpmInstallCommand -Command $installCommand -WorkingDirectory $uiFolder
+		$installExit = Install-PublishUiDependencies -Command ([string]$settings.UiInstall) -UiPath $uiFolder
 		if ($installExit -ne 0) {
-			Write-LogError "UI dependency install exited with code $installExit - nothing was published!"
+			Write-LogError "UI dependency install exited with code $installExit - nothing was published! A file under node_modules may be held open by an editor, a dev server or antivirus: close it and run again, or pass -Skip InstallDependencies to build with the installed packages."
 			return
 		}
 	}
