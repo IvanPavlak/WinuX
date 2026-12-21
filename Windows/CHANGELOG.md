@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.26.0] - 2026-12-21
+
+### Added
+
+- Helper module: `Install-PublishUiDependencies` runs the `Publish-Project` dependency install (skipped for a bare `npm ci` or `npm install` when `node_modules` is current) and returns its exit code, and `Test-NpmDependenciesCurrent` tells whether a UI's `node_modules` was installed after the last change to `package.json` and the lockfile.
+
+### Fixed
+
+- **`Publish-Project` (and `NpmRunBuild`) no longer fails a run because a file under `node_modules` is held open.** `npm ci` deletes `node_modules` before installing, so a native module loaded by an editor extension or a dev server stopped it with `EPERM` and nothing was published. The install is now skipped when `node_modules` was installed after the last change to `package.json` and the lockfile, an `npm ci` that fails with a system error while `node_modules` exists (a held file, not a lockfile out of sync, which still stops the run) is retried once as `npm install --no-save` (which keeps the installed packages and leaves `package.json` and the lockfile untouched), and an install that still fails names the likely cause and `-Skip InstallDependencies`.
+
 ## [3.25.0] - 2026-12-18
 
 ### Added
@@ -2303,7 +2313,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.25.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.26.0...HEAD
+[3.26.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.25.0...winux/v3.26.0
 [3.25.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.24.0...winux/v3.25.0
 [3.24.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.23.0...winux/v3.24.0
 [3.23.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.22.0...winux/v3.23.0

@@ -20,7 +20,8 @@ BeforeAll {
 		"Find-GitRoot", "Find-PublishApiProjects", "Select-PublishApiProject",
 		"Get-NpmScriptPattern", "Get-NpmBuildScripts", "Find-NpmBuildCandidates", "Select-PublishUiFolder",
 		"Get-PublishUiProfiles", "Select-PublishProfiles", "Get-PublishPathTokens", "Expand-PublishName",
-		"Resolve-NpmInstallCommand", "Invoke-NpmInstallCommand", "Invoke-NpmBuildCommand", "Invoke-DotnetPublishCommand",
+		"Resolve-NpmInstallCommand", "Test-NpmDependenciesCurrent", "Install-PublishUiDependencies",
+		"Invoke-NpmInstallCommand", "Invoke-NpmBuildCommand", "Invoke-DotnetPublishCommand",
 		"Resolve-PublishPackageLayout", "Get-PubxmlEnvironmentName", "Get-PubxmlPublishMethod", "Get-PubxmlBuildConfiguration", "Remove-PrunedAppSettings", "Test-PublishOutput",
 		"Test-PublishUiRequire", "Get-PublishPartVersion",
 		"Invoke-PublishApiPart", "Resolve-PublishUiBuild", "Select-PublishUiBuildCommand", "Invoke-PublishUiPart",
@@ -255,6 +256,29 @@ Describe "Publish-Project" {
 			$global:LASTEXITCODE | Should -Be 1
 			Should -Invoke Invoke-DotnetPublishCommand -Times 0 -Exactly
 			$script:Package | Should -Not -Exist
+			Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like "*nothing was published*-Skip InstallDependencies*" }
+		}
+
+		It "Should retry a failed npm ci as npm install --no-save and publish when that succeeds" {
+			New-Item -ItemType Directory -Path (Join-Path $script:Ui "node_modules") -Force | Out-Null
+			Mock Invoke-NpmInstallCommand { if ($Command -eq "npm ci") { -4048 } else { 0 } }
+
+			Publish-Project MyProject -Profile "my-client-test"
+
+			$global:LASTEXITCODE | Should -Be 0
+			Should -Invoke Invoke-NpmInstallCommand -Times 1 -Exactly -ParameterFilter { $Command -eq "npm install --no-save" -and $WorkingDirectory -eq $script:Ui }
+			$script:UiZip | Should -Exist
+		}
+
+		It "Should skip the install when node_modules is newer than package.json and the lockfile" {
+			$installed = Join-Path $script:Ui "node_modules\.package-lock.json"
+			New-Item -ItemType File -Path $installed -Force | Out-Null
+			(Get-Item -LiteralPath $installed).LastWriteTimeUtc = [datetime]::UtcNow.AddMinutes(5)
+
+			Publish-Project MyProject -Profile "my-client-test"
+
+			Should -Invoke Invoke-NpmInstallCommand -Times 0 -Exactly
+			$script:UiZip | Should -Exist
 		}
 	}
 

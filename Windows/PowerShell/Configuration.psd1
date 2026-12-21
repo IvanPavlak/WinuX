@@ -2603,7 +2603,10 @@
 	#   the names above only, never to the profile passed to dotnet publish or --mode.
 	# - DateFormat                : the format of {Date}.
 	# - UiInstall                 : run once per run ("npm ci" becomes "npm install"
-	#   when the UI has no package-lock.json).
+	#   when the UI has no package-lock.json). An npm install is skipped when
+	#   node_modules is newer than package.json and the lockfile; an "npm ci" that fails
+	#   with a system error while node_modules exists is retried once as
+	#   "npm install --no-save" (a lockfile out of sync still stops the run).
 	# - UiBuild                   : the UI build command. Without a UiBuild of the
 	#   project's own: --mode when the UI has env\.env.<Profile>, otherwise a menu of
 	#   its build* scripts. A per-profile table is accepted:
