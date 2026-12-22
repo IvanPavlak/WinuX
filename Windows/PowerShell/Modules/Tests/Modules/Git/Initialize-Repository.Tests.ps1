@@ -66,6 +66,25 @@ Describe "Initialize-Repository" {
 			Should -Invoke git -Times 1 -Exactly -ParameterFilter { $args[0] -eq "-C" -and $args[2] -eq "remote" -and $args[3] -eq "set-url" -and $args[4] -eq "origin" -and $args[5] -eq "https://github.com/user/ScrubRepo.git" }
 		}
 
+		It "Should report what became of the token when git <Outcome> the remote" -ForEach @(
+			@{ Outcome = "cannot reset"; ExitCode = 1; Errors = 1; Removed = 0 }
+			@{ Outcome = "resets"; ExitCode = 0; Errors = 0; Removed = 1 }
+		) {
+			Mock Write-LogStep { }
+			Mock Write-LogError { }
+			$script:SetUrlExitCode = $ExitCode
+			Mock git {
+				$global:LASTEXITCODE = 0
+				if ($args[0] -eq "clone") { New-Item -ItemType Directory -Path (Join-Path "$($args[-1])" ".git") -Force | Out-Null }
+				if ($args -contains "set-url") { $global:LASTEXITCODE = $script:SetUrlExitCode }
+			}
+
+			Initialize-Repository -RepositoryUrl "https://github.com/user/ScrubRepo.git" -LocalPath (Join-Path $TestDrive "repos\Scrub$ExitCode") -Token "ghp_abc123"
+
+			Should -Invoke Write-LogError -Times $Errors -Exactly -ParameterFilter { $Message -like "*token is still in the saved remote*set-url origin https://github.com/user/ScrubRepo.git" }
+			Should -Invoke Write-LogStep -Times $Removed -Exactly -ParameterFilter { $Message -like "*Token removed*" }
+		}
+
 		It "Should not show the token when git names the URL in an error" {
 			Import-Module (Join-Path (Get-RepositoryPath).Modules "Logging\Logging.psd1")
 			$script:Shown = [System.Collections.Generic.List[string]]::new()

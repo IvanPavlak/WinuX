@@ -348,7 +348,12 @@ function Initialize-Repository {
 			# authenticate via the Git credential manager. Mirrors the module version.
 			if (Test-Path (Join-Path $LocalPath ".git")) {
 				git -C $LocalPath remote set-url origin $SanitizedUrl
-				Write-Host -ForegroundColor DarkCyan "`n=> Token removed from the saved remote (credential manager handles future auth)!"
+				if ($LASTEXITCODE -eq 0) {
+					Write-Host -ForegroundColor DarkCyan "`n=> Token removed from the saved remote (credential manager handles future auth)!"
+				}
+				else {
+					Write-Host -ForegroundColor Red "`n=> The token is still in the saved remote of [$LocalPath]! Run: git -C `"$LocalPath`" remote set-url origin $SanitizedUrl"
+				}
 			}
 		}
 

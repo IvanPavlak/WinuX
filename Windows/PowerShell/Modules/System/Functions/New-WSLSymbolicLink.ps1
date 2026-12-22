@@ -9,7 +9,7 @@ function New-WSLSymbolicLink {
 
 		A REAL file already sitting at Path is copied out to the repository's unified
 		backup sink on the Windows side before it is removed, so linking over a shell
-		profile or an SSH config that only ever existed inside the distro never loses it.
+		profile that only ever existed inside the distro never loses it.
 		Backup-RepositoryItem creates the timestamped folder (the copy itself happens
 		inside the distro with cp -a) and the copy lands in
 		<Repo>\Backups\Windows\SymbolicLinks\<DisplayName>\<timestamp>\, gitignored - easy
@@ -22,17 +22,18 @@ function New-WSLSymbolicLink {
 
 		Every wsl.exe call targets the distribution explicitly (`wsl -d`) - Docker
 		Desktop and podman machines routinely steal the WSL *default*, and a bare
-		`wsl` would create the link inside the wrong distro.
+		`wsl` would create the link inside the wrong distro. Each program runs without a
+		shell (`-e`), so a path with a quote, `&`, `;` or `$` in it arrives as written.
 
 		Never links to a missing target - that would delete the real file at Path and
 		leave a dangling link; such calls are skipped with a warning and self-heal on
 		the next run once the target exists.
 
 	.PARAMETER Path
-		Where the symlink is created (WSL path, e.g. "/home/user/.ssh/config").
+		Where the symlink is created (WSL path, e.g. "/home/user/.config/lazygit/config.yml").
 
 	.PARAMETER Target
-		What the symlink points to (WSL path, e.g. "/mnt/c/Users/User/.ssh/config").
+		What the symlink points to (WSL path, e.g. "/mnt/c/Repo/LazyGit/config.yml").
 
 	.PARAMETER Distribution
 		The WSL distribution to create the link in (e.g. "Ubuntu").
@@ -47,7 +48,7 @@ function New-WSLSymbolicLink {
 		<Repo>\Backups\Windows.
 
 	.EXAMPLE
-		New-WSLSymbolicLink -Path "/home/user/.ssh/config" -Target "/mnt/c/Users/User/.ssh/config" -Distribution "Ubuntu"
+		New-WSLSymbolicLink -Path "/home/user/.config/lazygit/config.yml" -Target "/mnt/c/Repo/LazyGit/config.yml" -Distribution "Ubuntu"
 	#>
 	param(
 		[Parameter(Mandatory)]
@@ -68,7 +69,9 @@ function New-WSLSymbolicLink {
 		$DisplayName = $Path
 	}
 
-	Invoke-LoggedCommand { wsl -d $Distribution test -e $Target 2>&1 }
+	# -e on every call: a shell in between would drop backslashes, expand $ and run what follows
+	# an & or ; in a path.
+	Invoke-LoggedCommand { wsl -d $Distribution -e test -e $Target 2>&1 }
 	if ($LASTEXITCODE -ne 0) {
 		Write-LogWarning "Skipped symlink (target does not exist) => [$DisplayName] => [$Target]"
 		return
@@ -77,16 +80,16 @@ function New-WSLSymbolicLink {
 	$lastSlashIndex = $Path.LastIndexOf('/')
 	if ($lastSlashIndex -gt 0) {
 		$parentDir = $Path.Substring(0, $lastSlashIndex)
-		Invoke-LoggedCommand { wsl -d $Distribution test -d $parentDir 2>&1 }
+		Invoke-LoggedCommand { wsl -d $Distribution -e test -d $parentDir 2>&1 }
 		if ($LASTEXITCODE -ne 0) {
-			Invoke-LoggedCommand { wsl -d $Distribution mkdir -p $parentDir 2>&1 }
+			Invoke-LoggedCommand { wsl -d $Distribution -e mkdir -p $parentDir 2>&1 }
 			Write-LogSuccess "Created WSL directory => [$parentDir]"
 		}
 	}
 
-	Invoke-LoggedCommand { wsl -d $Distribution test -L $Path -o -f $Path 2>&1 }
+	Invoke-LoggedCommand { wsl -d $Distribution -e test -L $Path -o -f $Path 2>&1 }
 	if ($LASTEXITCODE -eq 0) {
-		Invoke-LoggedCommand { wsl -d $Distribution test -L $Path 2>&1 }
+		Invoke-LoggedCommand { wsl -d $Distribution -e test -L $Path 2>&1 }
 		$isLink = ($LASTEXITCODE -eq 0)
 
 		if (-not $isLink) {
@@ -103,8 +106,7 @@ function New-WSLSymbolicLink {
 
 			# The backup folder is a Windows path; the copy happens inside the distro, so it has
 			# to be expressed as one the distro understands (/mnt/c/...).
-			# -e runs wslpath without a shell, which would drop the backslashes. Read whole: a
-			# Select-Object -First 1 stops the program early and leaves the previous exit code.
+			# Read whole: a Select-Object -First 1 stops the program early and leaves the previous exit code.
 			$wslBackupDir = @(wsl -d $Distribution -e wslpath -a "$backupDir")[0]
 			if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($wslBackupDir)) {
 				Write-LogError "Skipped WSL symlink (could not translate the backup folder for [$Distribution]) => [$DisplayName] => [$backupDir]"
@@ -112,7 +114,7 @@ function New-WSLSymbolicLink {
 				return
 			}
 
-			Invoke-LoggedCommand { wsl -d $Distribution cp -a $Path "$($wslBackupDir.Trim())/" 2>&1 }
+			Invoke-LoggedCommand { wsl -d $Distribution -e cp -a $Path "$($wslBackupDir.Trim())/" 2>&1 }
 			if ($LASTEXITCODE -ne 0) {
 				Write-LogError "Skipped WSL symlink (could not back up the existing item) => [$DisplayName] => [$Path]"
 				try { Remove-Item -LiteralPath $backupDir -Force -ErrorAction Stop } catch { }
@@ -121,7 +123,7 @@ function New-WSLSymbolicLink {
 			Write-LogWarning "Backed up existing item => [$Path] => [$backupDir]"
 		}
 
-		Invoke-LoggedCommand { wsl -d $Distribution rm -f $Path 2>&1 }
+		Invoke-LoggedCommand { wsl -d $Distribution -e rm -f $Path 2>&1 }
 		if ($LASTEXITCODE -eq 0) {
 			Write-LogWarning "Removed existing item => [$Path]"
 		}
@@ -131,7 +133,7 @@ function New-WSLSymbolicLink {
 	}
 
 	try {
-		Invoke-LoggedCommand { wsl -d $Distribution ln -s $Target $Path 2>&1 }
+		Invoke-LoggedCommand { wsl -d $Distribution -e ln -s $Target $Path 2>&1 }
 		if ($LASTEXITCODE -eq 0) {
 			Write-LogSuccess "Created WSL symlink => [$Path] => [$Target]"
 		}

@@ -157,11 +157,21 @@ function Bootstrap {
 		$gitUserEmail = Get-ConfigSetting -Path 'GitConfig.UserEmail'
 		if ([string]::IsNullOrWhiteSpace($globalGitName) -and -not [string]::IsNullOrWhiteSpace($gitUserName)) {
 			Invoke-LoggedCommand { git config --global user.name "$gitUserName" 2>&1 }
-			Write-LogWarning "Global git user.name was not set - restored from configuration => [$gitUserName]"
+			if ($LASTEXITCODE -eq 0) {
+				Write-LogWarning "Global git user.name was not set - restored from configuration => [$gitUserName]"
+			}
+			else {
+				Write-LogError "Global git user.name is not set and could not be restored from configuration => [$gitUserName]"
+			}
 		}
 		if ([string]::IsNullOrWhiteSpace($globalGitEmail) -and -not [string]::IsNullOrWhiteSpace($gitUserEmail)) {
 			Invoke-LoggedCommand { git config --global user.email "$gitUserEmail" 2>&1 }
-			Write-LogWarning "Global git user.email was not set - restored from configuration => [$gitUserEmail]"
+			if ($LASTEXITCODE -eq 0) {
+				Write-LogWarning "Global git user.email was not set - restored from configuration => [$gitUserEmail]"
+			}
+			else {
+				Write-LogError "Global git user.email is not set and could not be restored from configuration => [$gitUserEmail]"
+			}
 		}
 
 		# Clone/update the repositories this machine defines. WHICH ones is config-driven via
