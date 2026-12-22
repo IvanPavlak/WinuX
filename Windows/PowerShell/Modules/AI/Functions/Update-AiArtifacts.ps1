@@ -106,7 +106,8 @@ function Update-AiArtifacts {
 	# One token for every source, so a private upstream resolves and downloads; never logged.
 	$token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN } else { $null }
 	if (-not $token -and (Get-Command -Name gh -CommandType Application -ErrorAction SilentlyContinue)) {
-		$token = [string](& gh auth token 2>$null | Select-Object -First 1)
+		# Read whole: a Select-Object -First 1 stops gh early and leaves the previous exit code.
+		$token = [string]@(& gh auth token 2>$null)[0]
 		if ($LASTEXITCODE -ne 0 -or -not $token.Trim()) { $token = $null }
 	}
 	$headers = @{}

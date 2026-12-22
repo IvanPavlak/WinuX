@@ -279,9 +279,9 @@ WallpaperDarkSettings = @{
 
 ```powershell
 SymbolicLinks = @{
-    WSLSSH = @{
-        Path   = "/home/you/.ssh/config"                    # WSL path
-        Target = "{RepoRoot}/Server/.ssh/config"         # Forward slashes work
+    WSLLazyGit = @{
+        Path   = "/home/you/.config/lazygit/config.yml"  # WSL path
+        Target = "{RepoRoot}/LazyGit/config.yml"         # Forward slashes work
     }
     WSLFastFetch = @{
         Configuration = @{
@@ -398,9 +398,9 @@ Placeholders also work with WSL paths. Forward slashes trigger automatic convers
 
 ```powershell
 SymbolicLinks = @{
-    WSLSSH = @{
-        Path   = "/home/you/.ssh/config"                    # WSL path (note forward slashes)
-        Target = "{RepoRoot}/Server/.ssh/config"         # Auto-converted to WSL format
+    WSLLazyGit = @{
+        Path   = "/home/you/.config/lazygit/config.yml"  # WSL path (note forward slashes)
+        Target = "{RepoRoot}/LazyGit/config.yml"         # Auto-converted to WSL format
     }
 }
 ```

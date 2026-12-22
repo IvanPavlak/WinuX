@@ -53,4 +53,32 @@ Describe "Install-Bootstrap.ps1" {
 			$body | Should -Not -Match 'winget install Microsoft\.PowerShell '
 		}
 	}
+
+	Context "the token of an authenticated clone" {
+		BeforeAll {
+			foreach ($name in 'Initialize-Directory', 'Get-RepositoryName', 'Initialize-Repository') {
+				$definition = $script:Ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+				. ([scriptblock]::Create($definition.Extent.Text))
+			}
+		}
+
+		It "is reported as removed only when git resets the saved remote (exit code <ExitCode>)" -ForEach @(
+			@{ ExitCode = 0; Removed = 1; Kept = 0 }
+			@{ ExitCode = 1; Removed = 0; Kept = 1 }
+		) {
+			Mock Write-Host { }
+			Mock takeown { }
+			$script:SetUrlExitCode = $ExitCode
+			Mock git {
+				$global:LASTEXITCODE = 0
+				if ($args[0] -eq "clone") { New-Item -ItemType Directory -Path (Join-Path "$($args[-1])" ".git") -Force | Out-Null }
+				if ($args -contains "set-url") { $global:LASTEXITCODE = $script:SetUrlExitCode }
+			}
+
+			Initialize-Repository -RepositoryUrl "https://github.com/user/MyRepo.git" -LocalPath (Join-Path $TestDrive "clone$ExitCode") -Token "ghp_abc123"
+
+			Should -Invoke Write-Host -Times $Removed -Exactly -ParameterFilter { "$Object" -like "*Token removed*" }
+			Should -Invoke Write-Host -Times $Kept -Exactly -ParameterFilter { "$Object" -like "*token is still in the saved remote*set-url origin https://github.com/user/MyRepo.git" }
+		}
+	}
 }

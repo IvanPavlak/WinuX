@@ -175,6 +175,29 @@ Describe "Update-AiArtifacts" {
 		Should -Invoke Invoke-WebRequest -Times 1 -ParameterFilter { $Uri -eq "https://api.github.com/repos/MyOrg/MyRepo/zipball/abc123def456" -and $Headers.Authorization -eq "Bearer env-token" }
 	}
 
+	It "uses the GitHub CLI's token even when the program before it failed" {
+		function gh { }
+		Mock Get-Command { @{ Name = 'gh' } } -ParameterFilter { $Name -eq 'gh' }
+		# Like a real program: the exit code arrives after the output.
+		Mock gh { "cli-token"; $global:LASTEXITCODE = 0 }
+		$global:LASTEXITCODE = 1
+
+		Update-AiArtifacts
+
+		Should -Invoke Invoke-RestMethod -Times 1 -ParameterFilter { $Headers.Authorization -eq "Bearer cli-token" }
+	}
+
+	It "stays anonymous when the GitHub CLI is not signed in" {
+		function gh { }
+		Mock Get-Command { @{ Name = 'gh' } } -ParameterFilter { $Name -eq 'gh' }
+		Mock gh { "not-a-token"; $global:LASTEXITCODE = 1 }
+		$global:LASTEXITCODE = 0
+
+		Update-AiArtifacts
+
+		Should -Invoke Invoke-RestMethod -Times 1 -ParameterFilter { $Headers.Count -eq 0 }
+	}
+
 	It "stays anonymous without a token" {
 		Update-AiArtifacts
 

@@ -111,7 +111,12 @@ function Initialize-Repository {
 		# authenticate via the Git credential manager.
 		if (-not [string]::IsNullOrWhiteSpace($Token) -and (Test-Path (Join-Path $LocalPath ".git"))) {
 			Invoke-LoggedCommand { git -C $LocalPath remote set-url origin $SanitizedUrl 2>&1 }
-			Write-LogStep "  Token removed from the saved remote (credential manager handles future auth)"
+			if ($LASTEXITCODE -eq 0) {
+				Write-LogStep "  Token removed from the saved remote (credential manager handles future auth)"
+			}
+			else {
+				Write-LogError "The token is still in the saved remote of [$LocalPath] => run: git -C `"$LocalPath`" remote set-url origin $SanitizedUrl"
+			}
 		}
 
 		# A fresh clone of a repository marked with Hooks gets its tracked hooks turned on.

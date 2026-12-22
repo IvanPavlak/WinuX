@@ -342,13 +342,27 @@ wsl --list
 2. Check target exists in WinuX:
 
 ```powershell
-Test-Path "WinuX\Server\.ssh\config"
+Test-Path "WinuX\LazyGit\config.yml"
 ```
 
 3. Create target path in WSL:
 
 ```bash
-wsl mkdir -p /home/you/.ssh
+wsl mkdir -p /home/you/.config/lazygit
+```
+
+4. "could not translate the backup folder" (before 3.28.0), or a shell error such as `unexpected EOF while looking for matching` followed by "target does not exist" for a target that is there (before 3.28.1, when the repository or link path holds a quote, `&`, `;` or `$`): the path reached the distribution's shell. Update WinuX and run `SymbolicLinkMaker -Scope WSL` again.
+
+### SSH In WSL Says "Bad owner or permissions"
+
+**Problem:** `ssh` inside WSL stops with `Bad owner or permissions on /home/you/.ssh/config`.
+
+**Why it happens:** `~/.ssh/config` is a symbolic link to a file under `/mnt/c`. Windows files show up there with mode `777`, and ssh refuses a config others can write to.
+
+**Solution:** Remove the WSL entry for `.ssh/config` from `SymbolicLinks`, then let `Configure-WSLSSH` copy the Windows `.ssh` folder with the right permissions. It replaces the whole `~/.ssh` in WSL, so first save any key that exists only there:
+
+```powershell
+Configure-WSLSSH
 ```
 
 ## AI Artifacts Issues

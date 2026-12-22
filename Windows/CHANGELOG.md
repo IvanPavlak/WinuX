@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.28.1] - 2026-12-22
+
+### Fixed
+
+- **A WSL symlink works when its path or the repository's holds a quote, `&`, `;` or `$`.** `New-WSLSymbolicLink` sent those paths through the distribution's shell, which cut or expanded them, so the link failed or a command ran on another path. Every program now runs without a shell.
+- The documentation no longer shows `~/.ssh/config` as a WSL symlink: ssh refuses a config that lives on `/mnt/c`, and `Configure-WSLSSH` already copies it with the right permissions. Remove such an entry from `SymbolicLinks`; troubleshooting has an entry for "Bad owner or permissions".
+- `Update-AiArtifacts` uses the GitHub CLI's token again when a program that ran before it in the same shell had failed. It took that program's exit code for `gh`'s and went on without the token, so private sources failed.
+- `Initialize-Repository`, `Install-Bootstrap.ps1` and `Bootstrap` say that a token was removed from the saved remote, or that the git identity was restored, only when git did it. Otherwise an error says so, and for the token names the command that removes it.
+
 ## [3.28.0] - 2026-12-22
 
 ### Added
@@ -2352,7 +2361,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.1...HEAD
+[3.28.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.0...winux/v3.28.1
 [3.28.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.27.0...winux/v3.28.0
 [3.27.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.26.0...winux/v3.27.0
 [3.26.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.25.0...winux/v3.26.0

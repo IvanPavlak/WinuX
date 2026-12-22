@@ -133,6 +133,23 @@ Describe "Bootstrap" {
 		Mock Deploy-VSCodeProfiles { }
 	}
 
+	It "reports a missing git identity as restored only when git <Outcome> it" -ForEach @(
+		@{ Outcome = "saves"; ExitCode = 0; Restored = 2; Errors = 0 }
+		@{ Outcome = "cannot save"; ExitCode = 255; Restored = 0; Errors = 2 }
+	) {
+		$global:MachineType = 'Laptop'
+		$global:Configuration.GitConfig = @{ UserName = 'Your Name'; UserEmail = 'you@example.com' }
+		$script:SaveExitCode = $ExitCode
+		# Reading (three arguments) finds nothing; writing (four) ends as the case says.
+		Mock git { $global:LASTEXITCODE = if ($args.Count -gt 3) { $script:SaveExitCode } else { 1 } }
+
+		Bootstrap
+
+		Should -Invoke git -Times 2 -Exactly -ParameterFilter { $args.Count -eq 4 }
+		Should -Invoke Write-LogWarning -Times $Restored -Exactly -ParameterFilter { $Message -like "*restored from configuration*" }
+		Should -Invoke Write-LogError -Times $Errors -Exactly -ParameterFilter { $Message -like "*could not be restored from configuration*" }
+	}
+
 	It "keeps the AI profile sign-ins off by default and only names Initialize-AiProfile, so a run stays unattended" {
 		$global:MachineType = 'Laptop'
 		Mock Resolve-AiProfile { @{ Enabled = $true; Name = 'Personal' } }

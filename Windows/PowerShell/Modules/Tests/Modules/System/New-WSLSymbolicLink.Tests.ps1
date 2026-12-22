@@ -58,7 +58,6 @@ Describe "New-WSLSymbolicLink" {
 		Should -Invoke wsl -ParameterFilter { $args -contains 'cp' } -Times 1 -Exactly
 		Should -Invoke wsl -ParameterFilter { $args -contains 'rm' } -Times 1 -Exactly
 		Should -Invoke wsl -ParameterFilter { $args -contains 'ln' } -Times 1 -Exactly
-		# Without -e a shell in the distribution drops the backslashes of the Windows path.
 		Should -Invoke wsl -ParameterFilter { ($args -join ' ') -like '-d Ubuntu -e wslpath -a *\SymbolicLinks\*' } -Times 1 -Exactly
 
 		# The Windows-side destination folder is created (in the sink's SymbolicLinks category)
@@ -113,16 +112,39 @@ Describe "New-WSLSymbolicLink" {
 
 	It "creates the parent directory when missing" {
 		Mock wsl {
-			$global:LASTEXITCODE = if (($args -contains 'test') -and ($args -contains '-d') -and ($args -notcontains '-e')) {
-				# `test -d <parent>` fails => parent missing (`-d Ubuntu` is also in $args,
-				# so the -e/-L probes are told apart by their own flags)
-				if ($args -contains '-L') { 0 } else { 1 }
-			}
-			else { 0 }
+			# `test -d <parent>` fails => parent missing. Matched with its program: wsl takes a -d too.
+			$global:LASTEXITCODE = if (($args -join ' ') -like '* test -d *') { 1 } else { 0 }
 		}
 
 		{ New-WSLSymbolicLink -Path "/home/test/dir/link" -Target "/mnt/c/target" -Distribution "Ubuntu" } | Should -Not -Throw
 
 		Should -Invoke wsl -ParameterFilter { $args -contains 'mkdir' } -Times 1 -Exactly
+	}
+
+	It "runs every program without a shell, with the paths as they are" {
+		# A shell in the distribution would drop backslashes, expand $ and run what follows & or ;.
+		$path = '/home/test/a;b/$x'
+		$target = "/mnt/c/Users/O'Brien/R&D/file"
+		$script:WslCalls = [System.Collections.Generic.List[object[]]]::new()
+		Mock wsl {
+			$script:WslCalls.Add([object[]]$args)
+			$call = $args -join ' '
+			# A missing parent and a real file at the path: the run that makes every kind of call.
+			$global:LASTEXITCODE = if (($call -like '* test -d *') -or ($call -like '* test -L *' -and $call -notlike '* -o *')) { 1 } else { 0 }
+			if ($args -contains 'wslpath') { "/mnt/c/R&D/backup" }
+		}
+
+		New-WSLSymbolicLink -Path $path -Target $target -Distribution "Ubuntu" -DisplayName "Entry" -BackupRoot $script:BackupRoot
+
+		foreach ($call in $script:WslCalls) {
+			$call[0..2] -join ' ' | Should -BeExactly '-d Ubuntu -e' -Because "[$($call -join ' ')] must not go through a shell"
+		}
+		$programs = @($script:WslCalls | ForEach-Object { $_[3..($_.Count - 1)] -join '|' })
+		$programs | Should -HaveCount 9
+		$programs | Should -Contain "test|-e|$target"
+		$programs | Should -Contain 'mkdir|-p|/home/test/a;b'
+		$programs | Should -Contain "cp|-a|$path|/mnt/c/R&D/backup/"
+		$programs | Should -Contain "rm|-f|$path"
+		$programs | Should -Contain "ln|-s|$target|$path"
 	}
 }

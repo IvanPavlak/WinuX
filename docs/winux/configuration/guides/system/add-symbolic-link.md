@@ -120,9 +120,9 @@ For WSL paths, use forward slashes - they're auto-detected:
 
 ```powershell
 SymbolicLinks = @{
-    WSLSSH = @{
-        Path   = "/home/you/.ssh/config"                    # WSL path
-        Target = "{RepoRoot}/Server/.ssh/config"         # Auto-converted
+    WSLLazyGit = @{
+        Path   = "/home/you/.config/lazygit/config.yml"  # WSL path
+        Target = "{RepoRoot}/LazyGit/config.yml"         # Auto-converted
     }
     WSLFastFetch = @{
         Configuration = @{
@@ -134,6 +134,8 @@ SymbolicLinks = @{
 ```
 
 WSL symlinks use `wsl ln -s` instead of Windows `New-Item`.
+
+Do not link `~/.ssh/config` inside WSL: ssh refuses a config that lives on `/mnt/c` ("Bad owner or permissions"). [`Configure-WSLSSH`](Configure-WSLSSH.md) copies it with the permissions ssh asks for.
 
 ## Available Placeholders
 
@@ -198,6 +200,8 @@ Ensure WSL is installed and the target path exists:
 wsl -l -v                           # Check WSL is installed
 wsl ls -la /path/to/check           # Verify path exists
 ```
+
+See [WSL Symlink Fails](../../../reference/troubleshooting.md#wsl-symlink-fails) for more.
 
 ## Complete Example
 
