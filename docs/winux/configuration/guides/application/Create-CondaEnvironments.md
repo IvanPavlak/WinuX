@@ -10,7 +10,7 @@ Creates Conda environments from the YAML files in the WinuX `Conda/Environments`
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`BootstrapConfig.DataFiles.CondaEnvironments`](../../configuration-reference.md#bootstrapconfig) | string (repository-relative path) | `Conda\Environments` | The folder whose `*.yml` files are the environments; each file's name is the environment name. Joined onto `PathTemplates.Projects.Self.Root`. |
-| [`CondaUpdateBase`](../../configuration-reference.md#more-sections-quick-reference) | boolean | `$false` | Whether a run over every environment first updates conda in the base environment (`conda update -n base -c defaults conda -y`). A run with `-Name` never does. |
+| [`CondaUpdateBase`](../../configuration-reference.md#more-sections-quick-reference) | boolean | `$false` | Whether a run over every environment first updates conda in the base environment to the newest version, through [`Update-CondaBase`](Update-CondaBase.md). A run with `-Name` never does. |
 | [`PathTemplates.Projects.Self.Root`](../../configuration-reference.md#path-templates--placeholder-system) | path template | `{RepoRoot}` | The repository root the folder above is resolved against (read from `$global:MachineSpecificPaths.Projects.Self.Root`). |
 | [`AutoEnvironmentVariables.Conda`](../../configuration-reference.md#more-sections-quick-reference) | path | not set (`AutoEnvironmentVariables` ships `@{}`) | Not read directly: the function reads the `Conda` user environment variable, which `Set-EnvironmentVariables -Auto` writes from this entry. Without it the function warns and skips; `conda.exe` is expected at `<Conda>\Scripts\conda.exe`. |
 | [`BootstrapConfig.Steps.CondaEnvironments`](../../configuration-reference.md#bootstrapconfig) | boolean or per-machine-type hashtable | `$true` (built-in default) | Whether `Bootstrap` runs this function. |
@@ -75,7 +75,7 @@ BootstrapConfig = @{
 
 ## Step 3: Set `CondaUpdateBase`
 
-Only needed to update conda in the base environment before a run over every environment. `Create-CondaEnvironments -Name ...` never updates it.
+Only needed to update conda in the base environment to the newest version before a run over every environment. `Create-CondaEnvironments -Name ...` never updates it.
 
 ```powershell
 CondaUpdateBase = $true
@@ -133,6 +133,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 - [`Create-CondaEnvironments` in the Application module reference](../../../modules/application.md#create-condaenvironments) - parameters, usage and behaviour
 - [Application configuration guides](README.md) - every guide for this module
 - [`Bootstrap`](../bootstrap/Bootstrap.md) - runs this function when `BootstrapConfig.Steps.CondaEnvironments` is on
+- [`Update-CondaBase`](Update-CondaBase.md) - the base update `CondaUpdateBase` turns on
 - [`Set-EnvironmentVariables`](../system/Set-EnvironmentVariables.md) - persists `AutoEnvironmentVariables`, including `Conda`
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you
 - [Configuration reference](../../configuration-reference.md) - every key, section by section

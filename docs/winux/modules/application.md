@@ -43,11 +43,11 @@ Meant for a command a user runs. A step that runs unattended (the profile, Boots
 
 ## [Create-CondaEnvironments](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Create-CondaEnvironments.ps1)
 
-- **Description:** Creates Conda environments from the YAML files in the WinuX `Conda/Environments` folder, each named after its file. An environment that already exists is left alone unless `-Recreate` is given, which removes it and creates it again from its file. `-Name` takes only the named environments; a name without a file is reported as an error and the other names still run. With `CondaUpdateBase` on (off in the base) a run without `-Name` first updates conda in the base environment. `-List` shows each environment as `exists` or `missing`, and `-DryRun` prints the conda commands; neither changes anything. Requires Miniconda3 to be installed and the `Conda` environment variable (written from `AutoEnvironmentVariables.Conda` by `Set-EnvironmentVariables -Auto`) to point at it. Bootstrap runs it when `BootstrapConfig.Steps.CondaEnvironments` is on (the default). The Foundation twin is `Install-CondaEnvironments`.
+- **Description:** Creates Conda environments from the YAML files in the WinuX `Conda/Environments` folder, each named after its file. An environment that already exists is left alone unless `-Recreate` is given, which removes it and creates it again from its file. `-Name` takes only the named environments; a name without a file is reported as an error and the other names still run. With `CondaUpdateBase` on (off in the base) a run without `-Name` first updates conda in the base environment to the newest version through `Update-CondaBase`. `-List` shows each environment as `exists` or `missing`, and `-DryRun` prints the conda commands; neither changes anything. Requires Miniconda3 to be installed and the `Conda` environment variable (written from `AutoEnvironmentVariables.Conda` by `Set-EnvironmentVariables -Auto`) to point at it. Bootstrap runs it when `BootstrapConfig.Steps.CondaEnvironments` is on (the default). The Foundation twin is `Install-CondaEnvironments`.
 - **Parameters:** -Name, -Recreate, -List, -DryRun
 - **Usage:** `Create-CondaEnvironments`, `Create-CondaEnvironments MyEnvironment -Recreate`, `Create-CondaEnvironments -List`
 
-Enumerates every `*.yml` file in the configured environments folder (resolved from `BootstrapConfig.DataFiles.CondaEnvironments` in `Configuration.psd1`, relative to the WinuX root). The file name (without extension) is the environment name, matched in any case when given to `-Name` (several names may be given, separated by spaces or commas; a trailing `.yml` is accepted). Missing environments are created with `conda env create -n <Name> -f <file>`; with `-Recreate` an existing one is first removed with `conda env remove -n <Name> -y`, and an environment whose removal failed is not created again. When `CondaUpdateBase` is `$true`, a run over every environment starts with `conda update -n base -c defaults conda -y`; a run with `-Name` never does, so creating one environment stays quick. A failed conda command is counted and the run ends with the number of failures. Exits early with a clear message if the `Conda` variable is unset, the `conda.exe` executable is not found, the environments folder is missing, or no `.yml` files are present.
+Enumerates every `*.yml` file in the configured environments folder (resolved from `BootstrapConfig.DataFiles.CondaEnvironments` in `Configuration.psd1`, relative to the WinuX root). The file name (without extension) is the environment name, matched in any case when given to `-Name` (several names may be given, separated by spaces or commas; a trailing `.yml` is accepted). Missing environments are created with `conda env create -n <Name> -f <file>`; with `-Recreate` an existing one is first removed with `conda env remove -n <Name> -y`, and an environment whose removal failed is not created again. When `CondaUpdateBase` is `$true`, a run over every environment starts with [`Update-CondaBase`](#update-condabase); when base does not reach the newest conda, that counts as a failure and the environments are still created. A run with `-Name` never updates conda, so creating one environment stays quick. A failed conda command is counted and the run ends with the number of failures. Exits early with a clear message if the `Conda` variable is unset, the `conda.exe` executable is not found, the environments folder is missing, or no `.yml` files are present.
 
 ```powershell
 # Create all missing Conda environments from Conda/Environments/*.yml
@@ -62,7 +62,7 @@ Create-CondaEnvironments -List
 Create-CondaEnvironments -Recreate -DryRun
 ```
 
-**See also:** [Modules: Workflow](workflow.md)
+**See also:** [Update-CondaBase](#update-condabase), [Modules: Workflow](workflow.md)
 
 ## [Deploy-VSCodeProfiles](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Deploy-VSCodeProfiles.ps1)
 
@@ -1173,6 +1173,16 @@ if (-not (Test-ProjectAlreadyOpen -ProjectName MyProject -ProcessName "Code" -Ap
 ```
 
 **See also:** [Test-WindowTitleCandidates](helper.md#test-windowtitlecandidates), [Add New Project](../configuration/guides/workflow/add-new-project.md)
+
+## [Update-CondaBase](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Update-CondaBase.ps1)
+
+- **Description:** Updates conda in the base environment to the newest version offered. Reads the installed version and the highest one `conda search -c defaults conda --json` lists, and installs that one by number (`conda install -n base -c defaults conda=<version> -y`), because `conda update` alone can answer that everything is installed while a newer version exists. When the install fails, `conda update -n base -c defaults conda -y` runs instead. The version conda reports afterwards decides the result, not the exit codes: returns `$true` when base has the newest version, and `$false` with a warning when it does not or when a version cannot be read. `-DryRun` prints the install command and installs nothing; it still asks the channel for the newest version, which takes a few seconds, and returns `$false` when a version cannot be read. `Create-CondaEnvironments` runs it when `CondaUpdateBase` is on.
+- **Parameters:** -CondaExe, -DryRun
+- **Usage:** `Update-CondaBase -CondaExe "$env:Conda\Scripts\conda.exe"`, `Update-CondaBase -CondaExe "$env:Conda\Scripts\conda.exe" -DryRun`
+
+conda keeps the Python minor version of base. When the newest conda does not support that Python, every run reports it until Miniconda is reinstalled with a newer one. The same goes for a version held in `conda-meta\pinned`, until the pin is removed. A search that fails (no connection, or the channel's Terms of Service not accepted) is reported with conda's own reason, and nothing is installed.
+
+**See also:** [Create-CondaEnvironments](#create-condaenvironments)
 
 ## [Update-Win11DebloatVendor](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Update-Win11DebloatVendor.ps1)
 
