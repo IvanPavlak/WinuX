@@ -264,7 +264,7 @@
 		TaskbarPinFolder         = "{AppData}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
 		IconCacheDb              = "{User}\AppData\Local\IconCache.db"
 		IconCacheFolder          = "{User}\AppData\Local\Microsoft\Windows\Explorer"
-		OhMyPoshThemeFile        = "{User}\AppData\Local\Programs\oh-my-posh\themes\WinuX.omp.json"
+		OhMyPoshThemeFile        = "{User}\.config\oh-my-posh\WinuX.omp.json"
 
 		# OPT-IN. An image fastfetch renders instead of the text logo, in the terminals that can
 		# display one - WezTerm and Windows Terminal. Read by Get-FastfetchLogoArgument, which the
@@ -796,7 +796,7 @@
 			#       }
 			#   }
 			#   OhMyPosh = @{
-			#       Path   = "{User}\AppData\Local\Programs\oh-my-posh\themes\WinuX.omp.json"
+			#       Path   = "{User}\.config\oh-my-posh\WinuX.omp.json"
 			#       Target = "{RepoRoot}\Oh-My-Posh\WinuX_{MachineType}.omp.json"
 			#   }
 			#   WindowsTerminal = @{
@@ -1807,13 +1807,6 @@
 	# opt in via Configuration.local.psd1, e.g.:
 	#   AutoPathAdditions = @(
 	#       "C:\msys64\ucrt64\bin"
-	#       # Oh My Posh install locations. The winget EXE installer registers its own PATH
-	#       # entry, but on fresh machines that can fail to reach new shells (or use a
-	#       # different scope); persisting the known locations makes the profile's
-	#       # oh-my-posh init behave like the classic one-liner everywhere. Directories
-	#       # that do not exist are harmless on PATH.
-	#       "%LOCALAPPDATA%\Programs\oh-my-posh\bin"
-	#       "C:\Program Files\oh-my-posh\bin"
 	#       # Obsidian CLI (Obsidian.com) - Open-Obsidian loads Obsidian workspaces through it.
 	#       # Registering the CLI inside Obsidian (Settings > General > Advanced > Command line interface)
 	#       # adds this entry for new shells as well; persisting it here keeps every shell

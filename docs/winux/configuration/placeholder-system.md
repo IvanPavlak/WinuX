@@ -243,7 +243,7 @@ SymbolicLinks = @{
 
     # Machine-specific symlink
     OhMyPosh = @{
-        Path   = "{User}\AppData\Local\Programs\oh-my-posh\themes\WinuX.omp.json"
+        Path   = "{User}\.config\oh-my-posh\WinuX.omp.json"
         Target = "{RepoRoot}\Oh-My-Posh\WinuX_{MachineType}.omp.json"
     }
 

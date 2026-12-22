@@ -32,6 +32,7 @@ The [System module reference](../../../modules/system.md) is the authority on wh
 | `Report-KillAllSurvivors` | `Universal.VisibleWindowExclusions` | [Report-KillAllSurvivors](Report-KillAllSurvivors.md) |
 | `Resolve-KillAllSteps` | `KillAll` | [Resolve-KillAllSteps](Resolve-KillAllSteps.md) |
 | `Resolve-LanguageListPlan` | `KeyboardLayoutSets`, `KeyboardLayouts` | [Resolve-LanguageListPlan](Resolve-LanguageListPlan.md) |
+| `Resolve-OhMyPoshTheme` | `Universal.OhMyPoshThemeFile` | [Resolve-OhMyPoshTheme](Resolve-OhMyPoshTheme.md) |
 | `Resolve-SystemThemeSteps` | `SystemTheme` | [Resolve-SystemThemeSteps](Resolve-SystemThemeSteps.md) |
 | `Resolve-TerminalGreetingSettings` | `TerminalGreeting` | [Resolve-TerminalGreetingSettings](Resolve-TerminalGreetingSettings.md) |
 | `Resolve-VisibleWindowExclusions` | `Universal.VisibleWindowExclusions` | [Resolve-VisibleWindowExclusions](Resolve-VisibleWindowExclusions.md) |

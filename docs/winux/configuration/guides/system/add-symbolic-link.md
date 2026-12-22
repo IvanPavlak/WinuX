@@ -156,7 +156,7 @@ Do not link `~/.ssh/config` inside WSL: ssh refuses a config that lives on `/mnt
 | PowerShell profile | `{User}\Documents\PowerShell\Microsoft.PowerShell_profile.ps1`                                   |
 | Windows Terminal   | `{User}\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json` |
 | VS Code            | `{AppData}\Code\User\settings.json`                                                              |
-| Oh My Posh         | `{User}\AppData\Local\Programs\oh-my-posh\themes\*.omp.json`                                     |
+| Oh My Posh         | `{User}\.config\oh-my-posh\*.omp.json`                                                          |
 | PowerToys          | `{User}\AppData\Local\Microsoft\PowerToys\*`                                                     |
 
 ## Prerequisites

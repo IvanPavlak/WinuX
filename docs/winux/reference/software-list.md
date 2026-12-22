@@ -120,7 +120,9 @@ Mozilla.Firefox,Latest,d,n,w,All
 ```
 
 The profile uses Oh My Posh and fastfetch when they are present; fastfetch is skipped silently
-when absent and Oh My Posh prints a single install hint.
+when absent and Oh My Posh prints a single install hint. WinGet ships Oh My Posh as an MSIX package
+only; an older MSI install is not updated and has to be replaced once, see
+[troubleshooting](troubleshooting.md#oh-my-posh-is-not-updated-0x8a15008e).
 
 ## Installed outside the CSVs
 

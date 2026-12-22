@@ -183,7 +183,7 @@ function List-Functions {
 	# $loadedFunctions is built per module, via Get-Command -Module, which cannot see a function
 	# the profile has redefined in global scope: the global copy carries no module attribution, so
 	# it shadows the module's export and the module stops reporting it. That is what the profile
-	# does to Initialize-OhMyPosh and Test-PowerPlan - it dot-sources their files so the prompt and
+	# does to Initialize-OhMyPosh, Resolve-OhMyPoshTheme and Test-PowerPlan - it dot-sources their files so the prompt and
 	# the power-plan check land in the caller's scope - and it made both look absent from a session
 	# that had them loaded the whole time. A documented name is therefore only missing when it does
 	# not resolve AT ALL; a genuinely absent function still fails, because nothing answers for it.

@@ -9,13 +9,13 @@ Resolves the `oh-my-posh` binary and initializes the prompt theme for the curren
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`Universal.OhMyPoshThemeFile`](../../configuration-reference.md#universal-paths) | string (placeholder path) | `"{User}\AppData\Local\Programs\oh-my-posh\themes\WinuX.omp.json"` | The theme passed to `oh-my-posh init pwsh --config`. Expanded by `Load-PathConfiguration`, so `{User}` works here. Its file name is also what `Initialize-WSLEnvironment` wires into WSL. |
+| [`Universal.OhMyPoshThemeFile`](../../configuration-reference.md#universal-paths) | string (placeholder path) | `"{User}\.config\oh-my-posh\WinuX.omp.json"` | The theme passed to `oh-my-posh init pwsh --config`, read through `Resolve-OhMyPoshTheme`. Expanded by `Load-PathConfiguration`, so `{User}` works here. `Initialize-WSLEnvironment` wires the same theme into WSL. |
 
 ## Decisions
 
 1. Which Oh My Posh theme should the prompt use?
     - Options: Override `Universal.OhMyPoshThemeFile` with the path of any `.omp.json` theme file, absolute or with placeholders.
-    - Default: `WinuX.omp.json` in the Oh My Posh themes folder of the user profile.
+    - Default: `WinuX.omp.json` in `.config\oh-my-posh` of the user profile, a folder of your own that no installer touches. While the configured file does not exist, one of the same name in `%LOCALAPPDATA%\Programs\oh-my-posh\themes` is used, so a machine set up before the MSIX package keeps its prompt until its link is made again.
     - More detail: [`Universal`](../../configuration-reference.md#universal-paths)
 
 ## Where to Put Values
@@ -36,7 +36,7 @@ The theme file the prompt is initialized with. `Universal` is a hashtable, so th
 
 ```powershell
 Universal = @{
-    OhMyPoshThemeFile = "{User}\AppData\Local\Programs\oh-my-posh\themes\MyTheme.omp.json"
+    OhMyPoshThemeFile = "{User}\.config\oh-my-posh\MyTheme.omp.json"
 }
 ```
 
@@ -70,7 +70,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 # Configuration.local.psd1
 @{
     Universal = @{
-        OhMyPoshThemeFile = "{User}\AppData\Local\Programs\oh-my-posh\themes\MyTheme.omp.json"
+        OhMyPoshThemeFile = "{User}\.config\oh-my-posh\MyTheme.omp.json"
     }
 }
 ```
@@ -80,6 +80,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 - [`Initialize-OhMyPosh` in the System module reference](../../../modules/system.md#initialize-ohmyposh) - parameters, usage and behaviour
 - [System configuration guides](README.md) - every guide for this module
 - [Add Symbolic Link](add-symbolic-link.md) - link shapes, placeholders and the WSL cases
+- [`Resolve-OhMyPoshTheme`](Resolve-OhMyPoshTheme.md) - returns the theme, with the fallback to the old folder
 - [`Initialize-WSLEnvironment`](Initialize-WSLEnvironment.md) - reads the same key, for the WSL prompt
 - [`Initialize-PSReadLine`](Initialize-PSReadLine.md) - runs before this function on every shell start
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you

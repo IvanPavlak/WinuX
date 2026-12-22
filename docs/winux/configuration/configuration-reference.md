@@ -113,7 +113,9 @@ Common system paths that do not vary by machine.
 - `Fonts` - Windows Fonts directory
 - `TaskbarPinFolder` - Quick Launch taskbar pins folder
 - `IconCacheDb`, `IconCacheFolder` - Windows Explorer icon cache
-- `OhMyPoshThemeFile` - Oh-My-Posh theme location
+- `OhMyPoshThemeFile` - The Oh My Posh theme: a file, a theme name or a URL. Ships
+  `{User}\.config\oh-my-posh\WinuX.omp.json`; while that file does not exist, one of the same name in
+  `%LOCALAPPDATA%\Programs\oh-my-posh\themes` (where it was before the MSIX package) is used
 - `FastFetchImageLogo` - **Opt-in.** An image fastfetch renders instead of its text logo, in the
   terminals that can display one (WezTerm, Windows Terminal). Ships `$null`, which keeps the text
   logo everywhere. Takes either a **string** (one image for every machine) or a **hashtable keyed
@@ -126,7 +128,7 @@ Common system paths that do not vary by machine.
 
 **Consumer functions:** `Get-FastfetchLogoArgument` (`FastFetchImageLogo`), `Initialize-OhMyPosh`,
 `Rebuild-IconCache`, `Configure-NerdFont` (`Fonts`), `Configure-Taskbar` (`TaskbarPinFolder`),
-`Initialize-WSLEnvironment` (`OhMyPoshThemeFile`)
+`Initialize-WSLEnvironment` and `Resolve-OhMyPoshTheme` (`OhMyPoshThemeFile`)
 
 ### Process Cleanup
 
@@ -1840,7 +1842,7 @@ Sections not detailed above, with their real shapes and consumers:
 | `SpecialFolders` | array of `@{ Path; Name; Value; Description }` registry entries | Special-folder redirections, e.g. Downloads/Screenshots → Desktop (ships empty - `Set-SpecialFolders` no-ops until set in `Configuration.local.psd1`) | `Set-SpecialFolders` |
 | `ExplorerOptions` | array of registry entries (ships empty - Win11Debloat covers the defaults) | File Explorer tweaks applied via the registry | `Set-ExplorerOptions` |
 | `AutoEnvironmentVariables` | name → path (placeholders allowed) | User environment variables written by `Set-EnvironmentVariables -Auto` (ships empty - no-ops until set in `Configuration.local.psd1`) | `Set-EnvironmentVariables` |
-| `AutoPathAdditions` | array of directories | Directories persisted onto the User `PATH`, e.g. Oh My Posh install locations (ships empty - no-ops until set in `Configuration.local.psd1`) | `Set-EnvironmentVariables` |
+| `AutoPathAdditions` | array of directories | Directories persisted onto the User `PATH`, e.g. `{Dev}\Tools\bin` (ships empty - no-ops until set in `Configuration.local.psd1`) | `Set-EnvironmentVariables` |
 | `Logging` | `@{ DefaultLevel; Colors; FileLogging; Maintenance }` | Console verbosity at session start (`Quiet`/`Normal`/`Verbose`), per-level console colors (plus `Info`, Blue, a color that belongs to no level, for `-Style Info` and `Write-LogSegments`), file-logging settings, and automatic idle-time log maintenance | Logging module (`Write-Log*`, `Set-LogLevel`, `Invoke-LogMaintenance`) |
 | `BrowserGroupMatching` | `@{ BrowserProcessNames; KeywordExtraction; Matching; ExactTitle; NegativeMatching; TabAware }` | Maps browser labels to process names and tunes URL-keyword extraction for detecting already-open browser groups; `ExactTitle` holds the exact-title rules for provider homepages and `NegativeMatching` the shared-provider services excluded when checking a bare provider homepage; `TabAware` tunes the tab-aware check (see [Tab-Aware Browser Groups](#tab-aware-browser-groups)) | `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup`, `Repair-BrowserGroupTab`, `Set-WorkspaceWindowLayout` (for `Sync-BrowserLayoutTab`), `Find-BrowserTabForUrl` |
 | `LaptopChassisTypes` | array of WMI chassis type codes | The chassis types that count as a laptop (ships `@(8, 9, 10, 11, 14, 30, 31, 32)`), which decides the power plan `Test-PowerPlan` expects | `Test-PowerPlan` |
