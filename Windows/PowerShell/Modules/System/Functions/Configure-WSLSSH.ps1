@@ -49,31 +49,31 @@ function Configure-WSLSSH {
 	$failed = $false
 
 	Write-LogError "Removing existing .ssh if present!" -BlankLineAfter
-	wsl -d $distro -u root bash -c "rm -rf $sshDir"
-	wsl -d $distro -u root bash -c "mkdir -p $sshDir"
+	Invoke-LoggedCommand { wsl -d $distro -u root bash -c "rm -rf $sshDir" 2>&1 }
+	Invoke-LoggedCommand { wsl -d $distro -u root bash -c "mkdir -p $sshDir" 2>&1 }
 
 	Write-LogSuccess "Copying SSH files from Windows to WSL" -NoLeadingNewline
-	wsl -d $distro -u root bash -c "cp -rL $windowsSshDir/* $sshDir/ 2>/dev/null || cp -r $windowsSshDir/* $sshDir/"
+	Invoke-LoggedCommand { wsl -d $distro -u root bash -c "cp -rL $windowsSshDir/* $sshDir/ 2>/dev/null || cp -r $windowsSshDir/* $sshDir/" 2>&1 }
 	if ($LASTEXITCODE) { $failed = $true }
 
 	Write-LogSuccess "Setting ownership => ${wslUser}:${wslUser}" -NoLeadingNewline
-	wsl -d $distro -u root chown -R "${wslUser}:${wslUser}" $sshDir
+	Invoke-LoggedCommand { wsl -d $distro -u root chown -R "${wslUser}:${wslUser}" $sshDir 2>&1 }
 	if ($LASTEXITCODE) { $failed = $true }
 
 	Write-LogSuccess "Setting directory permissions => 700" -NoLeadingNewline
-	wsl -d $distro -u root chmod 700 $sshDir
+	Invoke-LoggedCommand { wsl -d $distro -u root chmod 700 $sshDir 2>&1 }
 	if ($LASTEXITCODE) { $failed = $true }
 
 	Write-LogSuccess "Setting config file permissions => 600" -NoLeadingNewline
-	wsl -d $distro -u root bash -c "[ ! -f $sshDir/config ] || chmod 600 $sshDir/config"
+	Invoke-LoggedCommand { wsl -d $distro -u root bash -c "[ ! -f $sshDir/config ] || chmod 600 $sshDir/config" 2>&1 }
 	if ($LASTEXITCODE) { $failed = $true }
 
 	Write-LogSuccess "Setting private key permissions => 600" -NoLeadingNewline
-	wsl -d $distro -u root bash -c "find $sshDir -type f ! -name '*.pub' ! -name 'known_hosts*' ! -name 'authorized_keys*' ! -name 'config' -exec chmod 600 {} \;"
+	Invoke-LoggedCommand { wsl -d $distro -u root bash -c "find $sshDir -type f ! -name '*.pub' ! -name 'known_hosts*' ! -name 'authorized_keys*' ! -name 'config' -exec chmod 600 {} \;" 2>&1 }
 	if ($LASTEXITCODE) { $failed = $true }
 
 	Write-LogSuccess "Setting public key permissions => 644" -NoLeadingNewline
-	wsl -d $distro -u root bash -c "find $sshDir -type f -name '*.pub' -exec chmod 644 {} \;"
+	Invoke-LoggedCommand { wsl -d $distro -u root bash -c "find $sshDir -type f -name '*.pub' -exec chmod 644 {} \;" 2>&1 }
 	if ($LASTEXITCODE) { $failed = $true }
 
 	if ($failed) {

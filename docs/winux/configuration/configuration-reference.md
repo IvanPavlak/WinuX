@@ -1466,12 +1466,15 @@ Anything other than the three valid values is reported as unknown rather than si
   `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }`.
   `Command` is a full path (placeholders and `%VARIABLES%` expanded, written with backslashes,
   absolute after expansion; it runs in its own folder) or a bare program name found on `PATH`;
-  `.ps1` runs in a child `pwsh -NoProfile -File`, `.exe` / `.cmd` / `.bat` directly, in the
-  same console. `Arguments` (a string or an array) are expanded the same way; write paths there with
+  `.ps1` runs in a child `pwsh -NoProfile -File`, `.exe` / `.cmd` / `.bat` directly.
+  `Arguments` (a string or an array) are expanded the same way; write paths there with
   backslashes too, since a `/` path that expands to a drive becomes a WSL `/mnt` path.
   `Elevation = "Administrator"` marks a `Command` entry that needs administrator rights and is
   announced before it runs (Bootstrap itself runs elevated, so on Windows every entry does).
-  Valid keys: `Function`, `Command`, `Arguments`, `Machine`, `Elevation`. The base ships an
+  What a `Command` prints is shown line by line and kept in the Bootstrap log.
+  `Interactive = $true` gives it the console itself instead, for a program that asks something,
+  draws a menu or prints what must not be logged; the log then has none of its output.
+  Valid keys: `Function`, `Command`, `Arguments`, `Machine`, `Elevation`, `Interactive`. The base ships an
   empty list, so a vanilla bootstrap runs none; a fork lists its personal tools in
   `Configuration.local.psd1`. Functions and bare names that do not resolve are skipped with a
   warning; an invalid entry, a missing path, a non-zero exit code or a function that throws

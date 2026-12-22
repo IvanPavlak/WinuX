@@ -143,13 +143,13 @@ Enable-ClassicContextMenu
 code --diff (Get-ChildItem (Join-Path $env:LOCALAPPDATA "Win11Debloat") -Filter "LastUsedSettings.unlinked.*.json" | Select-Object -Last 1).FullName (Join-Path $global:MachineSpecificPaths.Projects.Self.Root "Windows\Win11Debloat\LastUsedSettings.json")
 ```
 
-### A Personal Step Runs As Administrator, Or Its Output Is Missing From The Bootstrap Log
+### A Personal Step Runs As Administrator, Hangs On A Hidden Question, Or Is Missing From The Bootstrap Log
 
-**Symptom:** a `BootstrapConfig.PersonalSteps` `Command` entry without `Elevation = "Administrator"` still runs elevated, or the Bootstrap log file does not show what the program printed.
+**Symptom:** a `BootstrapConfig.PersonalSteps` `Command` entry without `Elevation = "Administrator"` still runs elevated, seems to hang without a message, or prints something the Bootstrap log file does not show.
 
-**Cause:** `Bootstrap` itself runs as Administrator, and every personal step runs inside it, so the `Elevation` marker only says which entries need the rights; it does not take them away from the others. `Command` entries run in the same console so that their prompts and progress stay visible, which keeps their output out of the transcript.
+**Cause:** `Bootstrap` itself runs as Administrator, and every personal step runs inside it, so the `Elevation` marker only says which entries need the rights; it does not take them away from the others. A `Command` entry's output is shown line by line so that the log has it, which hides a question until its line ends. With `Interactive = $true` the program has the console itself, and the log has none of its output.
 
-**Solution:** run a step that must not run elevated on its own from a normal terminal, or as a [startup task](../configuration/configuration-reference.md#startup-tasks) without `Elevation`. To keep a program's output, have it write its own log.
+**Solution:** run a step that must not run elevated on its own from a normal terminal, or as a [startup task](../configuration/configuration-reference.md#startup-tasks) without `Elevation`. Set `Interactive = $true` on an entry whose program asks something, and leave the key out for one whose output you want in the log. A function of your own gets a program's output into the log with [Invoke-LoggedCommand](../modules/logging.md#invoke-loggedcommand).
 
 ## Configuration Issues
 

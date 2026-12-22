@@ -10,8 +10,8 @@ function Write-LogSegments {
 		Debug or Info. A segment without a Style, or with an unknown one, is drawn in the Step
 		color (White).
 
-		The segments are drawn one after another on the same line, with the house leading
-		newline before the first, and the line is mirrored to the session log once, as a STEP
+		The segments are drawn in one write, so a transcript keeps them on one line, with the house
+		leading newline before the first. The line is mirrored to the session log once, as a STEP
 		entry holding the whole text. Visibility follows the Step level: nothing reaches the
 		console at the Quiet level, but the file log still gets the line.
 
@@ -40,16 +40,15 @@ function Write-LogSegments {
 	$state = $global:LoggingState
 
 	if ($state.Level -ne "Quiet") {
-		$lead = if ($NoLeadingNewline) { "" } else { "`n" }
-		for ($i = 0; $i -lt $Segments.Count; $i++) {
-			$segment = $Segments[$i]
+		$line = if ($NoLeadingNewline) { "" } else { "`n" }
+		foreach ($segment in $Segments) {
 			$style = if ($segment.Style) { "$($segment.Style)" } else { "Step" }
 			$color = $state.Colors[$style]
 			if (-not $color) { $color = $state.Colors["Step"] }
 			if (-not $color) { $color = "White" }
-			$text = if ($i -eq 0) { "$lead$($segment.Text)" } else { "$($segment.Text)" }
-			Write-Host -ForegroundColor $color -NoNewline:($i -lt $Segments.Count - 1) -Object $text
+			$line += "$($PSStyle.Foreground.FromConsoleColor([ConsoleColor]$color))$($segment.Text)"
 		}
+		Write-Host -Object "$line$($PSStyle.Reset)"
 	}
 
 	Write-Log -Level Step -Message (-join ($Segments | ForEach-Object { "$($_.Text)" })) -NoConsole

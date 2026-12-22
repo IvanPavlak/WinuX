@@ -401,7 +401,7 @@ Describe "Bootstrap" {
 		Bootstrap
 
 		Should -Invoke Rename-Machine -Times 0
-		Should -Invoke Update-Repositories -Times 1 -Exactly -ParameterFilter { $Group -contains 'Private' }
+		Should -Invoke Update-Repositories -Times 1 -Exactly -ParameterFilter { $Group -contains 'Private' -and $Quiet }
 		Should -Invoke Set-SystemTheme -Times 1 -Exactly -ParameterFilter { $Auto -and $KeepTerminalOpen }
 	}
 
@@ -414,7 +414,7 @@ Describe "Bootstrap" {
 
 		Bootstrap
 
-		Should -Invoke Update-Repositories -Times 1 -Exactly -ParameterFilter { $All }
+		Should -Invoke Update-Repositories -Times 1 -Exactly -ParameterFilter { $All -and $Quiet }
 	}
 
 	It "splits a comma-separated scope into several groups" {

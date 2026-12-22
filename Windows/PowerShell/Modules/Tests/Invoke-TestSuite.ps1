@@ -412,6 +412,9 @@ if ($PSCmdlet.ParameterSetName -eq 'Worker') {
 		$results.Add((Invoke-Pester -Configuration (& $newPesterConfiguration ([string[]]$assigned) $true)))
 	}
 
+	# Pester returns nothing when it cannot finish its report, for example over a control character
+	# in a test name or its -ForEach data. Without this the empty result counted as a file that ran, with no tests.
+	$results = @($results | Where-Object { $null -ne $_ })
 	$containers = @($results | ForEach-Object { $_.Containers })
 	$summary.counts.total = [int](($results | Measure-Object -Property TotalCount -Sum).Sum)
 	$summary.counts.passed = [int](($results | Measure-Object -Property PassedCount -Sum).Sum)

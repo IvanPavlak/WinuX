@@ -153,7 +153,7 @@ function Create-CondaEnvironments {
 		}
 		else {
 			Write-LogTitle "Updating Conda" -BlankLineAfter
-			& $condaExe update -n base -c defaults conda -y
+			Invoke-LoggedCommand { & $condaExe update -n base -c defaults conda -y 2>&1 }
 			if ($LASTEXITCODE -ne 0) {
 				Write-LogWarning "conda update of the base environment failed!"
 				$failures++
@@ -189,7 +189,7 @@ function Create-CondaEnvironments {
 
 		if ($exists) {
 			Write-LogStep " Removing environment [$envName]..."
-			& $condaExe env remove -n $envName -y
+			Invoke-LoggedCommand { & $condaExe env remove -n $envName -y 2>&1 }
 			if ($LASTEXITCODE -ne 0) {
 				Write-LogError " Failed to remove environment => [$envName]"
 				$failures++
@@ -198,7 +198,7 @@ function Create-CondaEnvironments {
 		}
 
 		Write-LogStep " Creating environment from [$($envFile.Name)]..."
-		& $condaExe env create -n $envName -f $envFile.FullName
+		Invoke-LoggedCommand { & $condaExe env create -n $envName -f $envFile.FullName 2>&1 }
 
 		if ($LASTEXITCODE -eq 0) {
 			Write-LogSuccess " Successfully created environment => [$envName]"

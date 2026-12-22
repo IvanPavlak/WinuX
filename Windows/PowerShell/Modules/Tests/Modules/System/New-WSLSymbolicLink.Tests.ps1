@@ -48,7 +48,8 @@ Describe "New-WSLSymbolicLink" {
 			if (($args -contains 'test') -and ($args -contains '-L') -and ($args -notcontains '-o')) {
 				$global:LASTEXITCODE = 1
 			}
-			if ($args -contains 'wslpath') { return "/mnt/c/backup" }
+			# Like a real program: the exit code arrives after the output.
+			if ($args -contains 'wslpath') { $global:LASTEXITCODE = 1; "/mnt/c/backup"; $global:LASTEXITCODE = 0 }
 		}
 
 		{ New-WSLSymbolicLink -Path "/home/test/.bashrc" -Target "/mnt/c/bashrc" -Distribution "Ubuntu" `
@@ -57,6 +58,8 @@ Describe "New-WSLSymbolicLink" {
 		Should -Invoke wsl -ParameterFilter { $args -contains 'cp' } -Times 1 -Exactly
 		Should -Invoke wsl -ParameterFilter { $args -contains 'rm' } -Times 1 -Exactly
 		Should -Invoke wsl -ParameterFilter { $args -contains 'ln' } -Times 1 -Exactly
+		# Without -e a shell in the distribution drops the backslashes of the Windows path.
+		Should -Invoke wsl -ParameterFilter { ($args -join ' ') -like '-d Ubuntu -e wslpath -a *\SymbolicLinks\*' } -Times 1 -Exactly
 
 		# The Windows-side destination folder is created (in the sink's SymbolicLinks category)
 		# before the in-distro copy runs: one timestamped folder under the entry's key.

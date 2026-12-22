@@ -44,7 +44,7 @@ function Install-DotnetEf {
 		Write-LogTitle "Updating Dotnet EF to latest version" -BlankLineAfter
 
 		try {
-			dotnet tool update --global dotnet-ef
+			Invoke-LoggedCommand { dotnet tool update --global dotnet-ef 2>&1 }
 
 			Write-LogSuccess "Dotnet EF updated successfully!"
 		}
@@ -56,7 +56,7 @@ function Install-DotnetEf {
 
 	if (Get-Command dotnet-ef -ErrorAction SilentlyContinue) {
 		Write-Host ""
-		dotnet ef --version
+		Invoke-LoggedCommand { dotnet ef --version 2>&1 }
 		Write-LogWarning "Dotnet EF is already installed!"
 		return
 	}
@@ -65,7 +65,7 @@ function Install-DotnetEf {
 		Write-LogTitle "Installing latest version of Dotnet EF" -BlankLineAfter
 
 		try {
-			dotnet tool install --global dotnet-ef
+			Invoke-LoggedCommand { dotnet tool install --global dotnet-ef 2>&1 }
 
 			Write-LogSuccess "Dotnet EF installed successfully!"
 		}
@@ -78,7 +78,7 @@ function Install-DotnetEf {
 	Write-LogTitle "Installing Dotnet EF version $version" -BlankLineAfter
 
 	try {
-		dotnet tool install --global dotnet-ef --version $version
+		Invoke-LoggedCommand { dotnet tool install --global dotnet-ef --version $version 2>&1 }
 
 		Write-LogSuccess "Dotnet EF version $version installed successfully!"
 	}

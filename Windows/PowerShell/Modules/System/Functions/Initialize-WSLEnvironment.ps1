@@ -32,9 +32,9 @@ function Initialize-WSLEnvironment {
 	$fastfetchInstalled = wsl -d $distro bash -c "command -v fastfetch &> /dev/null && echo 'true' || echo 'false'"
 	if ($fastfetchInstalled -ne 'true') {
 		Write-LogTitle "Installing fastfetch" -BlankLineAfter
-		wsl -d $distro -u root add-apt-repository ppa:zhangsongcui3371/fastfetch -y
-		wsl -d $distro -u root apt update
-		wsl -d $distro -u root apt install fastfetch -y
+		Invoke-LoggedCommand { wsl -d $distro -u root add-apt-repository ppa:zhangsongcui3371/fastfetch -y 2>&1 }
+		Invoke-LoggedCommand { wsl -d $distro -u root apt update 2>&1 }
+		Invoke-LoggedCommand { wsl -d $distro -u root apt install fastfetch -y 2>&1 }
 		Write-LogSuccess "fastfetch installed!"
 	}
 	else {
@@ -45,7 +45,7 @@ function Initialize-WSLEnvironment {
 	$bashrcCheck = wsl -d $distro bash -c "grep -q 'fastfetch' ~/.bashrc && echo 'exists' || echo 'missing'"
 	if ($bashrcCheck -eq 'missing') {
 		Write-LogTitle "Adding fastfetch to .bashrc"
-		wsl -d $distro bash -c "echo '' >> ~/.bashrc && echo 'fastfetch' >> ~/.bashrc"
+		Invoke-LoggedCommand { wsl -d $distro bash -c "echo '' >> ~/.bashrc && echo 'fastfetch' >> ~/.bashrc" 2>&1 }
 		Write-LogSuccess "fastfetch added to .bashrc!"
 	}
 	else {
@@ -95,10 +95,11 @@ source ~/.profile 2>/dev/null || true
 	$ompTheme = if ($ohMyPoshThemeFile) { Split-Path -Leaf $ohMyPoshThemeFile } else { "WinuX.omp.json" }
 	$ohmyposhScript = $ohmyposhScript.Replace('__WINUSER__', $env:USERNAME).Replace('__OMPTHEME__', $ompTheme)
 
-	$ohmyposhScript | wsl -d $distro bash -c "tr -d '\r' | tee $tempScript > /dev/null"
-	wsl -d $distro chmod +x $tempScript
+	Invoke-LoggedCommand { $ohmyposhScript | wsl -d $distro bash -c "tr -d '\r' | tee $tempScript > /dev/null" 2>&1 }
+	Invoke-LoggedCommand { wsl -d $distro chmod +x $tempScript 2>&1 }
+	# Called directly: installing unzip can ask for the sudo password at the terminal.
 	wsl -d $distro bash $tempScript
-	wsl -d $distro rm -f $tempScript
+	Invoke-LoggedCommand { wsl -d $distro rm -f $tempScript 2>&1 }
 
 	Write-LogSuccess "WSL environment initialization complete!"
 }

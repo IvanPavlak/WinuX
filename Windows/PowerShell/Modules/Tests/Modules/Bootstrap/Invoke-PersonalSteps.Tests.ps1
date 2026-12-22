@@ -229,6 +229,8 @@ Describe "Invoke-PersonalSteps" {
 			@{ Case = 'Function and Command'; Entry = @{ Function = 'Rename-Machine'; Command = '{Dev}\MyRepo\install.ps1' }; Expected = '*not both*' }
 			@{ Case = 'Elevation on a Function'; Entry = @{ Function = 'Rename-Machine'; Elevation = 'Administrator' }; Expected = '*Elevation is only allowed*' }
 			@{ Case = 'Arguments on a Function'; Entry = @{ Function = 'Rename-Machine'; Arguments = @('x') }; Expected = '*Arguments is only allowed*' }
+			@{ Case = 'Interactive on a Function'; Entry = @{ Function = 'Rename-Machine'; Interactive = $true }; Expected = '*Interactive is only allowed*' }
+			@{ Case = 'Interactive that is no boolean'; Entry = @{ Command = '{Dev}\MyRepo\install.ps1'; Interactive = 'false' }; Expected = '*Interactive must be*' }
 			@{ Case = 'bad Elevation value'; Entry = @{ Command = '{Dev}\MyRepo\install.ps1'; Elevation = 'Silent' }; Expected = '*Elevation must be Administrator*' }
 		) {
 			$global:Configuration.BootstrapConfig = @{ PersonalSteps = @($Entry) }
@@ -239,6 +241,17 @@ Describe "Invoke-PersonalSteps" {
 			Should -Invoke Invoke-PersonalStepCommand -Times 0
 			Should -Invoke Rename-Machine -Times 0
 			Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like $Expected }
+		}
+
+		It "logs a command's output unless the entry is Interactive" {
+			$global:Configuration.BootstrapConfig = @{
+				PersonalSteps = @(@{ Command = $script:Installer }, @{ Command = $script:Installer; Interactive = $false }, @{ Command = $script:Installer; Interactive = $true })
+			}
+
+			@(Invoke-PersonalSteps).Count | Should -Be 0
+
+			Should -Invoke Invoke-PersonalStepCommand -Times 2 -Exactly -ParameterFilter { -not $Interactive }
+			Should -Invoke Invoke-PersonalStepCommand -Times 1 -Exactly -ParameterFilter { $Interactive }
 		}
 
 		It "announces an Administrator entry before it runs" {

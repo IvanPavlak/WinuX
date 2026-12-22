@@ -63,11 +63,11 @@ function Install-ScoopApps {
 				if ($isGlobal -ne ($app.Global -eq "true")) {
 					Write-LogWarning "[$appName] is installed $(if ($isGlobal) { 'for the whole computer' } else { 'for this user only' }), unlike the list asks - uninstall it once and rerun to move it"
 				}
-				Invoke-Expression "scoop update $appName $(if ($isGlobal) { '--global' })"
+				Invoke-LoggedCommand { Invoke-Expression "scoop update $appName $(if ($isGlobal) { '--global' })" }
 			}
 		}
 		else {
-			Invoke-Expression "scoop install $appName$version $global"
+			Invoke-LoggedCommand { Invoke-Expression "scoop install $appName$version $global" }
 		}
 	}
 }

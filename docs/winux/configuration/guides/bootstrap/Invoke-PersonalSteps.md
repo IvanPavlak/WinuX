@@ -26,9 +26,9 @@ Runs the fork-defined personal install steps from `BootstrapConfig.PersonalSteps
     - Default: `Desktop` with prefix `BootstrapLog`.
     - More detail: [`BootstrapConfig`](../../configuration-reference.md#bootstrapconfig)
 4. Which of your own steps should Bootstrap run, and on which machine types?
-    - Options: `BootstrapConfig.PersonalSteps` entries - a function name, `@{ Function = "Name"; Machine = "PC/Laptop" }`, or an external program or script `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }`. Add `Elevation = "Administrator"` to a `Command` entry that needs administrator rights (for example an installer's machine-wide subcommand, as its own entry). Write paths with backslashes; a path must be absolute after expansion and runs in its own folder.
+    - Options: `BootstrapConfig.PersonalSteps` entries - a function name, `@{ Function = "Name"; Machine = "PC/Laptop" }`, or an external program or script `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }`. Add `Elevation = "Administrator"` to a `Command` entry that needs administrator rights (for example an installer's machine-wide subcommand, as its own entry), and `Interactive = $true` to one that asks something at the terminal, draws a menu or prints a secret. Write paths with backslashes; a path must be absolute after expansion and runs in its own folder.
     - Default: An empty list - no personal steps.
-    - Notes: Every entry reruns on every `Bootstrap`, so each must be safe to rerun. A script in another repository needs `Steps.RepositoryUpdate` on (or the clone already there). A failing entry does not stop the others; `Bootstrap` names it at the end. For a recurring run, add a [startup task](../../configuration-reference.md#startup-tasks) with the same command instead.
+    - Notes: Every entry reruns on every `Bootstrap`, so each must be safe to rerun. What a `Command` prints is kept in the Bootstrap log, except with `Interactive = $true`; without that key a question the program asks can stay hidden. A script in another repository needs `Steps.RepositoryUpdate` on (or the clone already there). A failing entry does not stop the others; `Bootstrap` names it at the end. For a recurring run, add a [startup task](../../configuration-reference.md#startup-tasks) with the same command instead.
     - More detail: [`BootstrapConfig`](../../configuration-reference.md#bootstrapconfig)
 
 ## Where to Put Values
@@ -96,6 +96,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
             @{ Function = "Install-MyBackupTool"; Machine = "PC" }
             @{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All" }
             @{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("admin-setup"); Elevation = "Administrator"; Machine = "PC/Laptop" }
+            @{ Command = "{Dev}\MyRepo\setup.exe"; Interactive = $true; Machine = "PC" }
         )
     }
 }

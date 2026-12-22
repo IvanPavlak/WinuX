@@ -68,7 +68,7 @@ function New-WSLSymbolicLink {
 		$DisplayName = $Path
 	}
 
-	wsl -d $Distribution test -e $Target
+	Invoke-LoggedCommand { wsl -d $Distribution test -e $Target 2>&1 }
 	if ($LASTEXITCODE -ne 0) {
 		Write-LogWarning "Skipped symlink (target does not exist) => [$DisplayName] => [$Target]"
 		return
@@ -77,16 +77,16 @@ function New-WSLSymbolicLink {
 	$lastSlashIndex = $Path.LastIndexOf('/')
 	if ($lastSlashIndex -gt 0) {
 		$parentDir = $Path.Substring(0, $lastSlashIndex)
-		wsl -d $Distribution test -d $parentDir
+		Invoke-LoggedCommand { wsl -d $Distribution test -d $parentDir 2>&1 }
 		if ($LASTEXITCODE -ne 0) {
-			wsl -d $Distribution mkdir -p $parentDir
+			Invoke-LoggedCommand { wsl -d $Distribution mkdir -p $parentDir 2>&1 }
 			Write-LogSuccess "Created WSL directory => [$parentDir]"
 		}
 	}
 
-	wsl -d $Distribution test -L $Path -o -f $Path
+	Invoke-LoggedCommand { wsl -d $Distribution test -L $Path -o -f $Path 2>&1 }
 	if ($LASTEXITCODE -eq 0) {
-		wsl -d $Distribution test -L $Path
+		Invoke-LoggedCommand { wsl -d $Distribution test -L $Path 2>&1 }
 		$isLink = ($LASTEXITCODE -eq 0)
 
 		if (-not $isLink) {
@@ -103,14 +103,16 @@ function New-WSLSymbolicLink {
 
 			# The backup folder is a Windows path; the copy happens inside the distro, so it has
 			# to be expressed as one the distro understands (/mnt/c/...).
-			$wslBackupDir = (wsl -d $Distribution wslpath -a "$backupDir" | Select-Object -First 1)
+			# -e runs wslpath without a shell, which would drop the backslashes. Read whole: a
+			# Select-Object -First 1 stops the program early and leaves the previous exit code.
+			$wslBackupDir = @(wsl -d $Distribution -e wslpath -a "$backupDir")[0]
 			if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($wslBackupDir)) {
 				Write-LogError "Skipped WSL symlink (could not translate the backup folder for [$Distribution]) => [$DisplayName] => [$backupDir]"
 				try { Remove-Item -LiteralPath $backupDir -Force -ErrorAction Stop } catch { }
 				return
 			}
 
-			wsl -d $Distribution cp -a $Path "$($wslBackupDir.Trim())/"
+			Invoke-LoggedCommand { wsl -d $Distribution cp -a $Path "$($wslBackupDir.Trim())/" 2>&1 }
 			if ($LASTEXITCODE -ne 0) {
 				Write-LogError "Skipped WSL symlink (could not back up the existing item) => [$DisplayName] => [$Path]"
 				try { Remove-Item -LiteralPath $backupDir -Force -ErrorAction Stop } catch { }
@@ -119,7 +121,7 @@ function New-WSLSymbolicLink {
 			Write-LogWarning "Backed up existing item => [$Path] => [$backupDir]"
 		}
 
-		wsl -d $Distribution rm -f $Path
+		Invoke-LoggedCommand { wsl -d $Distribution rm -f $Path 2>&1 }
 		if ($LASTEXITCODE -eq 0) {
 			Write-LogWarning "Removed existing item => [$Path]"
 		}
@@ -129,7 +131,7 @@ function New-WSLSymbolicLink {
 	}
 
 	try {
-		wsl -d $Distribution ln -s $Target $Path
+		Invoke-LoggedCommand { wsl -d $Distribution ln -s $Target $Path 2>&1 }
 		if ($LASTEXITCODE -eq 0) {
 			Write-LogSuccess "Created WSL symlink => [$Path] => [$Target]"
 		}

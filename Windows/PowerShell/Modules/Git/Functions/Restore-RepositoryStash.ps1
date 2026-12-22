@@ -57,7 +57,7 @@ function Restore-RepositoryStash {
 
 	$quietFlag = @(if ($Quiet) { "--quiet" })
 	$applyWithIndex = @("stash", "apply", "--index") + $quietFlag + @($StashCommit)
-	if ($Quiet) { git @applyWithIndex 2>$null | Out-Null } else { git @applyWithIndex | Out-Host }
+	if ($Quiet) { git @applyWithIndex 2>$null | Out-Null } else { Invoke-LoggedCommand { git @applyWithIndex 2>&1 } }
 	$applied = ($LASTEXITCODE -eq 0)
 
 	if (-not $applied) {
@@ -66,7 +66,7 @@ function Restore-RepositoryStash {
 		# A dirty tree means the apply did start and conflicted - leave it, the stash is kept.
 		if (-not (git status --porcelain)) {
 			$applyPlain = @("stash", "apply") + $quietFlag + @($StashCommit)
-			if ($Quiet) { git @applyPlain 2>$null | Out-Null } else { git @applyPlain | Out-Host }
+			if ($Quiet) { git @applyPlain 2>$null | Out-Null } else { Invoke-LoggedCommand { git @applyPlain 2>&1 } }
 			$applied = ($LASTEXITCODE -eq 0)
 		}
 	}
@@ -77,7 +77,7 @@ function Restore-RepositoryStash {
 	# looked up again; if it cannot be found the stash simply stays - a harmless duplicate.
 	$position = [array]::IndexOf(@(git stash list --format=%H), $StashCommit)
 	if ($position -ge 0) {
-		if ($Quiet) { git stash drop --quiet "stash@{$position}" 2>$null | Out-Null } else { git stash drop "stash@{$position}" | Out-Host }
+		if ($Quiet) { git stash drop --quiet "stash@{$position}" 2>$null | Out-Null } else { Invoke-LoggedCommand { git stash drop "stash@{$position}" 2>&1 } }
 	}
 	return "Restored"
 }

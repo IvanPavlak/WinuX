@@ -187,20 +187,30 @@ Describe "Loading-Spinner coordination (-Start / -Stop / -Pause / -Resume)" {
 		$captured[0] | Should -Be ""
 	}
 
-	It "renders the nested label and reverts to the parent on stop (single line)" {
+	It "draws its frames on the console directly and reverts to the parent label on stop" {
 		$captured = New-Object System.Collections.Generic.List[string]
 		Mock Write-Host { if ($null -ne $Object) { $captured.Add([string]$Object) } }
+		$console = [System.IO.StringWriter]::new()
+		$previousOut = [Console]::Out
 
-		$outer = Loading-Spinner -Start -Label "Outer"
-		$inner = Loading-Spinner -Start -Label "Starting FancyZones..."
-		Loading-Spinner -Stop -Spinner $inner
-		Loading-Spinner -Stop -Spinner $outer
+		try {
+			[Console]::SetOut($console)
+			$outer = Loading-Spinner -Start -Label "Outer"
+			$inner = Loading-Spinner -Start -Label "Starting FancyZones..."
+			Loading-Spinner -Stop -Spinner $inner -Discard
+			Loading-Spinner -Stop -Spinner $outer
+		}
+		finally {
+			[Console]::SetOut($previousOut)
+		}
 
-		$joined = ($captured -join "`n")
-		# The nested label was drawn at least once...
-		$joined | Should -Match 'Starting FancyZones'
-		# ...and the final teardown of the empty-label outer spinner is an erase
-		# (spaces + carriage returns), never a stray checkmark or leftover glyph.
-		$captured[$captured.Count - 1] | Should -Not -Match 'Starting FancyZones'
+		$frames = $console.ToString()
+		$nested = $frames.IndexOf('Starting FancyZones')
+		$nested | Should -BeGreaterThan $frames.IndexOf('Outer')
+		$frames.LastIndexOf('Outer') | Should -BeGreaterThan $nested
+		# Nothing of it goes through Write-Host, which the transcript would record frame by frame:
+		# only the check mark of the outer spinner does.
+		($captured -join "`n") | Should -Not -Match 'Starting FancyZones'
+		@($captured | Where-Object { $_ -match 'Outer' }).Count | Should -Be 1
 	}
 }

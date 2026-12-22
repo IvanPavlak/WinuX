@@ -10,6 +10,9 @@ This function reads no `Configuration.psd1` keys. There is nothing to configure.
 
 ```powershell
 Invoke-PersonalStepCommand -Path "C:\Dev\MyRepo\install.ps1" -Arguments "deploy" -WorkingDirectory "C:\Dev\MyRepo"
+
+# A program that asks something at the terminal: its output is not in the Bootstrap log
+Invoke-PersonalStepCommand -Path "C:\Dev\MyRepo\setup.exe" -Interactive
 ```
 
 ## Related

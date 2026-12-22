@@ -438,7 +438,7 @@ function Deploy-AiArtifacts {
 		$scriptPath = Join-Path ([IO.Path]::GetTempPath()) "winux-ai-artifacts-$([IO.Path]::GetRandomFileName()).sh"
 		try {
 			[IO.File]::WriteAllText($scriptPath, ($lines -join "`n") + "`n")
-			wsl -d $wsl.Distro -u $asUser -e sh (& $toWsl $scriptPath)
+			Invoke-LoggedCommand { wsl -d $wsl.Distro -u $asUser -e sh (& $toWsl $scriptPath) 2>&1 }
 			if ($LASTEXITCODE -eq 0) {
 				Write-LogSuccess "Deployed $($destination.Items.Count) item(s) into WSL => [$wslPath]"
 				$deployed += $destination.Items.Count

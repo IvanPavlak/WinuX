@@ -14,7 +14,7 @@ function Invoke-PersonalSteps {
 		- a plain function name: runs on every machine type;
 		- @{ Function = "Name"; Machine = "PC/Laptop" }: a function the fork's modules export;
 		- @{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All";
-		  Elevation = "Administrator" }: an external program or script (.ps1, .exe, .cmd, .bat),
+		  Elevation = "Administrator"; Interactive = $true }: an external program or script (.ps1, .exe, .cmd, .bat),
 		  run through Invoke-PersonalStepCommand.
 
 		Machine is gated exactly like the app CSVs' Machine column - scope tokens are validated by
@@ -32,9 +32,15 @@ function Invoke-PersonalSteps {
 		runs elevated, so on Windows every entry runs as Administrator; the marker says which
 		entries need it.
 
+		What a Command prints is shown line by line and kept in the Bootstrap log. Interactive = $true
+		gives it the console itself instead: for a program that asks something, draws a menu, or
+		prints what must not end up in the log. The log then has none of its output. A function that
+		calls a program gets its errors into the log with Invoke-LoggedCommand.
+
 		Failures never stop the other entries:
-		- a configuration error (unknown key, both Function and Command, Arguments or Elevation on a
-		  Function entry, an Elevation other than "Administrator", a relative or missing path, a file type other
+		- a configuration error (unknown key, both Function and Command, Arguments, Elevation
+		  or Interactive on a Function entry, an Elevation other than "Administrator", an Interactive
+		  that is not $true or $false, a relative or missing path, a file type other
 		  than .ps1, .exe, .cmd or .bat) is
 		  logged as an error and the entry is not run;
 		- a Command that exits non-zero, or a function that throws, is logged as an error;
@@ -66,7 +72,7 @@ function Invoke-PersonalSteps {
 	Write-LogTitle "Invoking Personal Steps"
 
 	$personalSteps = @((Get-ConfigSetting -Path 'BootstrapConfig.PersonalSteps' -Default @()) | Where-Object { $_ })
-	$validKeys = @('Function', 'Command', 'Arguments', 'Machine', 'Elevation')
+	$validKeys = @('Function', 'Command', 'Arguments', 'Machine', 'Elevation', 'Interactive')
 
 	# Placeholder expansion as Set-LoginItems does it: Expand-Hashtable needs every base path, and
 	# without them the tokens stay as written (a path then reports as not found).
@@ -105,6 +111,10 @@ function Invoke-PersonalSteps {
 				if ($functionName) { $errors += 'Elevation is only allowed on a Command entry' }
 				elseif ("$($personalStep['Elevation'])" -ne 'Administrator') { $errors += "Elevation must be Administrator, not [$($personalStep['Elevation'])]" }
 			}
+		}
+		if ($isEntry -and $null -ne $personalStep['Interactive']) {
+			if ($functionName) { $errors += 'Interactive is only allowed on a Command entry' }
+			elseif ($personalStep['Interactive'] -isnot [bool]) { $errors += "Interactive must be `$true or `$false, not [$($personalStep['Interactive'])]" }
 		}
 		if ($errors.Count -gt 0) {
 			Write-LogError "Personal step [$stepName] not run => $($errors -join '; ')"
@@ -180,7 +190,7 @@ function Invoke-PersonalSteps {
 		}
 		Write-LogStep "Personal step => $commandPath $($arguments -join ' ')"
 
-		$exitCode = Invoke-PersonalStepCommand -Path $commandPath -Arguments $arguments -WorkingDirectory $workingDirectory
+		$exitCode = Invoke-PersonalStepCommand -Path $commandPath -Arguments $arguments -WorkingDirectory $workingDirectory -Interactive:([bool]$personalStep['Interactive'])
 		if ($exitCode -ne 0) {
 			Write-LogError "Personal step [$command] failed with exit code $exitCode"
 			$failed.Add($command)

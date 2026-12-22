@@ -159,7 +159,7 @@ function Set-PowerPlan {
 
 			if (-not $perfScheme) {
 				Write-LogStep " Duplicating Ultimate Performance scheme..."
-				powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 | Out-Null
+				Invoke-LoggedCommand { powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1 }
 
 				if ($LASTEXITCODE -ne 0) {
 					throw "Failed to duplicate Ultimate Performance scheme"
@@ -170,7 +170,8 @@ function Set-PowerPlan {
 			}
 
 			if ($perfScheme -match "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})") {
-				powercfg /s $matches[1]
+				$perfSchemeGuid = $matches[1]
+				Invoke-LoggedCommand { powercfg /s $perfSchemeGuid 2>&1 }
 
 				if ($LASTEXITCODE -ne 0) {
 					throw "Failed to activate Ultimate performance mode"
@@ -181,14 +182,14 @@ function Set-PowerPlan {
 			}
 		}
 		elseif ($Mode -eq "HighPerformance") {
-			powercfg /s SCHEME_MIN
+			Invoke-LoggedCommand { powercfg /s SCHEME_MIN 2>&1 }
 
 			if ($LASTEXITCODE -ne 0) {
 				throw "Failed to activate High performance mode!"
 			}
 		}
 		elseif ($Mode -eq "Balanced") {
-			powercfg /s SCHEME_BALANCED
+			Invoke-LoggedCommand { powercfg /s SCHEME_BALANCED 2>&1 }
 
 			if ($LASTEXITCODE -ne 0) {
 				throw "Failed to activate Balanced mode!"
@@ -196,8 +197,7 @@ function Set-PowerPlan {
 		}
 
 		Write-LogSuccess "Performance mode set to [$matchPattern]"
-		Write-Host -ForegroundColor Green "`nCurrent active power plan => " -NoNewLine
-		powercfg /getactivescheme
+		Write-Host -ForegroundColor Green "`nCurrent active power plan => $(powercfg /getactivescheme)"
 	}
 	catch {
 		Write-LogError " Error => [$($_.Exception.Message)]"

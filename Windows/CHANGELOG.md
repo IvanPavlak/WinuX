@@ -8,6 +8,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.28.0] - 2026-12-22
+
+### Added
+
+- Logging module: `Invoke-LoggedCommand` runs a program so that its output, errors included, is shown on the console and kept in the Bootstrap log. It returns nothing, leaves `$LASTEXITCODE` as it is, drops lines that only redraw progress and keeps non-English text intact.
+- `BootstrapConfig.PersonalSteps`: a `Command` entry takes `Interactive = $true` (`Invoke-PersonalStepCommand -Interactive`), which gives the program the console itself, for one that asks something, draws a menu or prints what must not be logged.
+
+### Changed
+
+- **The output of a `Command` personal step is now shown line by line and kept in the Bootstrap log.** Such a program no longer has the console itself, so it may leave out color and progress, and a question it asks can stay hidden. Set `Interactive = $true` on an entry that asks something; it then runs as before.
+- `Install-ChocolateyApps` shows what choco prints instead of hiding it.
+- `Bootstrap` updates the repositories with `-Quiet`: one line per repository and a totals line, instead of every git step. A repository that is cloned still shows what git prints, and `Update-Repositories` run by hand is unchanged.
+
+### Fixed
+
+- **The Bootstrap log holds what the programs of a run print.** The output of conda, `dotnet tool`, Chocolatey, `wsl`, `powercfg`, repository clones and `Command` personal steps, or their errors, went to the console only. A clone that fails with a token never shows or logs that token.
+- A menu line such as `[1] Yes` and a line of several colors are one line in the log instead of one per color, and a spinner leaves its final line there instead of every frame.
+- A WSL symlink replaces an existing file again: the Windows path of its backup folder lost its backslashes on the way into the distribution, and the result of the translation was misread, so the link was skipped with "could not translate the backup folder".
+- A `Command` personal step whose program cannot be started is reported and counts as failed.
+- `Run-Tests` fails when a test file's results are lost, instead of reporting that all tests passed.
+
 ## [3.27.0] - 2026-12-22
 
 ### Added
@@ -2331,7 +2352,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.27.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.0...HEAD
+[3.28.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.27.0...winux/v3.28.0
 [3.27.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.26.0...winux/v3.27.0
 [3.26.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.25.0...winux/v3.26.0
 [3.25.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.24.0...winux/v3.25.0

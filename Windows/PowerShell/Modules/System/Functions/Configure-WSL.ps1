@@ -65,12 +65,12 @@ function Configure-WSL {
 
 		if ($Force -and (Test-WSLDistributionInstalled)) {
 			Write-LogWarning "-Force: unregistering $distro - ALL data inside the distribution is deleted!" -BlankLineAfter
-			wsl --unregister $distro
+			Invoke-LoggedCommand { wsl --unregister $distro 2>&1 }
 		}
 
 		if (-not (Test-WSLDistributionInstalled)) {
 			Write-LogTitle "Installing $distro" -BlankLineAfter
-			wsl --install -d $distro --no-launch
+			Invoke-LoggedCommand { wsl --install -d $distro --no-launch 2>&1 }
 			Write-LogSuccess "$distro installed"
 
 			# A freshly installed distro is not registered until the machine reboots. Only run the
@@ -89,17 +89,18 @@ function Configure-WSL {
 					Write-LogTitle "Creating WSL user [$wslUser]"
 					# A fresh --no-launch install runs as root, so the account can be created
 					# without the interactive first-launch wizard.
-					wsl -d $distro -u root useradd --create-home --shell /bin/bash --groups "adm,sudo" $wslUser
+					Invoke-LoggedCommand { wsl -d $distro -u root useradd --create-home --shell /bin/bash --groups "adm,sudo" $wslUser 2>&1 }
 					Write-LogWarning "Set the password for [$wslUser] (used for sudo):" -BlankLineAfter
+					# Called directly: it asks for the password at the terminal.
 					wsl -d $distro -u root passwd $wslUser
 
 					# Make it the default user via /etc/wsl.conf (distro-agnostic, unlike the
 					# per-distro launcher exe). Update an existing [user] section in place
 					# instead of appending a duplicate.
-					wsl -d $distro -u root sh -c "grep -q '^\[user\]' /etc/wsl.conf 2>/dev/null && sed -i 's/^default=.*/default=$wslUser/' /etc/wsl.conf || printf '\n[user]\ndefault=%s\n' '$wslUser' >> /etc/wsl.conf"
+					Invoke-LoggedCommand { wsl -d $distro -u root sh -c "grep -q '^\[user\]' /etc/wsl.conf 2>/dev/null && sed -i 's/^default=.*/default=$wslUser/' /etc/wsl.conf || printf '\n[user]\ndefault=%s\n' '$wslUser' >> /etc/wsl.conf" 2>&1 }
 
 					# wsl.conf is only read at distro start - restart so the default user applies.
-					wsl --terminate $distro
+					Invoke-LoggedCommand { wsl --terminate $distro 2>&1 }
 					Write-LogSuccess "WSL user [$wslUser] created and set as default!"
 				}
 				else {
@@ -133,7 +134,7 @@ function Configure-WSL {
 		# which silently redirects every bare `wsl` invocation (and the Windows Terminal
 		# default WSL profile) into the wrong distro. Pin the configured one every run.
 		if (Test-WSLDistributionInstalled) {
-			wsl --set-default $distro
+			Invoke-LoggedCommand { wsl --set-default $distro 2>&1 }
 			Write-LogSuccess "$distro pinned as the default WSL distribution"
 		}
 	}
