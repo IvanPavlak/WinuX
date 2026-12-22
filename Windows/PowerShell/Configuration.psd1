@@ -1437,7 +1437,9 @@
 		# after expansion, run in its own folder) or a bare program name found on PATH. Arguments
 		# are expanded the same way (paths in them with backslashes too). Elevation = "Administrator" marks a Command entry that needs
 		# administrator rights; it is announced before it runs. A Command that lives in another
-		# repository needs Steps.RepositoryUpdate on (or the clone already there).
+		# repository needs Steps.RepositoryUpdate on (or the clone already there). Its output is
+		# kept in the Bootstrap log; Interactive = $true gives it the console itself instead, for a
+		# program that asks something, draws a menu or prints what must not be logged.
 		# Functions or bare names that do not resolve are skipped with a warning; an invalid entry,
 		# a missing path, a non-zero exit code or a function that throws fails that entry, the
 		# others still run, and Bootstrap names the failed entries at the end. Every entry reruns on

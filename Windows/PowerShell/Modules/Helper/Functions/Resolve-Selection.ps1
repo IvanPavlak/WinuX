@@ -219,20 +219,19 @@ function Resolve-Selection {
 	}
 
 	if (-not $HideSelection) {
+		# One write per line: the transcript puts every Write-Host on a line of its own.
+		$numberColor = $PSStyle.Foreground.FromConsoleColor([ConsoleColor]::Green)
+		$lineColor = $PSStyle.Foreground.FromConsoleColor([ConsoleColor]::DarkCyan)
 		if ($useHierarchical) {
 			foreach ($item in $displayItems) {
 				$indent = "  " * $item.Depth
 
-				Write-Host -ForegroundColor DarkCyan -NoNewline " $indent["
-				Write-Host -ForegroundColor Green -NoNewline $item.IndexPath
-				Write-Host -ForegroundColor DarkCyan ("] {0}" -f $item.Text)
+				Write-Host -ForegroundColor DarkCyan " $indent[$numberColor$($item.IndexPath)$lineColor] $($item.Text)"
 			}
 		}
 		else {
 			for ($i = 0; $i -lt $OptionList.Count; $i++) {
-				Write-Host -ForegroundColor DarkCyan -NoNewline " ["
-				Write-Host -ForegroundColor Green -NoNewline ($i + 1)
-				Write-Host -ForegroundColor DarkCyan ("] {0}" -f $OptionList[$i])
+				Write-Host -ForegroundColor DarkCyan " [$numberColor$($i + 1)$lineColor] $($OptionList[$i])"
 			}
 		}
 	}

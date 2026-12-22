@@ -79,6 +79,7 @@ function Initialize-Repository {
 		Write-LogTitle "Initializing [$RepositoryName] Repository"
 
 		$SanitizedUrl = $RepositoryUrl -replace 'https:\/\/.*@', 'https://'
+		$CleanToken = $null
 		$CloneUrl = if (-not [string]::IsNullOrWhiteSpace($Token)) {
 			Write-LogStep "=> Cloning with authenticated URL!"
 
@@ -92,13 +93,16 @@ function Initialize-Repository {
 
 		Write-LogStep "  Cloning [$RepositoryName] to [$LocalPath]"
 
+		# git can name the clone URL in an error, and what it prints ends up in the Bootstrap log.
+		$hideToken = { if ($CleanToken) { "$_".Replace($CleanToken, '***') } else { $_ } }
+
 		if ($shallow) {
-			git clone --depth 1 $CloneUrl $LocalPath
-			try { takeown /f $LocalPath /r /d y | Out-Null } catch {}
+			Invoke-LoggedCommand { git clone --depth 1 $CloneUrl $LocalPath 2>&1 | ForEach-Object $hideToken }
+			try { takeown /f $LocalPath /r /d y 2>&1 | Out-Null } catch {}
 		}
 		else {
-			git clone $CloneUrl $LocalPath
-			try { takeown /f $LocalPath /r /d y | Out-Null } catch {}
+			Invoke-LoggedCommand { git clone $CloneUrl $LocalPath 2>&1 | ForEach-Object $hideToken }
+			try { takeown /f $LocalPath /r /d y 2>&1 | Out-Null } catch {}
 		}
 
 		# Never persist the token: git saves the clone URL verbatim as the origin remote
@@ -106,7 +110,7 @@ function Initialize-Repository {
 		# `git remote -v`. Reset origin to the credential-free URL; future fetches
 		# authenticate via the Git credential manager.
 		if (-not [string]::IsNullOrWhiteSpace($Token) -and (Test-Path (Join-Path $LocalPath ".git"))) {
-			git -C $LocalPath remote set-url origin $SanitizedUrl
+			Invoke-LoggedCommand { git -C $LocalPath remote set-url origin $SanitizedUrl 2>&1 }
 			Write-LogStep "  Token removed from the saved remote (credential manager handles future auth)"
 		}
 

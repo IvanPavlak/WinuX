@@ -66,6 +66,17 @@ Describe "Initialize-Repository" {
 			Should -Invoke git -Times 1 -Exactly -ParameterFilter { $args[0] -eq "-C" -and $args[2] -eq "remote" -and $args[3] -eq "set-url" -and $args[4] -eq "origin" -and $args[5] -eq "https://github.com/user/ScrubRepo.git" }
 		}
 
+		It "Should not show the token when git names the URL in an error" {
+			Import-Module (Join-Path (Get-RepositoryPath).Modules "Logging\Logging.psd1")
+			$script:Shown = [System.Collections.Generic.List[string]]::new()
+			Mock -ModuleName Logging Out-Host { $script:Shown.Add("$InputObject") }
+			Mock git { "fatal: could not read Password for 'https://ghp_abc123@github.com'" }
+
+			Initialize-Repository -RepositoryUrl "https://github.com/user/TestRepo.git" -LocalPath (Join-Path $TestDrive "repos\Refused") -Token " ghp_abc123 "
+
+			$script:Shown | Should -Be @("fatal: could not read Password for 'https://***@github.com'")
+		}
+
 		It "Should not touch the remote when no token was used" {
 			Mock git { if ($args[0] -eq "clone") { New-Item -ItemType Directory -Path (Join-Path "$($args[-1])" ".git") -Force | Out-Null } }
 			$plainPath = Join-Path $TestDrive "repos\PlainRepo"

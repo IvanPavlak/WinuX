@@ -36,24 +36,27 @@ Describe "Write-LogSegments" {
 		Mock -ModuleName Logging Write-Host { $script:Drawn.Add([pscustomobject]@{ Text = $Object; Color = "$ForegroundColor"; NoNewline = [bool]$NoNewline }) }
 	}
 
-	It "draws each segment in its palette color on one line, with the leading newline before the first" {
+	It "draws each segment in its palette color in one write, with the leading newline before the first" {
 		Write-LogSegments @(@{ Text = "=> Totals => " }, @{ Text = "2 updated"; Style = "Info" }, @{ Text = ", " }, @{ Text = "1 failed"; Style = "Error" })
 
-		($script:Drawn | ForEach-Object { $_.Color }) -join "," | Should -Be "White,Blue,White,Red"
-		$script:Drawn[0].Text | Should -Be "`n=> Totals => "
-		($script:Drawn | ForEach-Object { $_.NoNewline }) -join "," | Should -Be "True,True,True,False"
+		$white, $blue, $red = 'White', 'Blue', 'Red' | ForEach-Object { $PSStyle.Foreground.FromConsoleColor([ConsoleColor]$_) }
+		# One write: the transcript puts every Write-Host on a line of its own.
+		$script:Drawn.Count | Should -Be 1
+		$script:Drawn[0].Text | Should -Be "`n$white=> Totals => ${blue}2 updated$white, ${red}1 failed$($PSStyle.Reset)"
+		$script:Drawn[0].NoNewline | Should -BeFalse
 	}
 
 	It "draws a segment with an unknown style in the Step color" {
 		Write-LogSegments @(@{ Text = "x"; Style = "Sparkly" })
 
-		$script:Drawn[0].Color | Should -Be "White"
+		$script:Drawn[0].Text | Should -Match ([regex]::Escape("$($PSStyle.Foreground.FromConsoleColor([ConsoleColor]::White))x"))
 	}
 
 	It "omits the leading newline with -NoLeadingNewline" {
 		Write-LogSegments @(@{ Text = "x" }) -NoLeadingNewline
 
-		$script:Drawn[0].Text | Should -Be "x"
+		$script:Drawn[0].Text | Should -Not -Match "`n"
+		$script:Drawn[0].Text | Should -Match "x"
 	}
 
 	It "writes the whole line to the session log once, as a STEP entry" {

@@ -172,7 +172,7 @@ The ten most recent run logs are kept, the same way `Clear-OldLogs` keeps sessio
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | Every test passed.                                                                                                                                                  |
 | `1`  | Test failures.                                                                                                                                                      |
-| `2`  | Infrastructure failure: a worker failed to bootstrap, Pester is missing, a worker died without writing its summary, a bucket ran fewer files than assigned, or `-CI` matched no test files. |
+| `2`  | Infrastructure failure: a worker failed to bootstrap, Pester is missing, a worker died without writing its summary, a bucket ran fewer files than assigned, Pester returned no result, or `-CI` matched no test files. |
 
 Code `2` exists so that a file which never ran cannot green the gate.
 

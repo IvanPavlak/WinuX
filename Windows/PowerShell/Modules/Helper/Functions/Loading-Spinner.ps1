@@ -118,6 +118,11 @@ function Loading-Spinner {
 		[switch]$Resume
 	)
 
+	# Frames, erases and cursor moves go through [Console]::Write, which the transcript does not
+	# record: with Write-Host the Bootstrap log got a line per frame. The final check mark is written
+	# with Write-Host, so the log keeps one line per spinner.
+	$frameColor = $PSStyle.Foreground.FromConsoleColor([ConsoleColor]::DarkCyan)
+
 	# Draw the current top-of-stack frame on the current line, clearing any
 	# leftover characters from a previous (longer) label, then park the cursor
 	# back at column 0 so the next write overwrites in place. Assumes the caller
@@ -130,7 +135,7 @@ function Loading-Spinner {
 		$symbol = $c.Symbols[$c.Index]
 		$text = if ([string]::IsNullOrEmpty($entry.Label)) { [string]$symbol } else { "$symbol $($entry.Label)" }
 		$pad = if ($c.LastLen -gt $text.Length) { ' ' * ($c.LastLen - $text.Length) } else { '' }
-		Write-Host -NoNewline ("`r" + $text + $pad + "`r") -ForegroundColor DarkCyan
+		[Console]::Write("`r$frameColor$text$pad$($PSStyle.Reset)`r")
 		$c.LastLen = $text.Length
 		$c.Index = ($c.Index + 1) % $c.Symbols.Count
 	}
@@ -139,7 +144,7 @@ function Loading-Spinner {
 	$eraseLine = {
 		param($c)
 		if ($c.LastLen -gt 0) {
-			Write-Host -NoNewline ("`r" + (' ' * $c.LastLen) + "`r")
+			[Console]::Write("`r" + (' ' * $c.LastLen) + "`r")
 			$c.LastLen = 0
 		}
 	}
@@ -264,7 +269,7 @@ function Loading-Spinner {
 				# section's leading newline then reuses the reserve blank as its separator,
 				# keeping exactly one blank line between sections. -Resume re-emits the blank.
 				if ($hadLine) {
-					Write-Host -NoNewline ([char]27 + '[1A')
+					[Console]::Write([char]27 + '[1A')
 				}
 				$c.Suspended = $true
 			}
@@ -371,7 +376,7 @@ function Loading-Spinner {
 
 				# The Elapsed handler runs on a thread-pool thread. It renders the
 				# current frame under the shared lock and uses ONLY carriage returns
-				# (no [Console] APIs) so it cannot throw on a redirected stream.
+				# (no cursor positioning) so it cannot throw on a redirected stream.
 				$eventAction = {
 					$cc = $Event.MessageData
 					[System.Threading.Monitor]::Enter($cc.Lock)
@@ -381,7 +386,8 @@ function Loading-Spinner {
 						$symbol = $cc.Symbols[$cc.Index]
 						$text = if ([string]::IsNullOrEmpty($entry.Label)) { [string]$symbol } else { "$symbol $($entry.Label)" }
 						$pad = if ($cc.LastLen -gt $text.Length) { ' ' * ($cc.LastLen - $text.Length) } else { '' }
-						Write-Host -NoNewline ("`r" + $text + $pad + "`r") -ForegroundColor DarkCyan
+						$color = $PSStyle.Foreground.FromConsoleColor([ConsoleColor]::DarkCyan)
+						[Console]::Write("`r$color$text$pad$($PSStyle.Reset)`r")
 						$cc.LastLen = $text.Length
 						$cc.Index = ($cc.Index + 1) % $cc.Symbols.Count
 					}
@@ -429,7 +435,7 @@ function Loading-Spinner {
 		$symbol = $symbols[$i]
 		$text = if ([string]::IsNullOrEmpty($Label)) { [string]$symbol } else { "$symbol $Label" }
 		$pad = if ($lastLen -gt $text.Length) { ' ' * ($lastLen - $text.Length) } else { '' }
-		Write-Host -NoNewLine ("`r" + $text + $pad) -ForegroundColor DarkCyan
+		[Console]::Write("`r$frameColor$text$pad$($PSStyle.Reset)")
 		$lastLen = $text.Length
 		Start-Sleep -Milliseconds $delay
 		$i = ($i + 1) % $symbols.Count

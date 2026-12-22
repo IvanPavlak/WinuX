@@ -212,7 +212,7 @@ function Deploy-AiManagedSettings {
 		}
 		$lines += 'exit $f'
 		[IO.File]::WriteAllText($scriptPath, ($lines -join "`n") + "`n")
-		wsl -d $Distribution -u root -e sh (& $toWsl $scriptPath)
+		Invoke-LoggedCommand { wsl -d $Distribution -u root -e sh (& $toWsl $scriptPath) 2>&1 }
 		if ($LASTEXITCODE -eq 0) {
 			Write-LogSuccess "Deployed the managed settings copy into WSL => [$wslDir]"
 			$result.Deployed += $wslFiles.Count

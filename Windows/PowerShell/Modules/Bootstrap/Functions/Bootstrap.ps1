@@ -22,7 +22,7 @@ function Bootstrap {
 		   Rename-Machine, Start-MicrosoftActivationScripts, Start-Win11Debloat
 		2. Git identity guarantee (restored from GitConfig when unset), then Update-Repositories
 		   (opt-in via Steps.RepositoryUpdate) - which groups it pulls is governed by
-		   BootstrapConfig.RepositoryUpdateScope
+		   BootstrapConfig.RepositoryUpdateScope; one line per repository and a totals line
 		3. Execution policy, Developer Mode, classic context menu, power plan, power button actions
 		4. System theme, keyboard layouts, locale, display language, the sign-in screen copy of the
 		   language settings (opt-in via Steps.SystemLanguageSettings)
@@ -156,11 +156,11 @@ function Bootstrap {
 		$gitUserName = Get-ConfigSetting -Path 'GitConfig.UserName'
 		$gitUserEmail = Get-ConfigSetting -Path 'GitConfig.UserEmail'
 		if ([string]::IsNullOrWhiteSpace($globalGitName) -and -not [string]::IsNullOrWhiteSpace($gitUserName)) {
-			git config --global user.name "$gitUserName"
+			Invoke-LoggedCommand { git config --global user.name "$gitUserName" 2>&1 }
 			Write-LogWarning "Global git user.name was not set - restored from configuration => [$gitUserName]"
 		}
 		if ([string]::IsNullOrWhiteSpace($globalGitEmail) -and -not [string]::IsNullOrWhiteSpace($gitUserEmail)) {
-			git config --global user.email "$gitUserEmail"
+			Invoke-LoggedCommand { git config --global user.email "$gitUserEmail" 2>&1 }
 			Write-LogWarning "Global git user.email was not set - restored from configuration => [$gitUserEmail]"
 		}
 
@@ -170,10 +170,11 @@ function Bootstrap {
 		# WHETHER it runs at all is Steps.RepositoryUpdate, opt-in like every other step that
 		# reaches outside this repository the moment it runs.
 		# Update-Repositories is idempotent (clones if missing, fast-forwards if present).
+		# -Quiet: one line per repository and a totals line; a clone still shows what git prints.
 		if ($steps.RepositoryUpdate) {
 			$repositoryScope = Resolve-RepositoryUpdateScope
-			if ($repositoryScope.All) { Update-Repositories -All }
-			else { Update-Repositories -Group $repositoryScope.Groups }
+			if ($repositoryScope.All) { Update-Repositories -All -Quiet }
+			else { Update-Repositories -Group $repositoryScope.Groups -Quiet }
 		}
 		else {
 			Write-LogWarning "Repository update skipped - opt in via BootstrapConfig.Steps.RepositoryUpdate"

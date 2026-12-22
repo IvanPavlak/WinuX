@@ -103,7 +103,7 @@ function Start-Win11Debloat {
 		}
 		elseif ($resolvedSelection -eq "Use saved settings") {
 			Write-LogStep "=> Running Win11Debloat with saved settings..."
-			& $windowsPowerShellPath -NoProfile -ExecutionPolicy Bypass -File $win11DebloatScriptPath -RunSavedSettings -Silent
+			Invoke-LoggedCommand { & $windowsPowerShellPath -NoProfile -ExecutionPolicy Bypass -File $win11DebloatScriptPath -RunSavedSettings -Silent 2>&1 }
 
 			if ($LASTEXITCODE -ne 0) {
 				Write-LogError "Win11Debloat exited with code $LASTEXITCODE" -BlankLineAfter

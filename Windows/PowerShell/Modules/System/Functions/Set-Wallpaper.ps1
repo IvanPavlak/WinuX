@@ -607,7 +607,7 @@ function Set-Wallpaper {
 
 			Write-LogDebug " Setting file attribute +P on wallpaper" -Style Step
 
-			attrib.exe $wallpaper +P /s | Out-Null
+			attrib.exe $wallpaper +P /s 2>&1 | Out-Null
 
 			Write-LogDebug " Setting registry values in $keyDesktop" -Style Step
 

@@ -125,17 +125,17 @@ function Upgrade-All {
 					# Read before anything is updated, so a stall here still means the whole upgrade was skipped.
 					$scoopExport = @(Invoke-PackageManagerCommand -PackageManager Scoop -Arguments 'export') -join "`n" | ConvertFrom-Json
 
-					scoop update * | Out-Host
+					Invoke-LoggedCommand { scoop update * }
 					$exitCode = $LASTEXITCODE
 
 					# `scoop update *` covers the current user's apps only.
 					if ($scoopExport.apps | Where-Object { "$($_.Info)" -like '*Global install*' }) {
-						scoop update * --global | Out-Host
+						Invoke-LoggedCommand { scoop update * --global }
 						if ($exitCode -eq 0) { $exitCode = $LASTEXITCODE }
 					}
 				}
 				"Chocolatey" {
-					choco upgrade all -y | Out-Host
+					Invoke-LoggedCommand { choco upgrade all -y 2>&1 }
 					$exitCode = $LASTEXITCODE
 				}
 			}

@@ -25,6 +25,10 @@ Verbosity is controlled globally with `Set-LogLevel` (cross-module reliable; a g
 `$VerbosePreference = 'Continue'` is also honored). File logging records every level regardless of
 console verbosity, so the on-disk record is always complete.
 
+A program that is started directly (`winget`, `choco`, `git`, ...) writes past PowerShell, so the
+transcript of a `Bootstrap` run misses what it prints. Run it through
+[`Invoke-LoggedCommand`](#invoke-loggedcommand) unless it asks something at the terminal.
+
 Housekeeping is automatic: the profile registers a one-shot idle-time hook that calls
 `Invoke-LogMaintenance` after the prompt is rendered - never during startup, so shell launch pays
 nothing - and the sweep itself runs at most once per `Configuration.Logging.Maintenance.IntervalHours`
@@ -48,6 +52,21 @@ nothing - and the sweep itself runs at most once per `Configuration.Logging.Main
 - **Parameters:** `[-Force]`
 - **Usage:** `Initialize-LoggingState`, `Initialize-LoggingState -Force`
 
+## [Invoke-LoggedCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Logging/Functions/Invoke-LoggedCommand.ps1)
+
+- **Description:** Runs a program so that its output is shown on the console and kept in the transcript `Start-Logging` records (the Bootstrap log), which misses a program that is started directly. The script block's output passes through PowerShell line by line; nothing is returned, and `$LASTEXITCODE` stays as the program set it. Write `2>&1` after the program, inside the block: its errors are logged only then. Lines that only redraw progress are dropped (a spinner character, a bar with a percentage or size, a text ending in `... 45%`), and repeated blank lines become one. Objects and PowerShell errors keep their formatting. For the length of the call the console encoding is UTF-8 and `WSL_UTF8` / `PYTHONIOENCODING` ask `wsl.exe` and Python for the same, so non-English text survives.
+- **Parameters:** `-ScriptBlock`
+- **Usage:** `Invoke-LoggedCommand { choco upgrade all -y 2>&1 }`
+
+The program no longer writes to a console, so it may leave out its colors and progress bar, and a question it asks stays hidden until its line is complete. Call a program that asks something, or that prints a secret, directly: nothing in the log is masked.
+
+```powershell
+Invoke-LoggedCommand { conda env create -n $name -f $file 2>&1 }
+if ($LASTEXITCODE -ne 0) { Write-LogError "Failed to create [$name]" }
+```
+
+**See also:** [Start-Logging](#start-logging), [Invoke-PersonalStepCommand](bootstrap.md#invoke-personalstepcommand)
+
 ## [Invoke-LogMaintenance](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Logging/Functions/Invoke-LogMaintenance.ps1)
 
 - **Description:** Periodic, silent housekeeping sweep over the repository's generated state. Enforces session-log retention via `Clear-OldLogs` and backup retention over the unified `Backups\Windows` sink via [`Clear-OldBackups`](helper.md#clear-oldbackups), then prunes stale `Tests\Results` artifacts with the same rules `Invoke-TestSuite` applies at run start: run logs beyond the newest ten, orphaned worker XMLs, and abandoned `Work\` directories - each only when older than a day, so a test run in flight is never touched (`timings.json` and pinned logs are always exempt). Throttled by a stamp file (`Logs\.last-maintenance`) to one sweep per `Configuration.Logging.Maintenance.IntervalHours`; fired automatically from the profile's `PowerShell.OnIdle` hook after the prompt is rendered, so it adds zero startup time. Safe to run manually at any time.
@@ -68,7 +87,7 @@ nothing - and the sweep itself runs at most once per `Configuration.Logging.Main
 
 ## [Start-Logging](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Logging/Functions/Start-Logging.ps1)
 
-- **Description:** Begins PowerShell transcript logging to a timestamped `BootstrapLog_<yyyy-MM-dd_HH-mm-ss>.log` file on the Desktop (location preserved for fresh-machine parity), sets the global `$logPath`/`$startTime`, and opens a structured logging session so `Write-Log*` output is mirrored to the `Logs/` folder. Used during bootstrap and setup for an audit trail.
+- **Description:** Begins PowerShell transcript logging to a timestamped `BootstrapLog_<yyyy-MM-dd_HH-mm-ss>.log` file on the Desktop (location preserved for fresh-machine parity), sets the global `$logPath`/`$startTime`, and opens a structured logging session so `Write-Log*` output is mirrored to the `Logs/` folder. Used during bootstrap and setup for an audit trail. The transcript holds what a program prints only when it runs through [Invoke-LoggedCommand](#invoke-loggedcommand).
 - **Usage:** `Start-Logging`
 
 **See also:** [Stop-Logging](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Logging/Functions/Stop-Logging.ps1)
@@ -113,7 +132,7 @@ nothing - and the sweep itself runs at most once per `Configuration.Logging.Main
 
 ## [Write-LogSegments](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Logging/Functions/Write-LogSegments.ps1)
 
-- **Description:** Writes one console line made of differently colored segments - for a line whose parts carry their own meaning, such as a totals line where every count has its own color. Each segment is `@{ Text = "..."; Style = "..." }`, the style any palette entry (`Title`, `Step`, `Success`, `Warning`, `Error`, `Debug`, `Info`); no style or an unknown one draws in the Step color. The house leading newline comes before the first segment, and the whole line is mirrored to the session log once, as a STEP entry. Nothing reaches the console at the Quiet level; the file log still gets the line.
+- **Description:** Writes one console line made of differently colored segments - for a line whose parts carry their own meaning, such as a totals line where every count has its own color. Each segment is `@{ Text = "..."; Style = "..." }`, the style any palette entry (`Title`, `Step`, `Success`, `Warning`, `Error`, `Debug`, `Info`); no style or an unknown one draws in the Step color. The house leading newline comes before the first segment, and the whole line is drawn in one write, so a transcript keeps it on one line, and mirrored to the session log once, as a STEP entry. Nothing reaches the console at the Quiet level; the file log still gets the line.
 - **Parameters:** `-Segments` `[-NoLeadingNewline]`
 - **Usage:** `Write-LogSegments @(@{ Text = "=> Totals => " }, @{ Text = "3 passed"; Style = "Success" }, @{ Text = ", " }, @{ Text = "1 failed"; Style = "Error" })`
 

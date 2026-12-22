@@ -1,5 +1,5 @@
 {
-  "Version": "3.27.0",
+  "Version": "3.28.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -3370,6 +3370,15 @@
         }
       }
     },
+    "Invoke-LoggedCommand": {
+      "Module": "Logging",
+      "Parameters": {
+        "ScriptBlock": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Invoke-LogMaintenance": {
       "Module": "Logging",
       "Parameters": {
@@ -3530,6 +3539,10 @@
       "Module": "Bootstrap",
       "Parameters": {
         "Arguments": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Interactive": {
           "Mandatory": false,
           "Aliases": []
         },

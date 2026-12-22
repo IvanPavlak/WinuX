@@ -41,7 +41,7 @@ function Install-ChocolateyApps {
 		if (-not (Test-MachineTypeScope -Scope "$($app.Machine)" -MachineType $MachineType -Context "ChocolateyApps.csv [$($app.App)]")) { continue }
 
 		$appName = $app.App
-		Write-LogTitle "$appName"
+		Write-LogTitle "$appName" -BlankLineAfter
 
 		# Build the argument list without empty strings, and treat "Latest" (any case) as no pin:
 		# choco rejects --version=latest outright ("'latest' is not a valid version string").
@@ -50,7 +50,7 @@ function Install-ChocolateyApps {
 		if ($app.Params) { $chocoArgs += "--params=`"$($app.Params)`"" }
 		if ($app.Force -eq "true") { $chocoArgs += "--force" }
 
-		& choco @chocoArgs | Out-Null
+		Invoke-LoggedCommand { & choco @chocoArgs 2>&1 }
 		$installExitCode = $LASTEXITCODE
 
 		# 1641 and 3010 are choco's "succeeded, reboot required" codes.

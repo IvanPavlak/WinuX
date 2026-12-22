@@ -162,7 +162,7 @@ function Update-Repository {
 				# so stashing works even before the machine's global identity is configured -
 				# stash authorship is throwaway metadata and never lands in history.
 				$stashArgs = @("-c", "user.name=WinuX", "-c", "user.email=winux@localhost", "stash", "push", "--include-untracked") + $quietFlag + @("-m", $stashName)
-				if ($Quiet) { git @stashArgs 2>$null | Out-Null } else { git @stashArgs | Out-Host }
+				if ($Quiet) { git @stashArgs 2>$null | Out-Null } else { Invoke-LoggedCommand { git @stashArgs 2>&1 } }
 				$pushExitCode = $LASTEXITCODE
 
 				$stashAfter = "$(git rev-parse --verify --quiet refs/stash)"
@@ -199,7 +199,7 @@ function Update-Repository {
 				Write-LogWarning "Fetching latest changes..."
 			}
 			$fetchArgs = @("fetch") + $quietFlag + @("origin", $currentBranch)
-			if ($Quiet) { git @fetchArgs 2>$null | Out-Null } else { git @fetchArgs | Out-Host }
+			if ($Quiet) { git @fetchArgs 2>$null | Out-Null } else { Invoke-LoggedCommand { git @fetchArgs 2>&1 } }
 			$fetchExitCode = $LASTEXITCODE
 
 			# A branch origin does not have (never pushed) has nothing to pull, and a fetch that
@@ -228,7 +228,7 @@ function Update-Repository {
 				# incoming commits start tracking. --no-overwrite-ignore refuses instead, and a
 				# --ff-only merge that refuses changes nothing - so there is never a merge to abort.
 				$mergeArgs = @("merge", "--ff-only", "--no-overwrite-ignore") + $quietFlag + @("origin/$currentBranch")
-				if ($Quiet) { git @mergeArgs 2>$null | Out-Null } else { git @mergeArgs | Out-Host }
+				if ($Quiet) { git @mergeArgs 2>$null | Out-Null } else { Invoke-LoggedCommand { git @mergeArgs 2>&1 } }
 				if ($LASTEXITCODE -ne 0) {
 					$result.Outcome = "Conflict"
 					if (-not $Quiet) { Write-LogError "Could not fast-forward [$currentBranch] - it has local commits origin does not, or the update would overwrite an ignored file. Nothing was changed." }
@@ -248,7 +248,7 @@ function Update-Repository {
 				# No configured name and no origin/HEAD - a repository not created by `git clone`.
 				# Ask origin once and record its answer; that writes only the local symbolic ref
 				# refs/remotes/origin/HEAD, so every later run resolves without asking again.
-				if ($Quiet) { git remote set-head origin --auto 2>$null | Out-Null } else { git remote set-head origin --auto | Out-Host }
+				if ($Quiet) { git remote set-head origin --auto 2>$null | Out-Null } else { Invoke-LoggedCommand { git remote set-head origin --auto 2>&1 } }
 				if ($LASTEXITCODE -eq 0) {
 					$defaultBranch = Resolve-RepositoryDefaultBranch -LocalPath $LocalPath
 				}

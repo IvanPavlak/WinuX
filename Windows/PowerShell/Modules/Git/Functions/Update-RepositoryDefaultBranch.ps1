@@ -85,7 +85,7 @@ function Update-RepositoryDefaultBranch {
 	}
 	else {
 		# To the console, never into this function's output: the caller reads the outcome string.
-		git -C $LocalPath fetch origin "${DefaultBranch}:${DefaultBranch}" | Out-Host
+		Invoke-LoggedCommand { git -C $LocalPath fetch origin "${DefaultBranch}:${DefaultBranch}" 2>&1 }
 	}
 	$fetchExitCode = $LASTEXITCODE
 

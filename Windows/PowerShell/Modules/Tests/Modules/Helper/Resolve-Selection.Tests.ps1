@@ -120,6 +120,29 @@ Describe "Resolve-Selection" {
 		}
 	}
 
+	Context "When the options are listed" {
+		BeforeEach {
+			$script:Drawn = [System.Collections.Generic.List[string]]::new()
+			Mock Write-Host { $script:Drawn.Add(("$Object" -replace '\e\[[0-9;]*m')) }
+			Mock Custom-ReadHost { "1" }
+		}
+
+		# The transcript puts every Write-Host on a line of its own.
+		It "writes each option of a flat menu in one piece" {
+			Resolve-Selection -OptionList @("Yes", "No") | Out-Null
+
+			$script:Drawn | Should -Contain " [1] Yes"
+			$script:Drawn | Should -Contain " [2] No"
+		}
+
+		It "writes each option of a hierarchical menu in one piece" {
+			Resolve-Selection -GroupsConfig @(@{ "Tools" = @(@{ Name = "Swagger"; Url = "http://localhost/swagger" }) }) | Out-Null
+
+			@($script:Drawn | Where-Object { $_ -match '^\s+\[1\] Tools' }).Count | Should -Be 1
+			@($script:Drawn | Where-Object { $_ -match '^\s+\[1\.1\] Swagger' }).Count | Should -Be 1
+		}
+	}
+
 	Context "When AllowEmptyPromptResponse is set" {
 		It "Should return null for empty interactive input" {
 			Mock Custom-ReadHost { "" }

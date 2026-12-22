@@ -59,6 +59,18 @@ git,2.45.0,,,All
 		Should -Invoke choco -Times 1 -Exactly -ParameterFilter { $args -contains '--version=2.45.0' }
 	}
 
+	It "shows what choco prints, errors included, and returns none of it" {
+		. (Join-Path (Get-RepositoryPath).Modules "Logging\Functions\Invoke-LoggedCommand.ps1")
+		$script:Shown = [System.Collections.Generic.List[string]]::new()
+		Mock Out-Host { $script:Shown.Add("$InputObject") }
+		Mock choco { $global:LASTEXITCODE = 0; 'installed git' }
+		Set-Content -Path (Join-Path $TestDrive 'choco.csv') -Value @('App,Machine,Params,Version,Force', 'git,All,,,')
+
+		Install-ChocolateyApps | Should -BeNullOrEmpty
+
+		$script:Shown | Should -Contain 'installed git'
+	}
+
 	It "returns a result object for a failed app with -PassThru, and nothing for the others" {
 		Mock Write-LogError { }
 		Mock choco { $global:LASTEXITCODE = if ($args -contains 'git') { 1 } else { 0 } }

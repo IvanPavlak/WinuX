@@ -22,7 +22,7 @@ function Test-WSLDistributionInstalled {
 		}
 
 		# Get list of installed distributions
-		$distributions = @(wsl -l)
+		$distributions = @(wsl -l 2>$null)
 
 		# Check each distribution
 		for ($i = 1; $i -lt $distributions.Length; $i++) {
