@@ -113,6 +113,7 @@ decisions behind them, and where the values go. Each module's `README.md` indexe
 | `SnapInsetPercent`                                 | `Get-WindowInsetPercent` (for the five pre-snap placement paths) |
 | `TerminalGreeting`                                 | `Show-TerminalGreeting` (alias `c`, and shell startup), `Invoke-Clear`, `Invoke-Fastfetch`, `Invoke-Onefetch`, `Format-OnefetchPanel` (via `Resolve-TerminalGreetingSettings`); `Onefetch.InProjectTerminals` also drives `Open-ProjectTerminals` |
 | `KillAll.Steps`                                    | `Kill-All`, `Resolve-KillAllSteps`                 |
+| `Universal.OhMyPoshThemeFile`                      | `Initialize-OhMyPosh`, `Initialize-WSLEnvironment` (via `Resolve-OhMyPoshTheme`) |
 | `Universal.VisibleWindowExclusions`                | `Terminate-AllProcessesWithVisibleWindows`, `Report-KillAllSurvivors`, `Get-WorkspaceOpenDelta` (via `Resolve-VisibleWindowExclusions`) |
 | `BootstrapConfig.Steps`                            | `Bootstrap`, `Resolve-BootstrapSteps` (incl. the default-on `StartupTasks` step → `Set-StartupTasks`, the default-on `LoginItems` step → `Set-LoginItems`, the opt-in `AiArtifacts` step → `Deploy-AiArtifacts`, the `AiMarketplaces` step → `Deploy-AiMarketplaces`, the `AiMcpServers` step → `Deploy-AiMcpServers`, and the `AiProfileInit` step → `Initialize-AiProfile`) |
 | `BootstrapConfig.PersonalSteps`                    | `Invoke-PersonalSteps` (called by `Bootstrap`; `Command` entries run through `Invoke-PersonalStepCommand`, which logs their output with `Invoke-LoggedCommand`, `Machine` scopes through `Test-MachineTypeScope`, placeholders through `Expand-Hashtable`) |
@@ -161,7 +162,7 @@ Every group of function files the profile dot-sources (and every module loader's
    which restores them, runs Import-TerminalIcons (Import-Module Terminal-Icons -Global; a torn theme cache file is moved
    aside and the import retried) and lists - the first listing pays the import, not the shell start
 8. Stage PSReadLineOptions - Initialize-PSReadLine (edit mode, key handlers, history, predictions from Configuration.PSReadLine)
-9. Stage OhMyPosh - . Initialize-OhMyPosh (must stay AFTER PSReadLine: a transient-prompt theme binds Enter, and -EditMode
+9. Stage OhMyPosh - dot-source System\Functions\{Resolve-OhMyPoshTheme, Initialize-OhMyPosh}.ps1, then . Initialize-OhMyPosh (must stay AFTER PSReadLine: a transient-prompt theme binds Enter, and -EditMode
    would reset it)
 10. Stage Aliases - register aliases
 11. Stage PowerPlan - dot-source System\Functions\{Get-ChassisType, Test-PowerPlan}.ps1, then Test-PowerPlan (chassis type from a per-machine cache)

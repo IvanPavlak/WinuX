@@ -69,7 +69,7 @@ Directories `Set-EnvironmentVariables` persists onto the User `PATH`.
 
 ```powershell
 AutoPathAdditions = @(
-    "{User}\AppData\Local\Programs\oh-my-posh\bin"
+    "{Dev}\Tools\bin"
 )
 ```
 
@@ -119,7 +119,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
         TOOLS_ROOT   = "{Dev}\Tools"
     }
     AutoPathAdditions = @(
-        "{User}\AppData\Local\Programs\oh-my-posh\bin"
+        "{Dev}\Tools\bin"
     )
     BasePaths = @{
         Machine = @{ Dev = "C:\Users\You\Development\GitHub"; User = "C:\Users\You" }

@@ -8,6 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.31.0] - 2026-12-22
+
+### Added
+
+- System module: `Resolve-OhMyPoshTheme` returns the Oh My Posh theme both prompts use. While the configured file does not exist, that is the file of the same name in `%LOCALAPPDATA%\Programs\oh-my-posh\themes`.
+
+### Changed
+
+- **The Oh My Posh theme lives in `~\.config\oh-my-posh`.** WinGet ships Oh My Posh only as an MSIX package now, which has no themes folder and does not replace an MSI install (`0x8a15008e`). The default of `Universal.OhMyPoshThemeFile` and the example link moved there. Nothing changes on a machine or in a fork that has not moved: the theme is still found in the old folder, and a value of your own is used as it is. Troubleshooting has the steps to replace the MSI install.
+- `Initialize-OhMyPosh` looks for the MSIX package before the MSI folders when `oh-my-posh` is not on PATH.
+- `Initialize-WSLEnvironment` points the WSL prompt at the configured theme wherever it lies, not at a file of that name in the old folder. The line WinuX wrote for the old folder is replaced once the theme is at its new place; every other line in `~/.profile` stays.
+
+### Fixed
+
+- The WSL prompt finds its theme for a Windows user name with a space or a quote, and for a profile outside `C:\Users`.
+
 ## [3.30.0] - 2026-12-22
 
 ### Added
@@ -2385,7 +2401,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.30.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.31.0...HEAD
+[3.31.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.30.0...winux/v3.31.0
 [3.30.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.29.0...winux/v3.30.0
 [3.29.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.2...winux/v3.29.0
 [3.28.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.1...winux/v3.28.2

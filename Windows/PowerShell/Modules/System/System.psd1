@@ -65,6 +65,7 @@
 		'Report-KillAllSurvivors',
 		'Resolve-KillAllSteps',
 		'Resolve-LanguageListPlan',
+		'Resolve-OhMyPoshTheme',
 		'Resolve-SystemThemeSteps',
 		'Resolve-TerminalGreetingSettings',
 		'Resolve-VisibleWindowExclusions',

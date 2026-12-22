@@ -10,7 +10,7 @@ Initializes the configured WSL distribution with shell tooling.
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`DefaultWSLDistribution`](../../configuration-reference.md#wsl-configuration) | string | empty string | The WSL distribution every WSL-touching function uses. Ships empty, and that is deliberate: `Configure-WSL`, `Initialize-WSLEnvironment`, `Configure-WSLSSH`, `Open-WSLTab`, `Deploy-AiArtifacts` and WSL symlinks all no-op until it is set. |
-| [`Universal.OhMyPoshThemeFile`](../../configuration-reference.md#universal-paths) | string (placeholder path) | `"{User}\AppData\Local\Programs\oh-my-posh\themes\WinuX.omp.json"` | Only its FILE NAME is used: the WSL `~/.profile` line loads `/mnt/c/Users/<Windows user>/AppData/Local/Programs/oh-my-posh/themes/<file name>`, whatever directory the key names. Unset falls back to `WinuX.omp.json`. |
+| [`Universal.OhMyPoshThemeFile`](../../configuration-reference.md#universal-paths) | string (placeholder path) | `"{User}\.config\oh-my-posh\WinuX.omp.json"` | The WSL `~/.profile` line loads this same file through `/mnt/<drive>/`, read through `Resolve-OhMyPoshTheme`. A theme name or a URL is handed over as it is. Unset falls back to the default. |
 
 ## Decisions
 
@@ -19,7 +19,7 @@ Initializes the configured WSL distribution with shell tooling.
     - Default: Empty - every WSL path no-ops.
     - More detail: [`DefaultWSLDistribution`](../../configuration-reference.md#wsl-configuration)
 2. Which Oh My Posh theme should the WSL prompt use?
-    - Options: The theme `Universal.OhMyPoshThemeFile` names for the Windows prompt. The file must sit in the Windows user's `AppData\Local\Programs\oh-my-posh\themes` folder, because only its name is carried over. The line is written once - a later theme change needs the `oh-my-posh init bash` line in `~/.profile` edited by hand.
+    - Options: The theme `Universal.OhMyPoshThemeFile` names for the Windows prompt. The line is written once - a later theme change needs the `oh-my-posh init bash` line in `~/.profile` edited by hand. The one line that is replaced is the one WinuX wrote for the same theme in the old `AppData\Local\Programs\oh-my-posh\themes` folder, once the theme can be read at its new place.
     - Default: `WinuX.omp.json`.
     - More detail: [`Universal`](../../configuration-reference.md#universal-paths)
 
@@ -46,11 +46,11 @@ DefaultWSLDistribution = "Ubuntu"
 
 ## Step 2: Set `Universal.OhMyPoshThemeFile` (only if needed)
 
-Only the file name reaches WSL, so keep the theme in the Windows Oh My Posh themes folder. `Universal` is a hashtable, so this one key merges over the base and every other `Universal` key stays as shipped.
+WSL reads the theme from the Windows drive, so any folder on a drive letter works. `Universal` is a hashtable, so this one key merges over the base and every other `Universal` key stays as shipped.
 
 ```powershell
 Universal = @{
-    OhMyPoshThemeFile = "{User}\AppData\Local\Programs\oh-my-posh\themes\MyTheme.omp.json"
+    OhMyPoshThemeFile = "{User}\.config\oh-my-posh\MyTheme.omp.json"
 }
 ```
 
@@ -70,7 +70,7 @@ Read-only checks. None of these change anything.
 ```powershell
 Reload-PowerShellProfile
 $global:Configuration.DefaultWSLDistribution
-Split-Path -Leaf $global:Configuration.Universal.OhMyPoshThemeFile
+Resolve-OhMyPoshTheme
 Test-WSLDistributionInstalled
 ```
 
@@ -85,7 +85,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 @{
     DefaultWSLDistribution = "Ubuntu"
     Universal = @{
-        OhMyPoshThemeFile = "{User}\AppData\Local\Programs\oh-my-posh\themes\MyTheme.omp.json"
+        OhMyPoshThemeFile = "{User}\.config\oh-my-posh\MyTheme.omp.json"
     }
 }
 ```
@@ -100,5 +100,6 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 - [`Configure-WSL`](Configure-WSL.md) - reads the same configuration
 - [`Configure-WSLSSH`](Configure-WSLSSH.md) - reads the same configuration
 - [`Initialize-OhMyPosh`](Initialize-OhMyPosh.md) - reads `Universal.OhMyPoshThemeFile` for the Windows prompt
+- [`Resolve-OhMyPoshTheme`](Resolve-OhMyPoshTheme.md) - returns the theme both prompts use
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you
 - [Configuration reference](../../configuration-reference.md) - every key, section by section

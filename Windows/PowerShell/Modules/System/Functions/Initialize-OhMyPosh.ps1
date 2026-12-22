@@ -11,14 +11,15 @@ function Initialize-OhMyPosh {
 		PATH registration, or a different install scope than the machine the profile was
 		tuned on.
 
-		Resolution order: PATH (Get-Command), then the known install locations (winget EXE
-		per-user and machine scope, WinGet portable links, Store alias). When a fallback
-		location hits, its directory is prepended to this session's PATH so `oh-my-posh`
-		also works as a plain command afterwards.
+		Resolution order: PATH (Get-Command), then the known install locations: the alias of
+		the MSIX package in WindowsApps, the folders of the older MSI installs (per user, then
+		the whole computer) and WinGet's portable links. When a fallback location hits, its
+		directory is prepended to this session's PATH so `oh-my-posh` also works as a plain
+		command afterwards. Windows keeps WindowsApps on the User PATH, so normally the PATH
+		lookup succeeds and this function degenerates to the one-liner.
 
-		Bootstrap additionally persists the EXE install locations onto the User PATH via
-		`AutoPathAdditions` (Set-EnvironmentVariables -Auto), so on a provisioned machine
-		the PATH lookup succeeds immediately and this function degenerates to the one-liner.
+		The theme comes from Resolve-OhMyPoshTheme: `Universal.OhMyPoshThemeFile`, or the file of
+		the same name in the old MSI themes folder while the configured one does not exist.
 
 		When the binary is genuinely absent, prints a single install hint instead of an
 		error on every prompt.
@@ -39,11 +40,11 @@ function Initialize-OhMyPosh {
 
 	if (-not $OmpExe) {
 		$OmpCandidates = @(
+			(Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\oh-my-posh.exe")
 			(Join-Path $env:LOCALAPPDATA "Programs\oh-my-posh\bin\oh-my-posh.exe")
 			(Join-Path $env:ProgramFiles "oh-my-posh\bin\oh-my-posh.exe")
 			(Join-Path ${env:ProgramFiles(x86)} "oh-my-posh\bin\oh-my-posh.exe")
 			(Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\oh-my-posh.exe")
-			(Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\oh-my-posh.exe")
 		)
 		$OmpExe = $OmpCandidates | Where-Object { $_ -and (Test-Path -Path $_) } | Select-Object -First 1
 
@@ -54,7 +55,7 @@ function Initialize-OhMyPosh {
 	}
 
 	if ($OmpExe) {
-		$ohMyPoshThemeFile = Get-ConfigSetting -Path 'Universal.OhMyPoshThemeFile'
+		$ohMyPoshThemeFile = Resolve-OhMyPoshTheme
 		& $OmpExe init pwsh --config $ohMyPoshThemeFile | Invoke-Expression
 	}
 	else {

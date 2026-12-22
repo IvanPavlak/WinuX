@@ -83,7 +83,7 @@ Install-WingetApps
 | Code         | Reason                                                       | What to do                                                                                              |
 | ------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | `0x8a15007d` | A per-user app, refused as administrator                     | WinuX already ran it again without the privileges; it shows up only when that was refused too. Run `winget upgrade --id <app>` in a normal shell. |
-| `0x8a15008e` | The new version uses another install technology (MSI to MSIX) | Uninstall the app and install it again, after checking that its settings survive.                       |
+| `0x8a15008e` | The new version uses another install technology (MSI to MSIX) | Uninstall the app and install it again, after checking that its settings survive. [Oh My Posh](#oh-my-posh-is-not-updated-0x8a15008e) has its own steps. |
 | `0x8a150114` | The installer cannot upgrade an installed copy               | Use the app's own updater (`conda` for Miniconda, `pacman` for MSYS2), or reinstall it.                 |
 | `0x8a15002b` | winget lists an update but no installer fits this machine    | WinuX already tried the English installer. Update the app from its own site.                            |
 | `0x8a150014` | No such app in the catalog                                   | The ID in the app list is wrong, or the app left winget. `winget search <name>` tells.                  |
@@ -114,6 +114,52 @@ Upgrade-All -PackageManager Chocolatey
 winget install --id Microsoft.PowerShell --exact --version 7.7.0.0 --source winget
 # then, in a new elevated shell of the MSIX PowerShell:
 Set-StartupTasks
+```
+
+### Oh My Posh Is Not Updated (0x8a15008e)
+
+**Problem:** The package summary says WinGet cannot update `JanDeDobbeleer.OhMyPosh`: "An upgrade is available but uses a different install technology than the current installation" (`0x8a15008e`).
+
+**Cause:** WinGet now ships Oh My Posh only as an MSIX package and never replaces an MSI install with one. The MSI also owned the folder the theme used to be linked into (`%LOCALAPPDATA%\Programs\oh-my-posh\themes`); the MSIX package has no themes folder, so the theme now lives in `~\.config\oh-my-posh`.
+
+**Solution:** Move once per machine, in this order, so no shell is left without a prompt. WinuX never uninstalls anything itself.
+
+1. In an Administrator shell, make the theme link again and let WSL follow, if you use it. The key is the name of your entry under `PathTemplates.SymbolicLinks`. A theme you use straight from the MSI's `themes` folder is not a link: copy it to `~\.config\oh-my-posh` and point `Universal.OhMyPoshThemeFile` there.
+
+    ```powershell
+    SymbolicLinkMaker -Name "OhMyPosh"
+    Initialize-WSLEnvironment
+    Resolve-OhMyPoshTheme    # must print the new path
+    ```
+
+    A line in `~/.profile` of WSL that you changed, or that names another theme or Windows user, is not replaced. Edit its path by hand.
+
+2. Uninstall every "Oh My Posh" in Settings > Apps, then install the package from a normal shell:
+
+    ```powershell
+    winget install --id JanDeDobbeleer.OhMyPosh --exact --source winget
+    ```
+
+3. Open a new terminal. One copy must be left, under `WindowsApps`:
+
+    ```powershell
+    Get-Command oh-my-posh -All
+    ```
+
+    A second one is an MSI install that is still there. It comes first on PATH and keeps drawing the prompt.
+
+4. Remove `oh-my-posh\bin` from `AutoPathAdditions` if you had it there, and from your PATH. A left-over entry does no harm.
+
+### An App Installer Window Opens At Every Prompt
+
+**Problem:** After Oh My Posh was installed as an MSIX package, a window of App Installer opens whenever a prompt is drawn.
+
+**Cause:** The package carries App Installer's automatic updates, and some versions of Windows and App Installer check for one each time `oh-my-posh` starts.
+
+**Solution:** Turn those checks off for the package, as its documentation says. WinGet, and with it `Upgrade-All`, still updates it.
+
+```powershell
+Remove-AppxPackageAutoUpdateSettings -PackageFamilyName (Get-AppxPackage -Name ohmyposh.cli).PackageFamilyName
 ```
 
 ### Right Click Still Opens The Windows 11 Menu After Win11Debloat's Classic Menu Option

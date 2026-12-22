@@ -186,13 +186,15 @@ if (Test-StartupStage -Name "PSReadLineOptions") {
 }
 
 # Oh-My-Posh - binary resolution + init live in Initialize-OhMyPosh. Dot-invoked so the
-# prompt it defines lands in this scope. On provisioned machines (AutoPathAdditions puts
-# the install locations on the User PATH) this is effectively the classic one-liner.
+# prompt it defines lands in this scope. With oh-my-posh on PATH this is effectively the
+# classic one-liner. Resolve-OhMyPoshTheme, which it calls for the theme, is dot-sourced first
+# so the System module is not autoloaded for it.
 #
 # MUST stay below the PSReadLine block. A theme carrying a `transient_prompt` object makes the
 # init script bind Enter to OhMyPoshEnterKeyHandler; an -EditMode call after it resets Enter to
 # AcceptLine and the transient prompt then silently never fires.
 if (Test-StartupStage -Name "OhMyPosh") {
+	. (Join-Path $ModulesPath "System\Functions\Resolve-OhMyPoshTheme.ps1")
 	. (Join-Path $ModulesPath "System\Functions\Initialize-OhMyPosh.ps1")
 	. Initialize-OhMyPosh
 	Complete-StartupStage
