@@ -1,5 +1,5 @@
 {
-  "Version": "3.26.0",
+  "Version": "3.27.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -2726,6 +2726,10 @@
         }
       }
     },
+    "Get-WinGetInstalledApps": {
+      "Module": "System",
+      "Parameters": {}
+    },
     "Get-WinGetPinnedIds": {
       "Module": "System",
       "Parameters": {
@@ -3135,7 +3139,12 @@
     },
     "Install-ChocolateyApps": {
       "Module": "Application",
-      "Parameters": {}
+      "Parameters": {
+        "PassThru": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Install-ChocolateyPackageManager": {
       "Module": "Application",
@@ -3248,7 +3257,12 @@
     },
     "Install-WingetApps": {
       "Module": "Application",
-      "Parameters": {}
+      "Parameters": {
+        "PassThru": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Install-WinGetPackageManager": {
       "Module": "Bootstrap",
@@ -3883,6 +3897,23 @@
         }
       }
     },
+    "Invoke-UnelevatedCommand": {
+      "Module": "System",
+      "Parameters": {
+        "ArgumentList": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "FilePath": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "TimeoutSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Invoke-VirtualDesktopOperation": {
       "Module": "Window",
       "Parameters": {
@@ -3903,6 +3934,35 @@
           "Aliases": []
         },
         "Probe": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Invoke-WinGetPackage": {
+      "Module": "System",
+      "Parameters": {
+        "Action": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "AppId": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Interactive": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Scope": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Source": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Version": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -6993,6 +7053,15 @@
         }
       }
     },
+    "Show-PackageSummary": {
+      "Module": "System",
+      "Parameters": {
+        "Result": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Show-PinnedAppsWarning": {
       "Module": "System",
       "Parameters": {
@@ -8222,6 +8291,10 @@
       "Module": "System",
       "Parameters": {
         "PackageManager": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "PassThru": {
           "Mandatory": false,
           "Aliases": []
         }

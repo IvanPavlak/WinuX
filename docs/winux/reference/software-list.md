@@ -13,7 +13,7 @@ software its own features need; everything you add for yourself goes in a machin
 | `ScoopApps.csv`      | Scoop      | `App,Version,Global,Machine`                   | 0                   |
 | `ChocolateyApps.csv` | Chocolatey | `App,Version,Params,Force,Machine`             | 0                   |
 
-- **Scope**: `d` (default), `m` (machine-wide), `u` (user). **Source**: `w` (winget), `s` (msstore).
+- **Scope**: where a missing app is installed: `d` (WinGet decides), `m` (every user of the computer), `u` (the signed-in user). An installed app is updated where it is. **Source**: `w` (winget), `s` (msstore).
 - **Machine** is matched against the machine types you define in `Configuration.psd1` - only
   `All` is special, and `/` combines several types (`PC/Laptop`). The base config ships only `Test`.
   Tokens are validated against `ValidMachineTypes` via `Test-MachineTypeScope` - unknown machine

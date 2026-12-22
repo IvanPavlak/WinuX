@@ -58,4 +58,15 @@ git,2.45.0,,,All
 		}
 		Should -Invoke choco -Times 1 -Exactly -ParameterFilter { $args -contains '--version=2.45.0' }
 	}
+
+	It "returns a result object for a failed app with -PassThru, and nothing for the others" {
+		Mock Write-LogError { }
+		Mock choco { $global:LASTEXITCODE = if ($args -contains 'git') { 1 } else { 0 } }
+		Set-Content -Path (Join-Path $TestDrive 'choco.csv') -Value @('App,Machine,Params,Version,Force', 'git,All,,,', 'vlc,All,,,')
+
+		$results = @(Install-ChocolateyApps -PassThru)
+
+		$results.App | Should -Be 'git'
+		$results.Outcome | Should -Be 'Failed'
+	}
 }

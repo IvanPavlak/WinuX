@@ -74,6 +74,22 @@ winget search example --source msstore --accept-source-agreements --disable-inte
 Install-WingetApps
 ```
 
+### The Package Summary Says WinGet "cannot update" or "failed for" an App
+
+**Problem:** The summary at the end of `Bootstrap`, `Install-WingetApps` or `Upgrade-All` names an app that was not updated.
+
+**Cause and solution:** The line carries winget's own reason and code. The common ones:
+
+| Code         | Reason                                                       | What to do                                                                                              |
+| ------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `0x8a15007d` | A per-user app, refused as administrator                     | WinuX already ran it again without the privileges; it shows up only when that was refused too. Run `winget upgrade --id <app>` in a normal shell. |
+| `0x8a15008e` | The new version uses another install technology (MSI to MSIX) | Uninstall the app and install it again, after checking that its settings survive.                       |
+| `0x8a150114` | The installer cannot upgrade an installed copy               | Use the app's own updater (`conda` for Miniconda, `pacman` for MSYS2), or reinstall it.                 |
+| `0x8a15002b` | winget lists an update but no installer fits this machine    | WinuX already tried the English installer. Update the app from its own site.                            |
+| `0x8a150014` | No such app in the catalog                                   | The ID in the app list is wrong, or the app left winget. `winget search <name>` tells.                  |
+
+`could not be started without Administrator privileges` means the elevated shell runs under another account than the one signed in to Windows. Open the shell as the signed-in user.
+
 ### "Upgrading all WinGet / Scoop / Chocolatey Software skipped => [...] did not finish within 60 s"
 
 **Problem:** `Upgrade-All` (or Bootstrap's `UpgradeAll` step) reports the WinGet, Scoop or Chocolatey upgrade as skipped, and that manager's bulk upgrade did not run.

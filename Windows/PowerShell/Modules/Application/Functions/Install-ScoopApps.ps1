@@ -10,7 +10,8 @@ function Install-ScoopApps {
 		an optional version pin (empty or "latest" = unpinned), whether to install it --global, and
 		the machine types it applies to. Apps for the current machine type and All-type apps are
 		installed (an app already installed is updated, unless it is version-pinned, then skipped);
-		others are skipped.
+		others are skipped. The Global column decides where a missing app goes; an installed one is
+		updated where it is, since scoop does not find an app in the other place.
 
 		Requires administrator privileges. Called automatically by Bootstrap.
 
@@ -32,9 +33,11 @@ function Install-ScoopApps {
 	# Either failure - a stall or an answer that is not JSON - leaves the list empty, and every app
 	# is then installed, which scoop answers for an installed app by saying so.
 	$installedApps = @()
+	$globalApps = @()
 	try {
 		$scoopExport = @(Invoke-PackageManagerCommand -PackageManager Scoop -Arguments 'export') -join "`n" | ConvertFrom-Json
 		$installedApps = $scoopExport.apps | ForEach-Object { $_.Name }
+		$globalApps = @($scoopExport.apps | Where-Object { "$($_.Info)" -like '*Global install*' } | ForEach-Object { $_.Name })
 	}
 	catch {
 		Write-LogWarning "Could not get list of installed apps! => $_"
@@ -56,7 +59,11 @@ function Install-ScoopApps {
 				Write-LogWarning "Already installed with pinned version - skipping"
 			}
 			else {
-				Invoke-Expression "scoop update $appName $global"
+				$isGlobal = $globalApps -contains $appName
+				if ($isGlobal -ne ($app.Global -eq "true")) {
+					Write-LogWarning "[$appName] is installed $(if ($isGlobal) { 'for the whole computer' } else { 'for this user only' }), unlike the list asks - uninstall it once and rerun to move it"
+				}
+				Invoke-Expression "scoop update $appName $(if ($isGlobal) { '--global' })"
 			}
 		}
 		else {

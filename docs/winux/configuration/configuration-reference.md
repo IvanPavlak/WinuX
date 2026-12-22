@@ -1432,7 +1432,7 @@ Anything other than the three valid values is reported as unknown rather than si
   `SystemLanguageSettings` (`Copy-LanguageSettingsToSystem` copies the user's display language, keyboards and formats to the sign-in screen and new users as [`SystemLanguageSettings`](#locale--language) says; needs administrator privileges),
   `NuGetConfig` (prompts for a GitHub PAT), `NpmConfig` (prompts for a GitHub
   PAT and writes it into the user npmrc for [`NpmRegistries`](#npm-configuration)), `UpgradeAll` (`Upgrade-All` runs
-  `winget upgrade --all` and its Scoop/Chocolatey equivalents, so it upgrades every package
+  an upgrade of every WinGet, Scoop and Chocolatey app, so it upgrades every package
   already on the machine, not only the ones WinuX installs - the base spells this one out as
   `$false` rather than leaving it to the default), `AiArtifacts` (machine-global AI skills, mods,
   rules, prompts and agents linked into the apps [`AiArtifacts.Deploy`](#ai-artifacts) names via

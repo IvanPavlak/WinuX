@@ -485,6 +485,20 @@ Get-VisibleWindowProcess | Where-Object { $_.WindowTitles.Count -gt 1 }
 
 **See also:** [Terminate-AllProcessesWithVisibleWindows](#terminate-allprocesseswithvisiblewindows), [Report-KillAllSurvivors](#report-killallsurvivors)
 
+## [Get-WinGetInstalledApps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Get-WinGetInstalledApps.ps1)
+
+- **Description:** Lists the installed apps winget can manage, one object per app with `Id`, `Version`, `Source` (`winget`, `msstore`) and `UpdateAvailable`. The apps come from `winget export`, which writes JSON; the updates from `winget upgrade --include-unknown`, where an app counts when its ID appears as a whole whitespace-delimited token. Throws when either list cannot be read, so a failed read never looks like nothing installed or nothing to update.
+- **Usage:** `Get-WinGetInstalledApps`, `Get-WinGetInstalledApps | Where-Object UpdateAvailable`
+
+Used by [`Install-WingetApps`](application.md#install-wingetapps) and [`Upgrade-All`](#upgrade-all) to decide what to do with each app before winget is run for it. winget's update table has localized headers and shifting columns, so it is not parsed by position; a cell winget shortened is reported, since the app behind it would be missed. An app with a blocking pin is not in winget's update list, so `UpdateAvailable` is false for it. Apps winget only updates when they are named (its "require explicit targeting" list) are included.
+
+```powershell
+# The apps winget has an update for
+Get-WinGetInstalledApps | Where-Object UpdateAvailable
+```
+
+**See also:** [Get-WinGetPinnedIds](#get-wingetpinnedids), [Invoke-WinGetPackage](#invoke-wingetpackage)
+
 ## [Get-WinGetPinnedIds](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Get-WinGetPinnedIds.ps1)
 
 - **Description:** Returns which of the given WinGet app IDs winget currently has a pin for, reading every pin with a single `winget pin list` through [`Invoke-PackageManagerCommand`](#invoke-packagemanagercommand). Each ID is matched as a whole whitespace-delimited token, never by column position. A listing that stalls throws, so it never reads as "no pins". An empty `-AppId` returns nothing without calling winget.
@@ -684,7 +698,7 @@ Set-LogLevel Verbose { Invoke-Onefetch }
 
 The one place the short, query-style calls to the three package managers go through, and the seam the tests mock: every pin and hold read and write of [`Sync-AppPins`](#sync-apppins) and [`Get-WinGetPinnedIds`](#get-wingetpinnedids), and the source priming, pin removal and presence check of [`Install-WingetApps`](application.md#install-wingetapps) and the `scoop export` of [`Install-ScoopApps`](application.md#install-scoopapps). choco has been seen to stall inside `choco pin list` with no output and no exit, and winget has stalled on a prompt nobody could answer. Either held up the whole unattended [`Upgrade-All`](#upgrade-all), and Bootstrap with it, until the session was killed. A stall throws rather than returning nothing on purpose: an empty answer from a pin listing would read as "no pins", and a pin that never landed would let the next upgrade walk past a version lock.
 
-Installs and the bulk upgrades (`winget upgrade --all`, `scoop update *`, `choco upgrade all`) do not go through it: a large upgrade legitimately takes many minutes, and no limit would fit it.
+Installs and upgrades (`winget install` and `upgrade`, `scoop update *`, `choco upgrade all`) do not go through it: a large upgrade legitimately takes many minutes, and no limit would fit it.
 
 | Parameter         | Description                                                                                                                       |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -753,6 +767,60 @@ Invoke-TerminateWindowsTerminalTabsIncludeCurrentCleanup -ClosedTabs @("TabA") -
 # Same, but hold the final status on screen for 5 seconds before the tab closes
 Invoke-TerminateWindowsTerminalTabsIncludeCurrentCleanup -ClosedTabs @("TabA") -StartingTitle "CurrentTab" -OriginalHostTitle "OriginalTitle" -CloseWaitSeconds 5
 ```
+
+## [Invoke-UnelevatedCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Invoke-UnelevatedCommand.ps1)
+
+- **Description:** Runs a program as the signed-in user without Administrator privileges, also from an elevated shell, and returns `Output` (the non-blank lines), `ExitCode` and `TimedOut`, the shape of [`Invoke-ProcessWithTimeout`](helper.md#invoke-processwithtimeout). From an elevated shell the program is started through a temporary scheduled task (run level Limited, under `\WinuX\`); the task and its temporary folder are removed afterwards, also after an error. From a shell that is not elevated the program is simply run. A program that runs past `-TimeoutSeconds` is stopped together with everything it started. Throws when the program could not be run at all.
+- **Parameters:** -FilePath, -ArgumentList, -TimeoutSeconds
+- **Usage:** `Invoke-UnelevatedCommand -FilePath "winget" -ArgumentList "upgrade", "--id", "sharkdp.fd", "--exact"`
+
+Some programs refuse to work elevated: winget does not touch a per-user app from an Administrator shell. The program runs without a window, so it cannot ask anything, and its output comes back when it has finished, not while it runs. Arguments travel as encoded data, so quotes and dollar signs in them arrive as given. The account of the elevated shell must be the one signed in to Windows; with another account the task never starts, and the function throws after a minute instead of waiting.
+
+| Parameter         | Description                                                             |
+| ----------------- | ----------------------------------------------------------------------- |
+| `-FilePath`       | The program, by name on PATH or by full path. Mandatory, positional.    |
+| `-ArgumentList`   | The arguments, one element per argument.                                |
+| `-TimeoutSeconds` | Longest wait for the program to exit, 1 to 3600. Default 1800.          |
+
+```powershell
+# Update a per-user app from an Administrator shell
+Invoke-UnelevatedCommand -FilePath "winget" -ArgumentList "upgrade", "--id", "sharkdp.fd", "--exact"
+```
+
+**See also:** [Invoke-WinGetPackage](#invoke-wingetpackage), [Invoke-ProcessWithTimeout](helper.md#invoke-processwithtimeout)
+
+## [Invoke-WinGetPackage](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Invoke-WinGetPackage.ps1)
+
+- **Description:** Installs or updates one app with winget, shows winget's output, and returns one result object: `Manager`, `App`, `Action`, `Outcome` (`Installed`, `Updated`, `Current`, `NotSupported` or `Failed`), `ExitCode`, `Reason` (winget's own description of the code) and `Unelevated`. An app winget refuses to touch from an Administrator shell because it is installed per user is tried once more without the privileges, through [`Invoke-UnelevatedCommand`](#invoke-unelevatedcommand). An update for which winget finds no installer in a language Windows is set to is tried again with the English one. A failed app is reported, never thrown.
+- **Parameters:** -AppId, -Action (`Install` or `Upgrade`), -Version, -Scope (`machine` or `user`), -Source, -Interactive
+- **Usage:** `Invoke-WinGetPackage -AppId "sharkdp.fd" -Action Upgrade`, `Invoke-WinGetPackage -AppId "Git.Git" -Action Install -Scope machine -Source winget`
+
+The one place [`Install-WingetApps`](application.md#install-wingetapps) and [`Upgrade-All`](#upgrade-all) run a winget install or upgrade through. winget's output goes to the console as lines; the progress bar and the spinner are left out.
+
+| winget answers | What it means                                               | What happens                                                             |
+| -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `0x8a15007d`   | Per-user app, refused as administrator                      | Once more without Administrator privileges                               |
+| `0x8a15002b`   | No applicable update                                        | An update is tried with `--locale en`, then `en-US`, then `NotSupported`; an install means the app is `Current` |
+| `0x8a15008e`   | The new version uses another install technology              | `NotSupported`                                                           |
+| `0x8a150114`   | The installer cannot upgrade an installed copy              | `NotSupported`                                                           |
+| `0x8a150109`, `0x8a15010b` | Done, once the PC restarts                      | `Installed` or `Updated`                                                 |
+| anything else  |                                                             | `Failed`                                                                 |
+
+| Parameter      | Description                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| `-AppId`       | The winget ID; for an install, any name winget finds one app for. Mandatory, positional.               |
+| `-Action`      | `Install` or `Upgrade`. Mandatory, positional.                                                          |
+| `-Version`     | Version to install. Omit for the latest.                                                                |
+| `-Scope`       | `machine` or `user`, for an install; `user` runs without Administrator privileges. Omit to let winget choose. An update stays where the app is installed. |
+| `-Source`      | `winget` or `msstore`. Omit to search all sources.                                                      |
+| `-Interactive` | Let the installer show its window and ask its questions.                                                |
+
+```powershell
+# Update one app, wherever it is installed
+Invoke-WinGetPackage -AppId "sharkdp.fd" -Action Upgrade
+```
+
+**See also:** [Get-WinGetInstalledApps](#get-wingetinstalledapps), [Show-PackageSummary](#show-packagesummary), [Invoke-UnelevatedCommand](#invoke-unelevatedcommand)
 
 ## [Kill-All](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Kill-All.ps1)
 
@@ -1725,6 +1793,16 @@ Set-WindowsUpdate -Mode Automatic
 
 **See also:** [Set-AutoLock](system.md#set-autolock), [Set-PowerPlan](system.md#set-powerplan)
 
+## [Show-PackageSummary](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Show-PackageSummary.ps1)
+
+- **Description:** Prints one summary of a package run from the result objects `Install-WinGetApps`, `Install-ChocolateyApps` and `Upgrade-All` return with `-PassThru`: installed, updated, already current and pinned apps, then every app winget cannot update and every failed app, each with the reason, the exit code and what to do by hand. An app that appears more than once counts with its last result. A pinned app is never a failure. Prints nothing for an empty list.
+- **Parameters:** -Result
+- **Usage:** `Show-PackageSummary -Result (Upgrade-All -PassThru)`
+
+[`Bootstrap`](bootstrap.md#bootstrap) collects the results of all its package steps and shows the summary once, at the end of the run; the functions show it themselves when they are called without `-PassThru`.
+
+**See also:** [Invoke-WinGetPackage](#invoke-wingetpackage), [Upgrade-All](#upgrade-all), [Install-WingetApps](application.md#install-wingetapps)
+
 ## [Show-PinnedAppsWarning](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Show-PinnedAppsWarning.ps1)
 
 - **Description:** Prints a yellow warning listing apps that are pinned (version-locked) to a specific version and will be skipped by the upgrade functions. Helper used by the upgrade routines (e.g. `Upgrade-All`).
@@ -2127,20 +2205,26 @@ Unpin-TaskbarApps -SkipExplorerRestart
 
 ## [Upgrade-All](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Upgrade-All.ps1)
 
-- **Description:** Upgrades all packages across the package managers WinuX actually uses on this machine, resolved by [`Resolve-PackageManagers`](bootstrap.md#resolve-packagemanagers): listed in `PackageManagers` in `Configuration.psd1` **and** holding at least one app for this machine type. Version-pinned apps are never upgraded. Without `-PackageManager` it upgrades every manager in play; with `-PackageManager` it upgrades exactly the manager(s) named. **Bootstrap does not run this by default**: `BootstrapConfig.Steps.UpgradeAll` is opt-in (see [`Resolve-BootstrapSteps`](bootstrap.md#resolve-bootstrapsteps)), because the bulk upgrade below touches every package the manager knows about on the machine, not only the ones WinuX installs. Requires administrator privileges.
-- **Parameters:** -PackageManager
+- **Description:** Upgrades all packages across the package managers WinuX actually uses on this machine, resolved by [`Resolve-PackageManagers`](bootstrap.md#resolve-packagemanagers): listed in `PackageManagers` in `Configuration.psd1` **and** holding at least one app for this machine type. Version-pinned apps are never upgraded. Without `-PackageManager` it upgrades every manager in play; with `-PackageManager` it upgrades exactly the manager(s) named. **Bootstrap does not run this by default**: `BootstrapConfig.Steps.UpgradeAll` is opt-in (see [`Resolve-BootstrapSteps`](bootstrap.md#resolve-bootstrapsteps)), because the upgrade below touches every package the manager knows about on the machine, not only the ones WinuX installs. Requires administrator privileges.
+- **Parameters:** -PackageManager, -PassThru
 - **Usage:** `Upgrade-All`, `Upgrade-All -PackageManager "WinGet"`, `Upgrade-All -PackageManager "WinGet", "Scoop"`
 
 For each manager in play the function first confirms the manager's CLI is actually present - a manager this machine never installed is skipped with a warning rather than driven into a guaranteed failure - then follows the same two steps for every manager alike:
 
 1. [`Sync-AppPins`](#sync-apppins) reconciles that manager's own pin mechanism (`winget pin`, `scoop hold`, `choco pin`) with the app list, pinning version-locked apps and clearing pins for apps back to tracking the latest.
-2. The manager's bulk upgrade runs unconditionally - `winget upgrade --all`, `scoop update *`, or `choco upgrade all -y` - and the manager itself skips what it has pinned.
+2. The upgrade runs, and what the manager has pinned is skipped:
+    - **WinGet** goes app by app: every app [`Get-WinGetInstalledApps`](#get-wingetinstalledapps) finds an update for is updated through [`Invoke-WinGetPackage`](#invoke-wingetpackage). `winget upgrade --all` is not used, because from an Administrator shell it leaves out every app installed for the user only. Apps winget updates only when named are updated too. Every winget pin is respected, one added by hand included.
+    - **Scoop** runs `scoop update *`, then `scoop update * --global` when an app is installed for the whole computer.
+    - **Chocolatey** runs `choco upgrade all -y`.
+
+The run ends with [`Show-PackageSummary`](#show-packagesummary), which names every app that was not upgraded and why; `-PassThru` returns the result objects instead.
 
 Success or the failing exit code is reported per manager. When either step throws - for example a stalled `choco pin list` or `scoop export` that [`Invoke-PackageManagerCommand`](#invoke-packagemanagercommand) stopped - that manager's upgrade is skipped and reported as an error, and the next manager still runs. The pinned set comes from [`Get-PinnedApps`](#get-pinnedapps), which reads the effective list, so a version pinned in a machine-local `<name>.local.csv` overlay counts too.
 
 | Parameter         | Description                                                                                                                      |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `-PackageManager` | Manager(s) to upgrade: `WinGet`, `Scoop`, or `Chocolatey`. Accepts more than one. Omit to upgrade every manager in play. |
+| `-PassThru`       | Return one result object per WinGet app (updated, failed, pinned) and per failed Scoop or Chocolatey upgrade instead of showing the summary. |
 
 ```powershell
 # Upgrade every package manager in play on this machine (run as admin)

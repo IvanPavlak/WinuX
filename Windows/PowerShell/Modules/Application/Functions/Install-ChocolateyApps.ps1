@@ -12,10 +12,20 @@ function Install-ChocolateyApps {
 
 		Requires administrator privileges. Called automatically by Bootstrap.
 
+	.PARAMETER PassThru
+		Also return one result object per failed app, for the summary of a caller that runs several
+		package managers.
+
 	.EXAMPLE
 		Install-ChocolateyApps
 		Installs all Chocolatey apps applicable to the current machine type.
 	#>
+	[CmdletBinding()]
+	param (
+		[Parameter()]
+		[switch]$PassThru
+	)
+
 	Test-AdminPrivileges
 
 	Write-LogTitle "Installing software with Chocolatey Package Manager"
@@ -59,5 +69,11 @@ function Install-ChocolateyApps {
 	}
 	else {
 		Write-LogSuccess "All Chocolatey apps for [$MachineType] installed successfully!"
+	}
+
+	if ($PassThru) {
+		foreach ($failure in $failedApps) {
+			[pscustomobject]@{ Manager = 'Chocolatey'; App = $failure.App; Action = 'Install'; Outcome = 'Failed'; ExitCode = $failure.ExitCode; Reason = 'choco could not install it'; Unelevated = $false }
+		}
 	}
 }

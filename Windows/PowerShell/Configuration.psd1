@@ -1356,8 +1356,8 @@
 		# - WinGetApps                 : Install-WinGetPackageManager + Install-WinGetApps
 		# - ScoopApps                  : Install-ScoopPackageManager + Install-ScoopApps
 		# - ChocolateyApps             : Install-ChocolateyPackageManager + Install-ChocolateyApps
-		# - UpgradeAll                 : Upgrade-All (OFF by default - `winget upgrade --all` and
-		#                                its Scoop/Chocolatey equivalents touch EVERY package
+		# - UpgradeAll                 : Upgrade-All (OFF by default - it upgrades every WinGet, Scoop
+		#                                and Chocolatey app, so it touches EVERY package
 		#                                already installed, not only the ones WinuX manages)
 		#
 		# The three *Apps steps and UpgradeAll are additionally gated by which managers are
