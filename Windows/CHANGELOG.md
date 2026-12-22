@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.28.2] - 2026-12-22
+
+### Fixed
+
+- **`Configure-WSLSSH` no longer loses files that exist only in WSL.** It deleted `~/.ssh` before copying the Windows directory in, on every `Bootstrap`. A previous `.ssh` that holds a file Windows does not have, or another version of one, is now kept as `~/.ssh.backup-<timestamp>` in WSL, and it is replaced only once the copy is complete.
+- `Configure-WSLSSH` works for a Windows user name with a space, a quote or an `&`, and for a profile outside `C:\Users`. The copy failed there after the old directory was already deleted, which left WSL without any SSH files.
+
 ## [3.28.1] - 2026-12-22
 
 ### Fixed
@@ -2361,7 +2368,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.1...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.2...HEAD
+[3.28.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.1...winux/v3.28.2
 [3.28.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.0...winux/v3.28.1
 [3.28.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.27.0...winux/v3.28.0
 [3.27.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.26.0...winux/v3.27.0
