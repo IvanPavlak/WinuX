@@ -42,6 +42,11 @@ BeforeAll {
 	# The opt-in sign-in screen copy of the language settings; dot-sourced so it exists to Mock
 	# even in sessions whose imported System module predates the export.
 	. "$ModuleRoot\System\Functions\Copy-LanguageSettingsToSystem.ps1"
+	# The package steps and their summary, likewise: Bootstrap calls them with -PassThru.
+	. "$ModuleRoot\Application\Functions\Install-WingetApps.ps1"
+	. "$ModuleRoot\Application\Functions\Install-ChocolateyApps.ps1"
+	. "$ModuleRoot\System\Functions\Upgrade-All.ps1"
+	. "$ModuleRoot\System\Functions\Show-PackageSummary.ps1"
 }
 
 AfterAll {
@@ -104,6 +109,7 @@ Describe "Bootstrap" {
 		Mock Install-ChocolateyPackageManager { }
 		Mock Install-ChocolateyApps { }
 		Mock Upgrade-All { }
+		Mock Show-PackageSummary { }
 		Mock Install-DotnetEF { }
 		Mock Set-EnvironmentVariables { }
 		Mock Create-CondaEnvironments { }
@@ -370,6 +376,19 @@ Describe "Bootstrap" {
 		Should -Invoke Upgrade-All -Times 1 -Exactly -ParameterFilter {
 			$PackageManager.Count -eq 2 -and $PackageManager -contains 'WinGet' -and $PackageManager -contains 'Scoop'
 		}
+	}
+
+	It "shows one summary with the results of every package step" {
+		$global:MachineType = 'Laptop'
+		$global:Configuration.BootstrapConfig = @{ Steps = @{ UpgradeAll = $true } }
+		Mock Install-WinGetApps { [pscustomobject]@{ App = 'a' } } -ParameterFilter { $PassThru }
+		Mock Install-ChocolateyApps { [pscustomobject]@{ App = 'b' } } -ParameterFilter { $PassThru }
+		Mock Upgrade-All { [pscustomobject]@{ App = 'c' } } -ParameterFilter { $PassThru }
+
+		Bootstrap
+
+		Should -Invoke Show-PackageSummary -Times 1 -Exactly
+		Should -Invoke Show-PackageSummary -Times 1 -Exactly -ParameterFilter { ($Result.App -join ',') -eq 'a,b,c' }
 	}
 
 	It "passes the machine type's group to Update-Repositories -Group" {

@@ -8,6 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.27.0] - 2026-12-22
+
+### Added
+
+- `Install-WinGetApps`, `Install-ChocolateyApps` and `Upgrade-All` take `-PassThru`, and `Bootstrap`, `Install-WinGetApps` and `Upgrade-All` end with one package summary: installed, updated, current and pinned apps, then each app that failed or that winget cannot update, with winget's reason and what to do by hand.
+- System module: `Get-WinGetInstalledApps` lists the installed apps winget manages and which have an update, `Invoke-WinGetPackage` installs or updates one app and reports the outcome, `Invoke-UnelevatedCommand` runs a program without Administrator privileges from an elevated shell, and `Show-PackageSummary` prints the summary.
+
+### Changed
+
+- **`Install-WinGetApps` decides per app: missing is installed, installed is updated, installed and version-pinned is left alone.** A pinned app that was installed at another version used to be installed again at the pinned one. The `Scope` column now places only a missing app; an installed one is updated where it is, so changing a row never adds a second copy.
+- `Upgrade-All` updates WinGet apps one by one instead of running `winget upgrade --all`, so it also covers the apps winget updates only when they are named. winget pins are respected, those added by hand included. winget's output is shown as lines, without the progress bar.
+
+### Fixed
+
+- **`Upgrade-All` and `Install-WinGetApps` update per-user apps from an Administrator shell.** winget refuses that with `0x8a15007d` ("not permitted from an administrator context"), so portable command line tools and other per-user apps were never updated by `Bootstrap`. Such an app is now updated once more without the privileges, through a temporary scheduled task that is removed afterwards.
+- An app that ships one installer per language is updated on a machine whose Windows languages it does not cover: winget answered `0x8a15002b` ("no applicable update") while listing one, and the English installer is now tried.
+- `Upgrade-All` updates the apps Scoop installed with `--global`, and `Install-ScoopApps` updates an installed app where it is, instead of failing when that is not where the `Global` column asks for it.
+
 ## [3.26.0] - 2026-12-21
 
 ### Added
@@ -2313,7 +2331,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.26.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.27.0...HEAD
+[3.27.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.26.0...winux/v3.27.0
 [3.26.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.25.0...winux/v3.26.0
 [3.25.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.24.0...winux/v3.25.0
 [3.24.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.23.0...winux/v3.24.0

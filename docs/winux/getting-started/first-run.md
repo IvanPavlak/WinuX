@@ -147,7 +147,7 @@ execution order):
 | `DeveloperMode`      | Enables Developer Mode (symlinks without admin)                 | Off - opt in via `BootstrapConfig.Steps`      |
 | `ClassicContextMenu` | Right click opens the classic context menu on Windows 11        | Off - opt in via `BootstrapConfig.Steps`      |
 | `SystemLanguageSettings` | Copies your display language, keyboards and formats to the sign-in screen and new users (needs administrator privileges) | Off - opt in via `BootstrapConfig.Steps` |
-| `UpgradeAll`         | `winget upgrade --all` (+ Scoop/Chocolatey), so **every** package already on the machine, not just WinuX's | Off - opt in via `BootstrapConfig.Steps` |
+| `UpgradeAll`         | Upgrades every WinGet, Scoop and Chocolatey app that has an update, so **every** package already on the machine, not just WinuX's | Off - opt in via `BootstrapConfig.Steps` |
 | `NuGetConfig`        | Writes a NuGet config (prompts for a GitHub PAT)                | Off - opt in via `BootstrapConfig.Steps`      |
 | `NpmConfig`          | Writes the npm registry tokens into the user npmrc (prompts for a GitHub PAT) | Off - opt in via `BootstrapConfig.Steps` |
 | `AiArtifacts`        | Machine-global AI skills, mods, rules, prompts and agents linked into the apps `AiArtifacts.Deploy` names | Off - opt in via `BootstrapConfig.Steps` |

@@ -224,9 +224,12 @@ function Bootstrap {
 		# WinGet alone. The step toggles remain the per-invocation override on top of that.
 		$managers = @(Resolve-PackageManagers)
 
+		# What the package steps did, app by app, shown as one summary at the end of the run.
+		$packageResults = @()
+
 		if ($steps.WinGetApps -and $managers -contains "WinGet") {
 			Install-WinGetPackageManager
-			Install-WinGetApps
+			$packageResults += @(Install-WinGetApps -PassThru)
 		}
 		elseif (-not $steps.WinGetApps) {
 			Write-LogWarning "WinGet apps skipped (BootstrapConfig.Steps.WinGetApps)"
@@ -242,7 +245,7 @@ function Bootstrap {
 
 		if ($steps.ChocolateyApps -and $managers -contains "Chocolatey") {
 			Install-ChocolateyPackageManager
-			Install-ChocolateyApps
+			$packageResults += @(Install-ChocolateyApps -PassThru)
 		}
 		elseif (-not $steps.ChocolateyApps) {
 			Write-LogWarning "Chocolatey apps skipped (BootstrapConfig.Steps.ChocolateyApps)"
@@ -251,7 +254,7 @@ function Bootstrap {
 		# The managers resolved above are handed over rather than resolved a second time: same answer,
 		# one set of skip warnings per run, and the upgrade provably covers exactly what was installed.
 		if ($steps.UpgradeAll -and $managers.Count -gt 0) {
-			Upgrade-All -PackageManager $managers
+			$packageResults += @(Upgrade-All -PackageManager $managers -PassThru)
 		}
 		elseif (-not $steps.UpgradeAll) {
 			Write-LogWarning "Package upgrade skipped - opt in via BootstrapConfig.Steps.UpgradeAll"
@@ -355,6 +358,8 @@ function Bootstrap {
 		}
 
 		Restart-Explorer
+
+		Show-PackageSummary -Result $packageResults
 
 		if ($failedPersonalSteps.Count -gt 0) {
 			Write-LogError "Bootstrap completed with failed personal steps => $($failedPersonalSteps -join ', ') - rerun them with Invoke-PersonalSteps"

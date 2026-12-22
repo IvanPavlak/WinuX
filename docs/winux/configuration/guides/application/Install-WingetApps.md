@@ -1,6 +1,6 @@
 # Install-WingetApps
 
-Installs WinGet-managed apps from the WinuX CSV, filtered by machine type.
+Installs the missing WinGet apps of the WinuX CSV and updates the installed ones, filtered by machine type.
 
 > [!NOTE]
 > Every value on this page belongs in `Configuration.local.psd1`, never in the base `Configuration.psd1`. The base file is upstream's, it ships empty-by-default, and it is deep-merged with your local file at load time by `Load-PathConfiguration`. See [Fork Model](../../../contributing/fork-model.md).
@@ -12,6 +12,8 @@ Installs WinGet-managed apps from the WinuX CSV, filtered by machine type.
 | [`BootstrapConfig.DataFiles`](../../configuration-reference.md#bootstrapconfig) | hashtable of list name to repository-relative path | 4 entries | Where the three committed app-list CSVs live, relative to the repository root. This function reads the `WinGetApps` entry (base `Windows\PowerShell\Modules\Bootstrap\Data\WinGetApps.csv`) through `Import-AppCsv`; resolving the path from here is what keeps the location configuration-driven. |
 
 App lists are not `Configuration.psd1` keys. The committed CSV named by `BootstrapConfig.DataFiles` is upstream's baseline and stays untouched; everything you choose for this machine goes in the sibling `<name>.local.csv` overlay, which `Import-AppCsv` layers on top at read time. `Save-AppCsvOverlay` writes it for you.
+
+The `Scope` column of a row decides where a missing app is installed: `m` for every user of the computer, `u` for the signed-in user, `d` leaves it to winget. An installed app is updated where it is.
 
 ## Decisions
 

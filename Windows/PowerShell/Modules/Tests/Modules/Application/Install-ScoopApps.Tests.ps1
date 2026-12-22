@@ -61,4 +61,17 @@ git,Laptop,false,latest
 		Should -Invoke Invoke-Expression -Times 1 -Exactly -ParameterFilter { $Command -like 'scoop update git*' }
 		Should -Invoke Invoke-Expression -Times 0 -ParameterFilter { $Command -like 'scoop install*' }
 	}
+
+	It "updates an installed app where it is, whatever the Global column asks" -ForEach @(
+		@{ Info = 'Global install'; Column = 'false'; Expected = 'scoop update git --global' }
+		@{ Info = ''; Column = 'true'; Expected = 'scoop update git ' }
+	) {
+		$script:Export = '{"apps":[{"Name":"git","Info":"' + $Info + '"}]}'
+		Mock Invoke-PackageManagerCommand { $script:Export } -ParameterFilter { $PackageManager -eq 'Scoop' -and $Arguments[0] -eq 'export' }
+		Set-Content -Path (Join-Path $TestDrive 'scoop.csv') -Value @('App,Machine,Global,Version', "git,Laptop,$Column,latest")
+
+		Install-ScoopApps
+
+		Should -Invoke Invoke-Expression -Times 1 -Exactly -ParameterFilter { $Command -eq $Expected }
+	}
 }

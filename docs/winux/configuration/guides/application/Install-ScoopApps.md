@@ -14,6 +14,8 @@ Installs Scoop-managed apps from the WinuX CSV, filtered by the current machine 
 
 App lists are not `Configuration.psd1` keys. The committed CSV named by `BootstrapConfig.DataFiles` is upstream's baseline and stays untouched; everything you choose for this machine goes in the sibling `<name>.local.csv` overlay, which `Import-AppCsv` layers on top at read time. `Save-AppCsvOverlay` writes it for you.
 
+The `Global` column of a row decides where a missing app is installed: `true` for every user of the computer, `false` for the signed-in user. An installed app is updated where it is.
+
 ## Decisions
 
 1. Do you need to move an app-list CSV?
