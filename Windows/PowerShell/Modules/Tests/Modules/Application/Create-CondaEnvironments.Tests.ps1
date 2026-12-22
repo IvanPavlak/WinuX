@@ -15,6 +15,7 @@ BeforeAll {
 	. "$ModuleRoot\Helper\Functions\Confirm-ConfigValue.ps1"
 	. "$ModuleRoot\Helper\Functions\Get-ConfigSetting.ps1"
 
+	. "$AppFunctionsPath\Update-CondaBase.ps1"
 	. "$AppFunctionsPath\Create-CondaEnvironments.ps1"
 
 	# The stand-in for conda: a function named after the full conda.exe path wins over the
@@ -62,6 +63,7 @@ Describe "Create-CondaEnvironments" {
 		Mock Write-LogSuccess { }
 		Mock Write-LogError { }
 		Mock Write-LogWarning { }
+		Mock Update-CondaBase { $global:CondaStubCalls.Add("Update-CondaBase"); $true }
 
 		$env:Conda = $script:CondaRoot
 		$global:MachineSpecificPaths = @{ Projects = @{ Self = @{ Root = $script:RepoRoot } } }
@@ -127,14 +129,26 @@ Describe "Create-CondaEnvironments" {
 
 	It "updates the base environment first only when CondaUpdateBase is on" {
 		Create-CondaEnvironments
-		$global:CondaStubCalls | Should -Not -Contain "conda update -n base -c defaults conda -y"
+		$global:CondaStubCalls | Should -Not -Contain "Update-CondaBase"
 
 		$global:CondaStubCalls.Clear()
 		$global:Configuration.CondaUpdateBase = $true
 
 		Create-CondaEnvironments
 
-		$global:CondaStubCalls[0] | Should -Be "conda update -n base -c defaults conda -y"
+		$global:CondaStubCalls[0] | Should -Be "Update-CondaBase"
+		Should -Invoke Update-CondaBase -Times 1 -Exactly -ParameterFilter { $CondaExe -eq $script:CondaExe -and -not $DryRun }
+		Should -Invoke Write-LogError -Times 0 -Exactly
+	}
+
+	It "counts a base update that did not work as a failure and still creates the environments" {
+		$global:Configuration.CondaUpdateBase = $true
+		Mock Update-CondaBase { $false }
+
+		Create-CondaEnvironments
+
+		$global:CondaStubCalls | Should -Be @("conda env create -n One -f $script:OneYml", "conda env create -n Two -f $script:TwoYml")
+		Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -match "1 failure" }
 	}
 
 	It "skips the base update on a run with -Name even when CondaUpdateBase is on" {
@@ -150,8 +164,12 @@ Describe "Create-CondaEnvironments" {
 		$global:Configuration.CondaUpdateBase = $true
 
 		Create-CondaEnvironments -List
+		Should -Invoke Update-CondaBase -Times 0 -Exactly
+
+		Mock Update-CondaBase { $true }
 		Create-CondaEnvironments -Recreate -DryRun
 
+		Should -Invoke Update-CondaBase -Times 1 -Exactly -ParameterFilter { $DryRun }
 		$global:CondaStubCalls.Count | Should -Be 0
 		Should -Invoke Write-Host -ParameterFilter { "$Object" -match "One\s+exists" }
 		Should -Invoke Write-Host -ParameterFilter { "$Object" -match "Two\s+missing" }

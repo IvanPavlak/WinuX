@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.30.0] - 2026-12-22
+
+### Added
+
+- Application module: `Update-CondaBase` updates conda in the base environment to the newest version offered and returns whether base has it. `-DryRun` prints the command.
+
+### Fixed
+
+- **`CondaUpdateBase` really updates conda.** `Create-CondaEnvironments` ran `conda update`, which can answer that everything is installed, with exit code 0, while a newer conda exists. It now asks for the newest version by number and checks the installed version afterwards: a base that did not reach it is reported as a failure, and the environments are still created.
+
 ## [3.29.0] - 2026-12-22
 
 ### Added
@@ -2375,7 +2385,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.29.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.30.0...HEAD
+[3.30.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.29.0...winux/v3.30.0
 [3.29.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.2...winux/v3.29.0
 [3.28.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.1...winux/v3.28.2
 [3.28.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.0...winux/v3.28.1

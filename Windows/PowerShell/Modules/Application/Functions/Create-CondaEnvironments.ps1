@@ -13,8 +13,9 @@ function Create-CondaEnvironments {
 		A name without a file is reported as an error and the other names still run.
 
 		With CondaUpdateBase on (off in the base configuration) a run without -Name first updates
-		conda in the base environment (conda update -n base -c defaults conda -y). A run with
-		-Name never does, so creating one environment stays quick.
+		conda in the base environment to the newest version (Update-CondaBase). A base that does not
+		reach it counts as a failure, and the environments are still created. A run with -Name never
+		updates conda, so creating one environment stays quick.
 
 		-List shows each environment and whether it exists, -DryRun prints the conda commands;
 		neither changes anything. The Foundation twin is Install-CondaEnvironments.
@@ -148,16 +149,11 @@ function Create-CondaEnvironments {
 
 	# The base update runs only on a run over every environment, and only when configured.
 	if ($requestedNames.Count -eq 0 -and (Get-ConfigSetting -Path 'CondaUpdateBase' -Default $false) -eq $true) {
-		if ($DryRun) {
-			Write-Host "  conda update -n base -c defaults conda -y"
-		}
-		else {
+		if (-not $DryRun) {
 			Write-LogTitle "Updating Conda" -BlankLineAfter
-			Invoke-LoggedCommand { & $condaExe update -n base -c defaults conda -y 2>&1 }
-			if ($LASTEXITCODE -ne 0) {
-				Write-LogWarning "conda update of the base environment failed!"
-				$failures++
-			}
+		}
+		if (-not (Update-CondaBase -CondaExe $condaExe -DryRun:$DryRun)) {
+			$failures++
 		}
 	}
 

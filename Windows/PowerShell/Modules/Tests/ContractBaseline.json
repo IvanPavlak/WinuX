@@ -1,5 +1,5 @@
 {
-  "Version": "3.29.0",
+  "Version": "3.30.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -8187,6 +8187,19 @@
           "Aliases": []
         },
         "Source": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Update-CondaBase": {
+      "Module": "Application",
+      "Parameters": {
+        "CondaExe": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "DryRun": {
           "Mandatory": false,
           "Aliases": []
         }

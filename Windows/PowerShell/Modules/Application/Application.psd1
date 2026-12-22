@@ -74,6 +74,7 @@
 		'Start-ProcessDetached',
 		'Start-Win11Debloat',
 		'Sync-Win11DebloatSettings',
+		'Update-CondaBase',
 		'Update-Win11DebloatVendor',
 		'Wait-BrowserWindowReady',
 		'Test-BrowserGroupAlreadyOpen',
