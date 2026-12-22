@@ -359,10 +359,23 @@ wsl mkdir -p /home/you/.config/lazygit
 
 **Why it happens:** `~/.ssh/config` is a symbolic link to a file under `/mnt/c`. Windows files show up there with mode `777`, and ssh refuses a config others can write to.
 
-**Solution:** Remove the WSL entry for `.ssh/config` from `SymbolicLinks`, then let `Configure-WSLSSH` copy the Windows `.ssh` folder with the right permissions. It replaces the whole `~/.ssh` in WSL, so first save any key that exists only there:
+**Solution:** Remove the WSL entry for `.ssh/config` from `SymbolicLinks`, then let `Configure-WSLSSH` copy the Windows `.ssh` folder with the right permissions. A `~/.ssh` that holds files Windows does not have is kept as `~/.ssh.backup-<timestamp>`:
 
 ```powershell
 Configure-WSLSSH
+```
+
+### A Key Or Known Host Is Missing In WSL After Bootstrap
+
+**Problem:** A key, or a host you had already accepted, is gone from `~/.ssh` in WSL.
+
+**Why it happens:** `Configure-WSLSSH` makes `~/.ssh` in WSL a copy of the Windows `.ssh` directory. What existed only in WSL is in `~/.ssh.backup-<timestamp>`, next to it. Versions before 3.28.2 deleted it.
+
+**Solution:** Copy the file from the backup to the Windows `.ssh` directory and run `Configure-WSLSSH` again, so every later run keeps it:
+
+```bash
+ls -A ~/.ssh.backup-*
+cp ~/.ssh.backup-<timestamp>/<key> /mnt/c/Users/<You>/.ssh/
 ```
 
 ## AI Artifacts Issues

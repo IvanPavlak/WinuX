@@ -87,6 +87,9 @@ back. An assistant that cannot create directories falls back to the legacy sidec
 
 ## What this policy does not cover
 
+- **The `.ssh` directory in WSL.** `Configure-WSLSSH` keeps a replaced `~/.ssh` that held files of
+  its own as `~/.ssh.backup-<timestamp>` in the WSL home, because private keys should not be copied
+  into a repository folder. No retention applies: delete it yourself once you need nothing from it.
 - **Win11Debloat registry snapshots.** The vendored Win11Debloat tool keeps its own sink in its
   user data folder, `%LOCALAPPDATA%\Win11Debloat\Backups\`, with its own restore UI. It is
   third-party code and its internals are deliberately untouched; the folder lies outside the
