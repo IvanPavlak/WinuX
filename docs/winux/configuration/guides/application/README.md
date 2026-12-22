@@ -36,6 +36,7 @@ The [Application module reference](../../../modules/application.md) is the autho
 | `Repair-BrowserGroupTab` | `Universal.Browsers.<Name>.Exe`, `Universal.Browsers.<Name>.NewTabArg`, `BrowserGroupMatching.BrowserProcessNames`, `BrowserGroupMatching.TabAware` | [Repair-BrowserGroupTab](Repair-BrowserGroupTab.md) |
 | `Resolve-ExternalToolPackage` | `ExternalTools.Tools`, `PackageManagers` | [Resolve-ExternalToolPackage](Resolve-ExternalToolPackage.md) |
 | `Resolve-VSCodeProfilesConfig` | `VSCodeProfiles` | [Resolve-VSCodeProfilesConfig](Resolve-VSCodeProfilesConfig.md) |
+| `Show-ManualApps` | `ManualApps`, `BasePaths`, `ValidMachineTypes` | [Show-ManualApps](Show-ManualApps.md) |
 | `Start-Application` | `Universal.<ConfigKey>` (the `*Exe` paths of the `ConfigPath` launchers) | [Start-Application](Start-Application.md) |
 | `Start-Win11Debloat` | `BootstrapConfig.LocalScripts.Win11Debloat`, `PathTemplates.Projects.Self.Root`, `BootstrapConfig.Steps` | [Start-Win11Debloat](Start-Win11Debloat.md) |
 | `Sync-Win11DebloatSettings` | `PathTemplates.Projects.Self.Root` | [Sync-Win11DebloatSettings](Sync-Win11DebloatSettings.md) |

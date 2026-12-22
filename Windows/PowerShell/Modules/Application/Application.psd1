@@ -13,6 +13,7 @@
 		'Install-ScoopApps',
 		'Install-ScoopPackageManager',
 		'Install-WingetApps',
+		'Show-ManualApps',
 		'Confirm-ExternalTool',
 		'Get-ExternalToolSettings',
 		'Invoke-ExternalToolInstall',

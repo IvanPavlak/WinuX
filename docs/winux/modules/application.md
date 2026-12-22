@@ -852,6 +852,24 @@ Read-only: it installs nothing, so it is also the way to see what [Confirm-Exter
 - **Parameters:** -Configuration, -MachineType, -RepoRoot
 - **Usage:** `(Resolve-VSCodeProfilesConfig).Selected`, `Resolve-VSCodeProfilesConfig -MachineType Work`
 
+## [Show-ManualApps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Show-ManualApps.ps1)
+
+- **Description:** Names the apps listed in `ManualApps` that are not installed on this machine, each with the link to get it from - for software no package manager carries. A reminder only: it downloads, installs and changes nothing, and prints nothing when no app is missing. An app counts as installed when Windows lists an installed program of that name (`InstalledName`, a wildcard pattern, else exactly `Name`), or when its `DetectionPath` exists. `Machine` keeps an entry to some machine types. A wrong entry is reported and skipped. `Bootstrap` calls it at the end of a run, after the package summary.
+- **Parameters:** -All (also show the listed apps that are installed)
+- **Usage:** `Show-ManualApps`, `Show-ManualApps -All`
+
+The installed programs are the uninstall entries in the registry, for the machine (64-bit and 32-bit) and for the user running the shell. An app installed for another user only, or one from the Microsoft Store, is not among them: give it a `DetectionPath`.
+
+```powershell
+# What is still to be installed by hand on this machine
+Show-ManualApps
+
+# The whole list for this machine
+Show-ManualApps -All
+```
+
+**See also:** [Install-FromExecutable](#install-fromexecutable), [Show-PackageSummary](system.md#show-packagesummary), [Bootstrap](bootstrap.md#bootstrap), [Show-ManualApps configuration guide](../configuration/guides/application/Show-ManualApps.md)
+
 ## [Start-Application](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Start-Application.ps1)
 
 - **Description:** Common (DRY) helper to start applications with standardized error handling, process checking, and user feedback. Supports four start methods: ConfigPath (resolves `$Configuration.Universal.[ConfigKey]`), AppxPackage (activates UWP/Store apps via their AppUserModelID, resolved from `Get-AppxPackage`), DirectPath (a direct executable path), and Custom (a scriptblock for complex scenarios). Applications are non-blocking by default since `Start-Process` is inherently async; use `-Sync` to wait for the process to exit before continuing, or `-Detached` (DirectPath only) to start through `Start-ProcessDetached` so the application outlives the terminal.

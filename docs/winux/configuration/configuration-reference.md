@@ -2071,6 +2071,35 @@ See [Set-LoginItems](guides/bootstrap/Set-LoginItems.md) for the walkthrough.
 
 ---
 
+## Manual Apps
+
+Apps that are in no package manager and have to be installed by hand. `Bootstrap` ends by naming the ones missing on this machine, each with its link; nothing is downloaded or installed. The base ships `ManualApps = @()`, so nothing is printed until `Configuration.local.psd1` lists an app. The array replaces wholesale.
+
+| Key | Type | Default | What it does |
+| --- | ---- | ------- | ------------ |
+| `Name` | string | required | Shown in the reminder. |
+| `Url` | string | required | Where to get the app. |
+| `InstalledName` | string | exactly `Name` | Wildcard pattern for the name the app is registered under in Windows' installed programs (`"MyVpn*"`). |
+| `DetectionPath` | string | none | Instead of `InstalledName`: a file or folder that exists when the app is installed. Takes `{User}`, `{Dev}`, `{MachineType}`, `{AppData}`, `{RepoRoot}` and `%VARIABLES%`, and must be absolute. |
+| `Machine` | string | every machine | A machine scope (`"PC/Laptop"`), checked by `Test-MachineTypeScope`. |
+
+An entry with an unknown key, without `Name` or `Url`, with both `InstalledName` and `DetectionPath`, or with an invalid pattern or path is reported and skipped.
+
+**Consumer functions:** `Show-ManualApps` (called at the end of `Bootstrap`; no step toggle)
+
+**Example (opt-in via `Configuration.local.psd1`):**
+
+```powershell
+ManualApps = @(
+    @{ Name = "MyVpn"; Url = "https://example.com/download"; InstalledName = "MyVpn*"; Machine = "PC/Laptop" }
+    @{ Name = "MyTool"; Url = "https://example.com/tool"; DetectionPath = "{User}\Tools\MyTool\MyTool.exe" }
+)
+```
+
+See [Show-ManualApps](guides/application/Show-ManualApps.md) for the walkthrough.
+
+---
+
 ## External Tools
 
 A command that needs an external tool does not need that tool in an app list. It checks for the tool when it is called ([`Confirm-ExternalTool`](../modules/application.md#confirm-externaltool)) and, when the tool is missing, asks whether to install it now; on Yes the tool is installed and the command carries on. This keeps the base app lists minimal: a tool only one command needs is installed the first time that command is used.
