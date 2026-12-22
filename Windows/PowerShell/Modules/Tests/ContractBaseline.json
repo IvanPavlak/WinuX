@@ -1,5 +1,5 @@
 {
-  "Version": "3.28.2",
+  "Version": "3.29.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -7066,6 +7066,15 @@
         }
       }
     },
+    "Show-ManualApps": {
+      "Module": "Application",
+      "Parameters": {
+        "All": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Show-PackageSummary": {
       "Module": "System",
       "Parameters": {
@@ -9046,6 +9055,7 @@
     "MachinePathMappings",
     "MachinePathMappings.Default",
     "MachinePathMappings.Test",
+    "ManualApps",
     "NerdFonts",
     "NpmRegistries",
     "Obsidian",

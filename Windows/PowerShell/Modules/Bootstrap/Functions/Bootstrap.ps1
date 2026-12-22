@@ -45,7 +45,8 @@ function Bootstrap {
 		    unattended run leaves it off and the run only names it), Obsidian CLI flag (opt-in via
 		    Steps.ObsidianCli), VS Code profiles (opt-in via Steps.VSCodeProfiles), WSL SSH setup
 		    (WSL steps use the same gate)
-		11. Lock taskbar layout, restart Explorer, restart machine
+		11. Lock taskbar layout, restart Explorer, the package summary, the apps to install by hand that
+		    are missing (Show-ManualApps; nothing while ManualApps is empty), restart machine
 
 		Logs are written via Start-Logging / Stop-Logging for the duration of the run.
 
@@ -371,6 +372,10 @@ function Bootstrap {
 		Restart-Explorer
 
 		Show-PackageSummary -Result $packageResults
+
+		# The apps no package manager carries (ManualApps) that are missing here, each with its link.
+		# Config-driven: the base lists none, so on a vanilla configuration this prints nothing.
+		Show-ManualApps
 
 		if ($failedPersonalSteps.Count -gt 0) {
 			Write-LogError "Bootstrap completed with failed personal steps => $($failedPersonalSteps -join ', ') - rerun them with Invoke-PersonalSteps"

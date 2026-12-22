@@ -2374,6 +2374,32 @@
 	LoginItems                    = @()
 
 	# ==========================================================================
+	# Manual Apps Configuration
+	# ==========================================================================
+	# Apps that are in no package manager and have to be installed by hand. Bootstrap ends by naming
+	# the ones missing on this machine, each with its link; nothing is downloaded or installed.
+	# Ships EMPTY; the array replaces wholesale in Configuration.local.psd1.
+	# → Consumer: Show-ManualApps (called at the end of Bootstrap)
+	#
+	# KEYS (per entry):
+	# - Name          : Required. Shown in the reminder.
+	# - Url           : Required. Where to get the app.
+	# - InstalledName : Optional wildcard pattern for the name the app is registered under in
+	#                   Windows' installed programs ("MyVpn*"). Absent => exactly Name.
+	# - DetectionPath : Optional, instead of InstalledName: a file or folder that exists when the app
+	#                   is installed, for an app that registers nothing. Takes {User}, {Dev},
+	#                   {MachineType}, {AppData}, {RepoRoot} and %VARIABLES%.
+	# - Machine       : Optional machine scope ("PC/Laptop"), as everywhere else. Absent => every machine.
+	#
+	# Example (Configuration.local.psd1):
+	#   ManualApps = @(
+	#       @{ Name = "MyVpn"; Url = "https://example.com/download"; InstalledName = "MyVpn*"; Machine = "PC/Laptop" }
+	#       @{ Name = "MyTool"; Url = "https://example.com/tool"; DetectionPath = "{User}\Tools\MyTool\MyTool.exe" }
+	#   )
+	# ==========================================================================
+	ManualApps                    = @()
+
+	# ==========================================================================
 	# Open-Project Configuration
 	# ==========================================================================
 	# ==========================================================================

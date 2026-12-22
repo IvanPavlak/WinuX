@@ -161,3 +161,5 @@ App,Version,Scope,Interactive,Source,Machine
 Obsidian.Obsidian,Latest,d,n,w,All
 BurntSushi.ripgrep.MSVC,Latest,d,n,w,All
 ```
+
+An app no package manager carries goes in [`ManualApps`](../configuration/configuration-reference.md#manual-apps) instead: Bootstrap does not install it, but names it with its link at the end of a run while it is missing.

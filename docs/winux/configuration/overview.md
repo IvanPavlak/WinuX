@@ -101,6 +101,7 @@ the [Configuration Reference](configuration-reference.md).
 | `WorkspaceActions` | Every workspace and what opening it does (ordered - this is the menu) | `Open-Workspace`  |
 | `Startup` | Startup tasks: commands the machine runs on its own at sign-in, unlock, wake or when a terminal opens, with the conditions they wait for (`Tasks` ships empty) | `Invoke-StartupTasks`, `Invoke-StartupTask`, `Set-StartupTasks` |
 | `LoginItems` | Apps that start when the user signs in, added to the user's Run key and never removed (ships empty) | `Set-LoginItems` |
+| `ManualApps` | Apps to install by hand, each with its link; the missing ones are named at the end of `Bootstrap` (ships empty) | `Show-ManualApps` |
 
 ### Application Configuration
 

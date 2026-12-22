@@ -117,6 +117,9 @@ Every step is individually toggleable via `BootstrapConfig.Steps` (or per invoca
 │  PHASE 9: FINALIZATION                                                      │
 │  ├─→ Lock taskbar layout (opt-in via Steps)                                 │
 │  ├─→ Restart-Explorer                                                       │
+│  ├─→ Show-PackageSummary                                                    │
+│  ├─→ Show-ManualApps                                                        │
+│  │   └─ Names the missing ManualApps apps with their links (none by default)│
 │  └─→ Restart-Machine (prompt user)                                          │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘

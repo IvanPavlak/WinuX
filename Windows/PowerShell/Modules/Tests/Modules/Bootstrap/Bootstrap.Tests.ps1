@@ -47,6 +47,8 @@ BeforeAll {
 	. "$ModuleRoot\Application\Functions\Install-ChocolateyApps.ps1"
 	. "$ModuleRoot\System\Functions\Upgrade-All.ps1"
 	. "$ModuleRoot\System\Functions\Show-PackageSummary.ps1"
+	# Unmocked it would read the real registry.
+	. "$ModuleRoot\Application\Functions\Show-ManualApps.ps1"
 }
 
 AfterAll {
@@ -110,6 +112,7 @@ Describe "Bootstrap" {
 		Mock Install-ChocolateyApps { }
 		Mock Upgrade-All { }
 		Mock Show-PackageSummary { }
+		Mock Show-ManualApps { }
 		Mock Install-DotnetEF { }
 		Mock Set-EnvironmentVariables { }
 		Mock Create-CondaEnvironments { }
@@ -406,6 +409,18 @@ Describe "Bootstrap" {
 
 		Should -Invoke Show-PackageSummary -Times 1 -Exactly
 		Should -Invoke Show-PackageSummary -Times 1 -Exactly -ParameterFilter { ($Result.App -join ',') -eq 'a,b,c' }
+	}
+
+	It "names the missing manual apps once, after the package summary" {
+		$global:MachineType = 'Laptop'
+		$script:EndOfRun = [System.Collections.Generic.List[string]]::new()
+		Mock Show-PackageSummary { $script:EndOfRun.Add('summary') }
+		Mock Show-ManualApps { $script:EndOfRun.Add('manual') }
+		Mock Restart-Machine { $script:EndOfRun.Add('restart') }
+
+		Bootstrap
+
+		$script:EndOfRun -join ',' | Should -Be 'summary,manual,restart'
 	}
 
 	It "passes the machine type's group to Update-Repositories -Group" {

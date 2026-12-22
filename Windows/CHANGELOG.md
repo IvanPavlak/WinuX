@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.29.0] - 2026-12-22
+
+### Added
+
+- `ManualApps` configuration section: the apps no package manager carries, each with its link. It ships empty.
+- Application module: `Show-ManualApps` names each app of `ManualApps` that is not installed on this machine, with its link; `-All` shows the installed ones too. It installs nothing. `Bootstrap` calls it at the end of a run, after the package summary.
+
 ## [3.28.2] - 2026-12-22
 
 ### Fixed
@@ -2368,7 +2375,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.2...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.29.0...HEAD
+[3.29.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.2...winux/v3.29.0
 [3.28.2]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.1...winux/v3.28.2
 [3.28.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.0...winux/v3.28.1
 [3.28.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.27.0...winux/v3.28.0

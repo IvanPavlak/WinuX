@@ -32,6 +32,7 @@ Bootstrap is **idempotent** - safe to run multiple times:
 | **Login Items**           | `Set-LoginItems` adds the `LoginItems` apps that do not start at sign-in yet to the user's Run key, never removing one (step `LoginItems`, on by default; nothing while `LoginItems` is empty) |
 | **Environment Variables** | Re-applies (no-op if already set)              |
 | **Taskbar**               | Reconfigures pinned apps                       |
+| **Manual Apps**           | `Show-ManualApps` ends the run by naming the `ManualApps` apps that are not installed, each with its link (nothing while `ManualApps` is empty) |
 
 Steps whose configuration section is empty (the base default) no-op with a "not configured"
 warning - a run on the empty base changes nothing personal. Opt in per feature via

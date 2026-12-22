@@ -84,6 +84,7 @@ decisions behind them, and where the values go. Each module's `README.md` indexe
 | `RepositoryUpdate`                                 | `Update-Repositories`, `Resolve-RepositoryDefaultBranch` (the automatic update itself is the startup task `RepositoryUpdate`, see `Startup`) |
 | `Startup` (`Tasks`, `Conditions`, `FailureReport`) | `Get-StartupTaskDefinitions` (reads and validates `Tasks`), `Invoke-StartupTasks` (runs one trigger's tasks; `FailureReport`), `Invoke-StartupTask` (runs one task; `Conditions`), `Test-StartupCondition` (`Conditions`), `Set-StartupTasks` (the scheduled tasks behind `SignIn` / `Unlock` / `Wake`), `Register-StartupTaskPromptCheck` and `Invoke-StartupTaskPromptCheck` (once-a-day `TerminalOpen` tasks in a shell left open); their helpers read no key: `Test-StartupTaskDue`, `Start-StartupTaskShell`, `Wait-StartupTaskResult`, `New-StartupTaskShellCommand`; shape checked by `Test-ConfigurationSchema` |
 | `LoginItems`                                       | `Set-LoginItems` (adds the apps to the user's Run key; bootstrap step `LoginItems`) |
+| `ManualApps`                                       | `Show-ManualApps` (names the missing apps; called at the end of `Bootstrap`) |
 | `BrowserGroups`                                    | `Open-Browser`, `Test-BrowserGroupAlreadyOpen`, `Resolve-SwaggerBrowserGroup`, `Get-SwaggerCloseTitlePatterns`, `Repair-BrowserGroupTab` (group order, handed on by `Open-Browser`) |
 | `Universal.Browsers.<Name>.TabAware`, `Universal.Browsers.<Name>.NewTabArg` | `Open-Browser` (`TabAware` turns on the tab-aware check `Repair-BrowserGroupTab`, which reads `NewTabArg` and `Exe`), `Set-WorkspaceWindowLayout` (`TabAware`, handed to `Sync-BrowserLayoutTab`, which reads no key itself) |
 | `BrowserGroupMatching.TabAware` (`TabReadMilliseconds`, `NewTabLoadSeconds`, `RepositoryHosts`, `TitleHints`) | `Repair-BrowserGroupTab` (both timings), `Set-WorkspaceWindowLayout` (`TabReadMilliseconds` and `BrowserProcessNames`, handed to `Sync-BrowserLayoutTab`), `Find-BrowserTabForUrl` (`RepositoryHosts`, `TitleHints`, for `Get-BrowserTabRepairPlan`); `Get-BrowserTabRepairPlan`, `Get-BrowserTabAssignment` and the tab helpers `Get-BrowserTab`, `ConvertTo-BrowserTab`, `Select-BrowserTab`, `Move-BrowserTab` and `Send-KeyStroke` read no key |
@@ -229,7 +230,9 @@ Phase 8 (WSL & Symlinks):        Initialize-WSLEnvironment → SymbolicLinkMaker
                                    links VSCodeProfiles.Extensions first via Install-VSCodeLocalExtensions)
                                  → Configure-WSLSSH (WSL steps config-gated)
 Phase 9 (Finalize):              Lock taskbar (opt-in via BootstrapConfig.Steps.LockedStartLayout)
-                                 → Restart-Explorer → Restart-Machine
+                                 → Restart-Explorer → Show-PackageSummary
+                                 → Show-ManualApps (prints nothing while ManualApps is empty)
+                                 → Restart-Machine
 ```
 
 ---
