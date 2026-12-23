@@ -6,6 +6,13 @@ BeforeAll {
 
 	. "$FunctionsPath\GitBranchDeleteAndPrune.ps1"
 	. "$ModuleRoot\Helper\Functions\Resolve-Selection.ps1"
+	. "$ModuleRoot\Helper\Functions\Resolve-MenuAnswer.ps1"
+	. "$ModuleRoot\Helper\Functions\Get-MenuRow.ps1"
+	. "$ModuleRoot\Helper\Functions\Split-ConsoleText.ps1"
+	. "$ModuleRoot\Helper\Functions\Format-MenuView.ps1"
+
+	# The answers are typed: a real console must never be waited for
+	function Test-MenuKeyInput { $false }
 }
 
 Describe "GitBranchDeleteAndPrune" {

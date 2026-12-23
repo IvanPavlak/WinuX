@@ -149,6 +149,7 @@
 # → ListFunctionsColors             : List-Functions
 # → ShowFunctionDetailsColors       : Show-FunctionDetails
 # → LoadingSpinners, DefaultSpinner : Loading-Spinner
+# → MenuPageSize, MenuOpenLevels    : Resolve-Selection
 # → FunctionDiscrepancyExclusions   : List-Functions
 # → DefaultTranslateLanguages       : Invoke-GoogleTranslate
 # → Transcript                      : Get-VideoTranscript, Get-TranscriptSettings
@@ -3773,6 +3774,23 @@
 	#   AutoElevate = $true
 	# ==========================================================================
 	AutoElevate                   = $false
+
+	# ==========================================================================
+	# Menu Configuration
+	# ==========================================================================
+	# How many options a menu shows at a time. A longer list ends with "... N more" and scrolls
+	# with the arrow keys; a hidden option can still be typed. 0 shows every option.
+	# MenuOpenLevels is how many levels of a nested menu (Open-Browser) are open at the start: 1
+	# shows the top groups only, 0 every level. Right opens a group, Left closes it, Tab does all.
+	# Where a menu cannot be driven with keys the whole list is always shown.
+	# → Consumer: Resolve-Selection
+	#
+	# Example (Configuration.local.psd1):
+	#   MenuPageSize   = 0
+	#   MenuOpenLevels = 2
+	# ==========================================================================
+	MenuPageSize                  = 15
+	MenuOpenLevels                = 1
 
 	# ==========================================================================
 	# Window Module Configuration

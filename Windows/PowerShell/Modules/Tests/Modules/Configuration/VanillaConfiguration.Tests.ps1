@@ -325,6 +325,16 @@ Describe "Vanilla Configuration (empty-by-default contract)" {
 		}
 	}
 
+	Context "Menus" {
+		It "Should show 15 options at a time" {
+			$script:BaseConfig.MenuPageSize | Should -Be 15
+		}
+
+		It "Should open the top level of nested menus only" {
+			$script:BaseConfig.MenuOpenLevels | Should -Be 1
+		}
+	}
+
 	Context "Administrator elevation" {
 		# Relaunching elevated without the confirmation question is a per-fork opt-in.
 		It "Should ship AutoElevate disabled" {

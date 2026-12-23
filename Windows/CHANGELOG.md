@@ -8,6 +8,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.33.0] - 2026-12-23
+
+### Added
+
+- **Every menu can be driven with the arrow keys.** Up and Down move a highlight, Enter takes it, Space ticks several where a menu allows that, and Escape starts over. Typing a number or name works as before, and so does Enter on an untouched menu. Without a usable console `Resolve-Selection` asks for a typed answer.
+- **Groups of a nested menu open and close.** Right opens the highlighted group, Left closes it, and Tab opens or closes all of them; Escape goes back to the start. A closed group shows how many options it holds and how many are ticked. `MenuOpenLevels` in `Configuration.psd1` is how many levels are open at the start.
+- `MenuPageSize` in `Configuration.psd1`: how many options a menu shows at a time. `15` by default, `0` shows all of them.
+- Helper module: `Read-MenuSelection`, `Step-MenuState`, `Format-MenuView`, `Resolve-MenuAnswer`, `Get-MenuRow`, `Split-ConsoleText` and `Test-MenuKeyInput`, the parts of that menu.
+
+### Changed
+
+- A menu shows 15 options at a time and how many more there are; the list scrolls with the highlight. `MenuPageSize = 0` brings the whole list back, and without a usable console it is always shown.
+- A nested menu (`Open-Browser`, `Update-Repositories`) starts with its top groups only. `MenuOpenLevels = 0` shows every level as before.
+- A menu that takes one option asks again when the typed answer names several. It used to return them all.
+- An answer of only commas or spaces counts as an empty one: it takes the default, returns nothing where that is allowed, or asks again.
+
+### Fixed
+
+- An option with a space or comma in its name can be typed in a menu.
+- Picking a group and one of its own items in a menu no longer returns the item twice, which opened its pages twice in `Open-Browser`.
+
 ## [3.32.0] - 2026-12-23
 
 ### Added
@@ -2421,7 +2442,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.32.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.0...HEAD
+[3.33.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.32.0...winux/v3.33.0
 [3.32.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.31.0...winux/v3.32.0
 [3.31.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.30.0...winux/v3.31.0
 [3.30.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.29.0...winux/v3.30.0

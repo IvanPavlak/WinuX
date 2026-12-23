@@ -1,5 +1,5 @@
 {
-  "Version": "3.32.0",
+  "Version": "3.33.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -1524,6 +1524,31 @@
         }
       }
     },
+    "Format-MenuView": {
+      "Module": "Helper",
+      "Parameters": {
+        "Height": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Option": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "PageSize": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "State": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Width": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Format-OnefetchPanel": {
       "Module": "System",
       "Parameters": {
@@ -2170,6 +2195,19 @@
           "Aliases": []
         },
         "ErrorLog": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-MenuRow": {
+      "Module": "Helper",
+      "Parameters": {
+        "Depth": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Open": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -5088,6 +5126,43 @@
         }
       }
     },
+    "Read-MenuSelection": {
+      "Module": "Helper",
+      "Parameters": {
+        "DefaultRow": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Detached": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ForegroundColor": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Multiple": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Open": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Option": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "PageSize": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Prompt": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Read-ShellStartupTrace": {
       "Module": "System",
       "Parameters": {
@@ -5640,6 +5715,23 @@
       "Module": "Window",
       "Parameters": {
         "LayoutEntry": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Resolve-MenuAnswer": {
+      "Module": "Helper",
+      "Parameters": {
+        "LookupMap": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "OptionList": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Text": {
           "Mandatory": true,
           "Aliases": []
         }
@@ -7246,6 +7338,19 @@
         }
       }
     },
+    "Split-ConsoleText": {
+      "Module": "Helper",
+      "Parameters": {
+        "Text": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Width": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Start-Application": {
       "Module": "Application",
       "Parameters": {
@@ -7443,6 +7548,23 @@
         },
         "Selection": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Step-MenuState": {
+      "Module": "Helper",
+      "Parameters": {
+        "Key": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "PageSize": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "State": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -7929,6 +8051,10 @@
       }
     },
     "Test-ManifestCompleteness": {
+      "Module": "Helper",
+      "Parameters": {}
+    },
+    "Test-MenuKeyInput": {
       "Module": "Helper",
       "Parameters": {}
     },
@@ -9161,6 +9287,8 @@
     "MachinePathMappings.Default",
     "MachinePathMappings.Test",
     "ManualApps",
+    "MenuOpenLevels",
+    "MenuPageSize",
     "NerdFonts",
     "NpmRegistries",
     "Obsidian",

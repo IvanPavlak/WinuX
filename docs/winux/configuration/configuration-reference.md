@@ -1819,6 +1819,36 @@ The Windows UAC consent dialog still appears either way: it is raised by Windows
 AutoElevate = $true
 ```
 
+### Menu Page Size
+
+How many options a menu shows at a time. A longer list ends with ` ... N more` and scrolls with the arrow keys; a hidden option can still be typed by number or name.
+
+**Key:** `MenuPageSize` → a number (`15` out of the box); `0` shows every option
+
+**Consumer function:** `Resolve-Selection`, and through it every menu
+
+With `0` the whole list is printed. One taller than the window scrolls inside the window while the arrow keys are used. A value that is not a number, or is negative, counts as `15`. Where a menu cannot be driven with keys (redirected input or output, `-NonInteractive`) the whole list is always shown. Set it in `Configuration.local.psd1`:
+
+```powershell
+MenuPageSize = 0
+```
+
+---
+
+### Menu Open Levels
+
+How many levels of a nested menu are open at the start. A closed group shows how many options it holds (`+ [4] Server (28)`); Right opens it, Left closes it, and Tab opens or closes all of them.
+
+**Key:** `MenuOpenLevels` → a number (`1` out of the box: the top groups only); `2` also shows what is inside them, and so on; `0` shows every level
+
+**Consumer function:** `Resolve-Selection`, for the nested menus of `Open-Browser` and `Update-Repositories`
+
+An option inside a closed group can still be typed by number or name. `MenuPageSize` limits how many of the shown options are visible at a time. A value that is not a number, or is negative, counts as `1`. Where a menu cannot be driven with keys every level is always shown. Set it in `Configuration.local.psd1`:
+
+```powershell
+MenuOpenLevels = 2
+```
+
 ---
 
 ## Deprecated Keys

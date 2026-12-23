@@ -135,6 +135,8 @@ the [Configuration Reference](configuration-reference.md).
 | `ShowFunctionDetailsColors`     | Function detail colors         | `Show-FunctionDetails` |
 | `LoadingSpinners`               | Spinner animations             | `Loading-Spinner`      |
 | `DefaultSpinner`                | Default spinner style          | `Loading-Spinner`      |
+| `MenuPageSize`                  | Menu options shown at a time   | `Resolve-Selection`    |
+| `MenuOpenLevels`                | Levels open in a nested menu   | `Resolve-Selection`    |
 | `FunctionDiscrepancyExclusions` | Functions excluded from checks | `List-Functions`       |
 
 ### Window Management & FancyZones

@@ -179,11 +179,16 @@ Describe "The transcript of a run" -Tag 'Integration' {
 `$ErrorActionPreference = 'Continue'
 Import-Module '$($script:LoggingManifest)' -Force
 . '$(Join-Path $script:Modules 'Helper\Functions\Resolve-Selection.ps1')'
+. '$(Join-Path $script:Modules 'Helper\Functions\Resolve-MenuAnswer.ps1')'
+. '$(Join-Path $script:Modules 'Helper\Functions\Get-MenuRow.ps1')'
+. '$(Join-Path $script:Modules 'Helper\Functions\Split-ConsoleText.ps1')'
+. '$(Join-Path $script:Modules 'Helper\Functions\Format-MenuView.ps1')'
 . '$(Join-Path $script:Modules 'Helper\Functions\ProcessGroupRecursive.ps1')'
 . '$(Join-Path $script:Modules 'Helper\Functions\Loading-Spinner.ps1')'
 . '$(Join-Path $script:Modules 'Bootstrap\Functions\Invoke-PersonalStepCommand.ps1')'
 . '$((Get-ChildItem $script:Modules -Recurse -Filter Get-ConfigSetting.ps1 | Select-Object -First 1).FullName)'
 function Custom-ReadHost { '1' }
+function Test-MenuKeyInput { `$false }
 `$global:Configuration = @{ LoadingSpinners = @{ Dots = @{ Symbols = @('<frame>'); Delay = 50 } }; DefaultSpinner = 'Dots'; Logging = @{ FileLogging = @{ Enabled = `$false } } }
 Start-Transcript -Path '$log' | Out-Null
 Invoke-LoggedCommand { cmd /c 'echo program-line& echo program-error 1>&2' 2>&1 }

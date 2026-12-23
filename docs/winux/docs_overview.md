@@ -128,6 +128,7 @@ decisions behind them, and where the values go. Each module's `README.md` indexe
 | `KeyboardLayouts`, `KeyboardLayoutSets`, `DefaultKeyboardLayoutSet` | `Set-KeyboardLayouts` (via `Resolve-LanguageListPlan` and `Get-LanguageListDrift`); `DefaultKeyboardLayoutSet` also `Set-DisplayLanguage` (a warning) and `Copy-LanguageSettingsToSystem` (the drift check) |
 | `SystemLanguageSettings`                           | `Copy-LanguageSettingsToSystem` (the opt-in `SystemLanguageSettings` Bootstrap step) |
 | `AutoElevate`                                      | `Test-AdminPrivileges`                             |
+| `MenuPageSize`, `MenuOpenLevels`                   | `Resolve-Selection`                                |
 
 ---
 
