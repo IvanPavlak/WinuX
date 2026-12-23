@@ -141,7 +141,8 @@ logging always records every level regardless of console verbosity.
 
 A few call sites must keep raw `Write-Host` and are exempt from migration: the cold-start
 `Install-Bootstrap.ps1` (runs before modules exist), the carriage-return spinner animation in
-`Loading-Spinner`, and the chained `-NoNewline` menu rendering in `Resolve-Selection`. The
+`Loading-Spinner`, and the menu rendering in `Resolve-Selection` and `Read-MenuSelection` (whose
+repaints use `[Console]::Write`, to stay out of the transcript). The
 underlying color/format spec for those (and for the engine itself) is: Success/Error => `` `n=> `` in
 Green/Red, Warning => `` `n `` (leading space, no `=>`) in Yellow, Info/Step = White, Title = DarkCyan
 `[ ]`, Debug = DarkCyan `[Name]`.

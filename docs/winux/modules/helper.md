@@ -436,6 +436,14 @@ $proj = Find-Item -Pattern "*.csproj" -SelectFirst -ReturnFullObject
 
 **See also:** [Select-PublishApiProject](#select-publishapiproject)
 
+## [Format-MenuView](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Format-MenuView.ps1)
+
+- **Description:** Builds the screen rows of a menu's option list for [Read-MenuSelection](#read-menuselection), and writes nothing itself. At most `-PageSize` options (15) are shown, and a last row counts the hidden ones (`... 12 more`). While nothing is highlighted these are the first options as [Resolve-Selection](#resolve-selection) printed them. With a highlight every option takes one row, the highlighted one is inverted behind a `>`, a menu that takes several shows `[x]` or `[ ]` in front of each, and the list scrolls around the highlight. Options inside a closed group are left out; a closed group has a `+` and the number of options in it, an open one a `-`. Reads no configuration.
+- **Parameters:** -Option, -State, -Width, -Height, -PageSize
+- **Usage:** `Format-MenuView -Option $options -State $state -Width 80 -Height 20`
+
+**See also:** [Step-MenuState](#step-menustate), [Split-ConsoleText](#split-consoletext)
+
 ## [Format-PublishSummary](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Format-PublishSummary.ps1)
 
 - **Description:** Pure helper of [Publish-Project](#publish-project). Turns the per-profile result records of a run (`Profile`, `Api`, `Ui`, `Status`, `Package`) into aligned table rows indented by two spaces: one record per line, a header line of bracketed column names (`[Profile]`, `[Api]`, ...) first, each with `Text` (the padded row) and `Style` (`Title` for the header, `Success` for an `OK` profile, `Warning` for a `Partial` one, `Error` otherwise), ready for `Write-LogSegments`.
@@ -656,6 +664,12 @@ Get-Item @filtered
 Every module loader and every group of function files the profile dot-sources goes through it, one bundle per module and one per profile stage, so a skipped stage loads nothing. None of them calls it directly: they dot-source the shared loader script `Modules\Helper\Import-FunctionFiles.ps1` in one line each. A module\'s whole `.psm1` loader is `. (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath "Helper\Import-FunctionFiles.ps1") -Module $PSScriptRoot` (every file of its `Functions` folder, each exported), and a profile stage loads the few functions it needs with `. $ImportFunctionFiles -Bundle "ProfilePowerPlan" -From "System" -Function "Get-ChassisType", "Test-PowerPlan"`. It is a dot-sourced script, not a function, because what a function dot-sources is gone when it returns; its parameters carry names nothing else uses and are removed at the end, so it leaves no variable behind in the module or the session.
 
 **See also:** [Get-WinuXCachePath](#get-winuxcachepath)
+
+## [Get-MenuRow](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-MenuRow.ps1)
+
+- **Description:** Returns the 0-based positions of the menu options that are not inside a closed group. An option followed by deeper ones is a group, and what is below it shows only while the group and every group around it are open. Used by [Step-MenuState](#step-menustate), [Format-MenuView](#format-menuview) and [Read-MenuSelection](#read-menuselection). Reads no configuration.
+- **Parameters:** -Depth (the indent of every option), -Open (positions of the open groups; `$null` shows every option)
+- **Usage:** `Get-MenuRow -Depth 0, 1, 1, 0 -Open @()`
 
 ## [Get-NpmBuildScripts](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Get-NpmBuildScripts.ps1)
 
@@ -1397,6 +1411,16 @@ pp -Part Ui
 
 **See also:** [DotnetPublish](#dotnetpublish), [NpmRunBuild](#npmrunbuild), [Get-PublishProjectSettings](#get-publishprojectsettings), [Resolve-PublishProjectSteps](#resolve-publishprojectsteps), [PublishProject configuration](../configuration/configuration-reference.md#publish-project)
 
+## [Read-MenuSelection](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Read-MenuSelection.ps1)
+
+- **Description:** Internal helper of [Resolve-Selection](#resolve-selection): prompts below the printed menu and lets the answer be typed or picked with the arrow keys. Repaints the list, a hint line and the prompt in place until Enter, then leaves the list as it was printed with the answer behind the prompt. Repaints bypass the session transcript, so the log holds the menu and its answer once. Returns `Rows` (0-based positions picked with the keys) and `Text` (what was typed). Call it only when [Test-MenuKeyInput](#test-menukeyinput) returns `$true`. Reads no configuration.
+- **Parameters:** -Option, -Prompt, -ForegroundColor, -DefaultRow, -Open, -Multiple, -PageSize, -Detached
+- **Usage:** `Read-MenuSelection -Option $displayItems -Prompt "Select one: " -Multiple`
+
+The wait for a key is polled, so Ctrl+C stops it at once. When the window is moved or resized the menu is repainted in place as soon as the size settles. After an error message the printed list can no longer be repainted; `-Detached` makes the next arrow key draw a copy above the prompt, which is removed again. If the window becomes shorter than the menu, the rows that scrolled out at the top stay in the scrollback.
+
+**See also:** [Step-MenuState](#step-menustate), [Format-MenuView](#format-menuview)
+
 ## [Refresh-BrowserTabs](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Refresh-BrowserTabs.ps1)
 
 - **Description:** Hard-refreshes (Ctrl+Shift+R) every tab of every open Firefox, Chrome, Edge, and Brave window exactly once. Reads the real browser tab strip through UI Automation ([Get-BrowserTab](window.md#get-browsertab)) and activates each tab directly ([Select-BrowserTab](window.md#select-browsertab)) before sending the refresh, so page-content `role="tab"` widgets no longer inflate the count and no tab is refreshed twice; every keystroke goes through [Send-KeyStroke](window.md#send-keystroke); falls back to a Ctrl+Tab cycle bounded by the accurate tab count, then to refreshing only the active tab, when selection is unavailable. Verifies foreground focus per window first and skips any window it cannot focus, then sends every key with the window's handle, so the window is confirmed in front - and brought back when another app took the foreground - before each key (selecting a tab neither needs nor keeps focus); when the window cannot be brought back, it stops on that window, sends it no further key and names it in a warning at the end. Restores each window's originally-active tab afterwards (falling back to the first tab when it cannot be determined or re-selected). Called by `Set-SystemTheme` to apply theme changes instantly without a manual refresh, as its opt-in `RefreshBrowserTabs` step (off by default - enable it via `SystemTheme.Steps.RefreshBrowserTabs` or `-Include RefreshBrowserTabs`).
@@ -1520,6 +1544,14 @@ foreach ($tab in $tabs) {
 
 **See also:** [Get-TargetTerminalWindow](#get-targetterminalwindow), [Close-WindowsTerminalTab](#close-windowsterminaltab), [Close-Workspace](workflow.md#close-workspace)
 
+## [Resolve-MenuAnswer](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-MenuAnswer.ps1)
+
+- **Description:** Finds the menu options a typed answer names, for [Resolve-Selection](#resolve-selection). An answer is a number or a name, or several separated by spaces or commas; one that holds a separator is first tried whole, so an option with a space in its name can be typed. Names match in any case and each option is returned once, in the order it was named. Returns `Picked` and `Invalid`. Reads no configuration.
+- **Parameters:** -Text, -OptionList, -LookupMap
+- **Usage:** `(Resolve-MenuAnswer -Text "1, gamma" -OptionList @("Alpha", "Beta", "Gamma")).Picked`
+
+`-LookupMap` is the lookup [ProcessGroupRecursive](#processgrouprecursive) builds for a hierarchical menu; the matching entries are returned instead of strings.
+
 ## [Resolve-NpmInstallCommand](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-NpmInstallCommand.ps1)
 
 - **Description:** Pure helper of [Publish-Project](#publish-project). Returns the `UiInstall` command unchanged, except that `npm ci` becomes `npm install` when the UI folder has neither a `package-lock.json` nor an `npm-shrinkwrap.json`, since `npm ci` refuses to run without a lockfile.
@@ -1620,9 +1652,23 @@ Resolve-RunProjectSteps -Skip Docker
 
 ## [Resolve-Selection](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-Selection.ps1)
 
-- **Description:** The canonical interactive menu selector used throughout the system. Presents a numbered menu and returns the selected option(s) by number or name. Supports a flat mode (simple Yes/No or custom option list) and a hierarchical mode (when `-GroupsConfig` is provided) that navigates nested groups - each item is selectable by its dot-notation index path (`1.2`) or by its own group/item name - with automatic expansion of parent groups, and returns the matching lookup entries (`GroupName`, `SubgroupName`, `PathNames`, `Path`, `StructureType`, ...) rather than strings. Invalid items in `-InputObject` are reported and the valid ones returned, in both modes. Honors a default option via `-DefaultOptionIndex` so pressing Enter with no input selects it, and doubles as a destructive-action safeguard via `-ConfirmationMessage`.
+- **Description:** The canonical interactive menu selector used throughout the system. Presents a numbered menu and returns the selected option(s), picked with the arrow keys or typed by number or name. Supports a flat mode (simple Yes/No or custom option list) and a hierarchical mode (when `-GroupsConfig` is provided) that navigates nested groups - each item is selectable by its dot-notation index path (`1.2`) or by its own group/item name - with automatic expansion of parent groups, and returns the matching lookup entries (`GroupName`, `SubgroupName`, `PathNames`, `Path`, `StructureType`, ...) rather than strings. Invalid items in `-InputObject` are reported and the valid ones returned, in both modes. Honors a default option via `-DefaultOptionIndex` so pressing Enter with no input selects it, and doubles as a destructive-action safeguard via `-ConfirmationMessage`.
 - **Parameters:** -OptionList, -InputObject, -MenuTitle, -HideMenuTitle, -HideSelection, -PromptMessage, -HidePromptMessage, -AllowEmptyPromptResponse, -AllowMultipleSelections, -DefaultOptionIndex, -ConfirmationMessage, -GroupsConfig
 - **Usage:** `Resolve-Selection`, `Resolve-Selection -OptionList @("Alpha", "Beta", "Gamma")`, `Resolve-Selection -OptionList @("English", "Espanol", "Francais") -PromptMessage "Select a language"`, `Resolve-Selection -OptionList @("Alpha", "Beta", "Gamma") -DefaultOptionIndex 1`, `Resolve-Selection -GroupsConfig $Configuration.BrowserGroups -AllowMultipleSelections`, `Resolve-Selection -ConfirmationMessage "Are you sure?"`
+
+| Key                               | Effect                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Up, Down                          | Move the highlight, wrapping around. Home, End, PageUp and PageDown jump.                                     |
+| Space                             | With `-AllowMultipleSelections`: tick or untick the highlighted option.                                       |
+| Right, Left                       | Nested menus: open the highlighted group; close it, or go to the group around the highlighted option.         |
+| Tab                               | Nested menus: open every group, or close them all when none is closed.                                       |
+| Enter                             | Take the ticked options, otherwise the highlighted one, otherwise what is typed.                             |
+| Any other character               | Type a number or name. This clears the highlight and the ticks; an arrow key clears the typed text.          |
+| Escape                            | Start over, with the groups open or closed as at the start. It does not cancel; Ctrl+C does.                 |
+
+The highlight starts on the default option when there is one. Otherwise there is none until the first arrow key, so Enter on an untouched menu keeps the meaning its prompt gives it. `MenuPageSize` in `Configuration.psd1` is the number of options shown at a time (`15`; `0` shows all), with the number of hidden ones below; the list scrolls with the highlight, and a hidden option can also be typed. A nested menu starts with its top groups only; `MenuOpenLevels` is the number of levels open at the start (`1`; `0` shows all). A closed group shows how many options it holds, and how many of them are ticked: `+ [4] Server (28, 2 ticked)`. The keys need a console ([Test-MenuKeyInput](#test-menukeyinput)); elsewhere the whole list is shown and the answer is typed, as it is with `-HideSelection`.
+
+A typed answer that names several options is asked again unless `-AllowMultipleSelections` is set. When picks from a hierarchical menu overlap (a group and one of its items), each entry is returned once.
 
 Used by `Open-Browser`, `Open-Project`, `Set-Locale`, `Set-DisplayLanguage`, `Configure-NerdFont`, and others as the shared selection primitive. In flat mode it accepts a number (1-based) or the literal option text. In hierarchical mode (`-GroupsConfig`), parent groups expand to their direct children automatically, and `-AllowMultipleSelections` permits space/comma-separated picks. Pre-selected values can be passed via `-InputObject` (or the pipeline) to skip the interactive prompt entirely. An invalid hierarchical pre-selection reports the offending value(s) (naming the caller) and returns `$null` rather than executing a bare `break`, which would propagate out of the function into the nearest loop in the caller (e.g. `Open-Workspace`'s action loop) and silently abort every remaining action - callers already handle `$null`.
 
@@ -1638,13 +1684,13 @@ Used by `Open-Browser`, `Open-Project`, `Set-Locale`, `Set-DisplayLanguage`, `Co
 | `-PromptMessage`            | `string`   | Custom prompt text shown before the menu; a generic prompt is used when omitted.                       |
 | `-HidePromptMessage`        | `switch`   | Suppresses the prompt message.                                                                         |
 | `-AllowEmptyPromptResponse` | `switch`   | Returns `$null` on empty input instead of re-prompting (when no default is set).                       |
-| `-AllowMultipleSelections`  | `switch`   | Accepts space/comma-separated numbers or names to select multiple items.                               |
+| `-AllowMultipleSelections`  | `switch`   | Several items can be ticked with Space, or typed as space/comma-separated numbers or names.            |
 | `-DefaultOptionIndex`       | `int`      | 1-based index of the option returned when the user presses Enter (`0` = no default).                   |
 | `-ConfirmationMessage`      | `string`   | Destructive-action safeguard: shows the message as a red prompt and defaults Enter to "No".            |
 | `-GroupsConfig`             | `object`   | Hierarchical group definitions (hashtable). Enables nested menu navigation and expansion.              |
 
 ```powershell
-# Basic flat menu - user must type a selection
+# Basic flat menu - the user has to choose
 Resolve-Selection -OptionList @("Alpha", "Beta", "Gamma")
 
 # With a default - pressing Enter selects "Alpha"
@@ -1824,6 +1870,24 @@ Show-FunctionDetails -FunctionName "Open-Browser" -FunctionInfo $info
 - **Parameters:** -ImagePath
 - **Usage:** `Show-Image -ImagePath "C:\Wallpapers\Mountain.jpg"`, `Show-Image .\Image.png`
 
+## [Split-ConsoleText](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Split-ConsoleText.ps1)
+
+- **Description:** Splits text into the rows it takes up on a console of a given width, wrapping at the last cell as a terminal does. Double-width characters count as two cells, a tab runs to the next multiple of eight, a line break starts a new row and color sequences are dropped. The number of rows is the height of the text on screen. Reads no configuration.
+- **Parameters:** -Text, -Width
+- **Usage:** `@(Split-ConsoleText -Text $prompt -Width ([Console]::WindowWidth)).Count`
+
+**See also:** [Format-MenuView](#format-menuview), [Read-MenuSelection](#read-menuselection)
+
+## [Step-MenuState](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Step-MenuState.ps1)
+
+- **Description:** Applies one key press to the state of a menu and returns the new state, without any console access. Holds the rules of a menu driven by keys, listed under [Resolve-Selection](#resolve-selection). At most one of typed text and highlight is ever set, so what Enter returns is what is shown. Reads no configuration.
+- **Parameters:** -State, -Key, -PageSize
+- **Usage:** `$state = Step-MenuState -State $state -Key ([Console]::ReadKey($true)) -PageSize 10`
+
+The state holds `Count`, `Multiple`, `Default` and `Highlight` (0-based, `-1` for none), `Ticked`, `Text` and `Done`; for a menu with groups also `Depth` (the indent of every option) and `Open` and `StartOpen` (positions of the groups open now and at the start).
+
+**See also:** [Read-MenuSelection](#read-menuselection), [Format-MenuView](#format-menuview)
+
 ## [Test-AdminPrivileges](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Test-AdminPrivileges.ps1)
 
 - **Description:** Verifies or requests Administrator privileges. With `-CheckOnly` it simply returns a boolean indicating whether the current session is elevated. Without `-CheckOnly`, when not running as admin it warns the user, prompts to open an Administrator PowerShell, and reruns the triggering command (from the current directory) in that elevated shell. With `-AutoElevate`, or `AutoElevate = $true` in `Configuration.local.psd1`, the prompt is skipped and the relaunch happens straight away; the Windows UAC consent dialog still appears. Inside a startup task nobody is there to answer, so it never asks: while [Invoke-StartupTask](workflow.md#invoke-startuptask) runs a task's command, a non-elevated call stops with an error that says the task needs Administrator privileges and names the task's `Elevation` option (`Relaunch`, `Prompt` or `Silent`) - unless the task has `Elevation = "Relaunch"`, in which case it relaunches without the confirmation question, and what it reruns in the Administrator shell is the task itself, not the line that called it.
@@ -1892,6 +1956,13 @@ Used by [Confirm-ExternalTool](application.md#confirm-externaltool), which insta
 - **Description:** Startup integrity check that warns about function files not exported by their module manifest. For every module under the WinuX Modules root that ships a matching `<Name>.psd1` manifest and a `Functions/` directory, it compares the `.ps1` files on disk against the manifest's `FunctionsToExport` and warns about any function present on disk but missing from its module manifest (i.e. a function that "isn't in its corresponding module" manifest). The fork-owned Custom area (`Modules/Custom`) is checked the same way - its mirror-payload functions must appear in `Custom.psd1`, and a whole fork module is checked against its own manifest. It is the runtime counterpart of the "Manifest Completeness" Pester test, resolving the Modules root from `MachineSpecificPaths.Projects.Self.Modules` (a missing root logs an error and returns). Prints a single `Write-LogSuccess` line naming the number of checked manifests when every function is exported, or a single warning listing each unexported function as `<Module>\<Function>` (`Custom\<Module>\<Function>` for the Custom area) otherwise.
 - **Parameters:** (none)
 - **Usage:** `Test-ManifestCompleteness`
+
+## [Test-MenuKeyInput](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Test-MenuKeyInput.ps1)
+
+- **Description:** Tells whether a menu can be driven with single key presses in this session. Returns `$true` when input and output are not redirected, the process was not started with `-NonInteractive`, the host understands virtual terminal sequences and the window is at least 20 columns by 8 rows. [Resolve-Selection](#resolve-selection) prompts for a typed answer on `$false`. Reads no configuration.
+- **Usage:** `if (Test-MenuKeyInput) { "Up and Down work here" }`
+
+**See also:** [Test-InteractiveSession](#test-interactivesession)
 
 ## [Test-NpmDependenciesCurrent](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Test-NpmDependenciesCurrent.ps1)
 

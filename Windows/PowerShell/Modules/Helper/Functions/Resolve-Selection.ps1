@@ -5,9 +5,15 @@ function Resolve-Selection {
 
 	.DESCRIPTION
 		The canonical menu selection function used throughout the system. Displays a numbered menu and returns the
-		selected option(s). Supports two modes:
+		selected option(s). An option is picked with Up/Down and Enter, or by typing its number or name; a menu
+		that takes several ticks them with Space. Escape starts over. MenuPageSize in the configuration is the
+		number of options shown at a time (15; 0 shows all), and the list scrolls to the rest. Right opens
+		a group, Left closes it and Tab does all of them; MenuOpenLevels is the number of levels shown at the
+		start (1; 0 shows all). Where keys cannot be read one at a time (Test-MenuKeyInput) the whole list is
+		shown and the answer is typed.
+		Supports two modes:
 
-		1. FLAT MODE: Simple Yes/No or custom option list. User selects by number or text.
+		1. FLAT MODE: Simple Yes/No or custom option list.
 		2. HIERARCHICAL MODE: When `-GroupsConfig` is provided, navigates nested groups (e.g., browser URL groups).
 		   Each item is selectable by its dot-notation index path ("1.2") or by its own group/item name
 		   ("Backend"); a parent group whose children are nested groups expands to them automatically.
@@ -42,10 +48,12 @@ function Resolve-Selection {
 		When true, pressing Enter with no input returns `$null` instead of re-prompting.
 
 	.PARAMETER AllowMultipleSelections
-		When true, allows comma-separated numbers or names to select multiple items.
+		When true, several items can be ticked with Space, or typed as space- or comma-separated
+		numbers or names. Without it, an answer that names more than one is asked again.
 
 	.PARAMETER DefaultOptionIndex
-		1-based index of the default option (returned if user presses Enter with no input); 0 = no default.
+		1-based index of the default option (highlighted at the start, and returned if user presses Enter
+		with no input); 0 = no default.
 
 	.PARAMETER ConfirmationMessage
 		Turns the menu into a safeguard for destructive actions: the message is shown as the
@@ -218,22 +226,41 @@ function Resolve-Selection {
 		Write-Host ""
 	}
 
-	if (-not $HideSelection) {
-		# One write per line: the transcript puts every Write-Host on a line of its own.
-		$numberColor = $PSStyle.Foreground.FromConsoleColor([ConsoleColor]::Green)
-		$lineColor = $PSStyle.Foreground.FromConsoleColor([ConsoleColor]::DarkCyan)
-		if ($useHierarchical) {
-			foreach ($item in $displayItems) {
-				$indent = "  " * $item.Depth
+	$useKeys = -not $HideSelection -and (Test-MenuKeyInput)
 
-				Write-Host -ForegroundColor DarkCyan " $indent[$numberColor$($item.IndexPath)$lineColor] $($item.Text)"
+	if (-not $HideSelection) {
+		$menuOptions = @(if ($useHierarchical) {
+				$displayItems
 			}
+			else {
+				for ($i = 0; $i -lt $OptionList.Count; $i++) {
+					[PSCustomObject]@{ IndexPath = "$($i + 1)"; Text = $OptionList[$i]; Depth = 0 }
+				}
+			})
+
+		# The keys scroll to the rest; without them the whole list has to be readable
+		$pageSize = [int]::MaxValue
+		if ($useKeys) {
+			$configuredSize = (Get-ConfigSetting -Path 'MenuPageSize' -Default 15) -as [int]
+			if ($null -eq $configuredSize -or $configuredSize -lt 0) { $configuredSize = 15 }
+			if ($configuredSize -gt 0) { $pageSize = $configuredSize }
 		}
-		else {
-			for ($i = 0; $i -lt $OptionList.Count; $i++) {
-				Write-Host -ForegroundColor DarkCyan " [$numberColor$($i + 1)$lineColor] $($OptionList[$i])"
-			}
+
+		# Groups open and close with the keys, so without them all are open
+		$openGroups = $null
+		if ($useKeys) {
+			$openLevels = (Get-ConfigSetting -Path 'MenuOpenLevels' -Default 1) -as [int]
+			if ($null -eq $openLevels -or $openLevels -lt 0) { $openLevels = 1 }
+			$openGroups = @(for ($i = 0; $i -lt $menuOptions.Count - 1; $i++) {
+					$depth = $menuOptions[$i].Depth
+					if ($menuOptions[$i + 1].Depth -gt $depth -and ($openLevels -eq 0 -or $depth -lt $openLevels - 1)) { $i }
+				})
 		}
+
+		# One write per line: the transcript puts every Write-Host on a line of its own.
+		$printedState = [PSCustomObject]@{ Highlight = -1; Ticked = @(); Multiple = $false; Open = $openGroups }
+		Format-MenuView -Option $menuOptions -State $printedState -Width ([int]::MaxValue) -Height ([int]::MaxValue) -PageSize $pageSize |
+			ForEach-Object { Write-Host $_ }
 	}
 
 	# A confirmation prompt must never confirm on muscle memory: pressing Enter
@@ -264,84 +291,99 @@ function Resolve-Selection {
 
 	$promptColor = if ($ConfirmationMessage) { "Red" } else { "White" }
 
+	$promptSuffix = if ($HideSelection) { "" } elseif ($AllowMultipleSelections) { " (space/comma-separated): " } else { ": " }
+	$defaultHint = if ($hasDefault) { " (default: $defaultLabel)" } else { "" }
+	$displayPrompt = if ($HidePromptMessage) { $promptSuffix } else { "$PromptMessage$defaultHint$promptSuffix" }
+
+	if ($useKeys) {
+		$menuParams = @{
+			Option          = $menuOptions
+			Prompt          = $displayPrompt
+			ForegroundColor = $promptColor
+			DefaultRow      = if ($hasDefault -and -not $useHierarchical) { $DefaultOptionIndex - 1 } else { -1 }
+			Multiple        = $AllowMultipleSelections
+			Open            = $openGroups
+			PageSize        = $pageSize
+			Detached        = $false
+		}
+	}
+
 	do {
-		if ($HideSelection) {
-			$promptSuffix = ""
-			$promptPrefix = "`n"
+		$pickedRows = @()
+		if ($useKeys) {
+			$answer = Read-MenuSelection @menuParams
+			$pickedRows = @($answer.Rows)
+			$userInput = $answer.Text
+			# Whatever is asked again stands below an error message, away from the list
+			$menuParams.Detached = $true
 		}
 		else {
-			$promptSuffix = if ($AllowMultipleSelections) { " (space/comma-separated): " } else { ": " }
-			$promptPrefix = "`n"
+			$userInput = Custom-ReadHost "`n$displayPrompt" -ForegroundColor $promptColor -AddNewLine:$false
 		}
 
-		$defaultHint = if ($hasDefault) { " (default: $defaultLabel)" } else { "" }
-		$displayPrompt = if ($HidePromptMessage) { "$promptPrefix$promptSuffix" } else { "$promptPrefix$($PromptMessage)$defaultHint$promptSuffix" }
-		$userInput = Custom-ReadHost $displayPrompt -ForegroundColor $promptColor -AddNewLine:$false
-		if ([string]::IsNullOrWhiteSpace($userInput)) {
-			if ($hasDefault) {
-				return $defaultLabel
-			}
-			if ($AllowEmptyPromptResponse) {
-				return $null
-			}
-			Write-Host -ForegroundColor Red "`n=> Empty input is not allowed. Make a selection!"
-			continue
-		}
-		$currentInputs = $userInput -split '[\s,]+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
-
-		if ($useHierarchical) {
-			$resolved = @()
-			$errorMessages = @()
-
-			foreach ($item in $currentInputs) {
-				if ($lookupMap.ContainsKey($item)) {
-					$resolved += $lookupMap[$item]
-				}
-				else {
-					$errorMessages += "`n=> Invalid selection => [$item]"
-				}
-			}
-
-			if ($errorMessages.Count -gt 0) {
-				$errorMessages | ForEach-Object { Write-Host -ForegroundColor Red $_ }
-				Write-Host -ForegroundColor DarkCyan "`n  Please try again!"
-			}
-			else {
-				$expanded = @()
-				foreach ($item in $resolved) {
-					if ($item.StructureType -eq "NestedHashtables" -and $item.DirectChildren.Count -gt 0) {
-						foreach ($childPath in $item.DirectChildren) {
-							$expanded += $lookupMap[$childPath]
-						}
-					}
-					else {
-						$expanded += $item
-					}
-				}
-				return $expanded
-			}
+		if ($pickedRows.Count -gt 0) {
+			# By index path: a name that occurs in two groups leads to the last one only
+			$picked = @(foreach ($row in $pickedRows) {
+					if ($useHierarchical) { $lookupMap[$displayItems[$row].IndexPath] } else { $OptionList[$row] }
+				})
 		}
 		else {
-			$resolved = @()
-			$errorMessages = @()
-			foreach ($item in $currentInputs) {
-				if ($item -match '^\d+$' -and [int]$item -ge 1 -and [int]$item -le $OptionList.Count) {
-					$resolved += $OptionList[[int]$item - 1]
+			# Separators alone answer nothing either
+			if ($userInput -match '^[\s,]*$') {
+				if ($hasDefault) {
+					return $defaultLabel
 				}
-				elseif ($OptionList -icontains $item) {
-					$resolved += $OptionList | Where-Object { $_ -eq $item }
+				if ($AllowEmptyPromptResponse) {
+					return $null
 				}
-				else {
-					$errorMessages += "`n=> Invalid selection => [$item]"
-				}
+				Write-Host -ForegroundColor Red "`n=> Empty input is not allowed. Make a selection!"
+				continue
 			}
-			if ($errorMessages.Count -gt 0) {
-				$errorMessages | ForEach-Object { Write-Host -ForegroundColor Red $_ }
-				Write-Host -ForegroundColor DarkCyan "`n  Try again!"
+
+			$typed = if ($useHierarchical) {
+				Resolve-MenuAnswer -Text $userInput -LookupMap $lookupMap
 			}
 			else {
-				return $resolved | Select-Object -Unique
+				Resolve-MenuAnswer -Text $userInput -OptionList $OptionList
 			}
+
+			if ($typed.Invalid.Count -gt 0) {
+				$typed.Invalid | ForEach-Object { Write-Host -ForegroundColor Red "`n=> Invalid selection => [$_]" }
+				Write-Host -ForegroundColor DarkCyan "`n  $(if ($useHierarchical) { 'Please try again!' } else { 'Try again!' })"
+				continue
+			}
+
+			$picked = @($typed.Picked)
+			if (-not $AllowMultipleSelections -and $picked.Count -gt 1) {
+				Write-Host -ForegroundColor Red "`n=> Only one selection is allowed!"
+				continue
+			}
+		}
+
+		if (-not $useHierarchical) {
+			return $picked | Select-Object -Unique
+		}
+
+		$expanded = @(foreach ($item in $picked) {
+				if ($item.StructureType -eq "NestedHashtables" -and $item.DirectChildren.Count -gt 0) {
+					foreach ($childPath in $item.DirectChildren) {
+						$lookupMap[$childPath]
+					}
+				}
+				else {
+					$item
+				}
+			})
+
+		# A returned parent stands for everything below it, so an entry under another one, or
+		# returned before, would be opened twice
+		$paths = @($expanded.Path)
+		$returned = @{}
+		return $expanded | Where-Object {
+			$path = $_.Path
+			$isCovered = $returned.ContainsKey($path) -or @($paths | Where-Object { $path.StartsWith("$_.") }).Count -gt 0
+			$returned[$path] = $true
+			-not $isCovered
 		}
 	} while ($true)
 }
