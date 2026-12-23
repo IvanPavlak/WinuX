@@ -29,6 +29,9 @@ Every step is individually toggleable via `BootstrapConfig.Steps` (or per invoca
 │                      BOOTSTRAP -WithInitialSetup                            │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                             │
+│  QUESTIONS FIRST: Request-BootstrapAnswers                                  │
+│  └─→ Asks everything the enabled steps need, the rest runs on its own       │
+│                                                                             │
 │  PHASE 1: INITIAL SETUP (only with -WithInitialSetup flag)                  │
 │  ├─→ Rename-Machine                                                         │
 │  │   └─ No-op on a first run: Initialize-Configuration mapped the hostname  │
@@ -120,7 +123,7 @@ Every step is individually toggleable via `BootstrapConfig.Steps` (or per invoca
 │  ├─→ Show-PackageSummary                                                    │
 │  ├─→ Show-ManualApps                                                        │
 │  │   └─ Names the missing ManualApps apps with their links (none by default)│
-│  └─→ Restart-Machine (prompt user)                                          │
+│  └─→ Restart-Machine (asked at the start)                                   │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -304,7 +307,7 @@ Even with the step on, `Configure-WSL`, `Initialize-WSLEnvironment`, and `Config
 no-op until `DefaultWSLDistribution` is set (the base ships it empty - opt in via
 `Configuration.local.psd1`, e.g. `"Ubuntu"`), and `SymbolicLinkMaker` skips WSL symlinks whenever
 no distribution is present. Setting `DefaultWSLUsername` alongside it makes the first-install
-account setup non-interactive (only the sudo password is prompted).
+account setup non-interactive (only the sudo password is asked, at the start of the run).
 
 ```powershell
 # Check WSL status

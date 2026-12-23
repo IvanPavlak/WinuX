@@ -22,6 +22,10 @@ function Start-MicrosoftActivationScripts {
 	.PARAMETER Override
 		Forces the activation script to run even if Windows appears to already be activated.
 
+	.PARAMETER AskOnly
+		Asks the question when a run would ask it and returns the answer as a hashtable of
+		parameters for the real run. Runs nothing. Used by Request-BootstrapAnswers.
+
 	.EXAMPLE
 		Start-MicrosoftActivationScripts
 		Checks activation status and asks whether to run MAS unless Windows is activated and Office installed.
@@ -40,10 +44,13 @@ function Start-MicrosoftActivationScripts {
 		[string[]]$Selection,
 
 		[Parameter()]
-		[switch]$Override
+		[switch]$Override,
+
+		[Parameter()]
+		[switch]$AskOnly
 	)
 
-	Write-LogTitle "Microsoft-Activation-Scripts"
+	if (-not $AskOnly) { Write-LogTitle "Microsoft-Activation-Scripts" }
 
 	try {
 		if (-not $Override) {
@@ -52,7 +59,7 @@ function Start-MicrosoftActivationScripts {
 
 			if ($slmgrOutput -match "permanently activated|activated until") {
 				$windowsActivated = $true
-				Write-LogWarning "Windows is already activated!"
+				if (-not $AskOnly) { Write-LogWarning "Windows is already activated!" }
 			}
 
 			$officeInstalled = $false
@@ -62,7 +69,7 @@ function Start-MicrosoftActivationScripts {
 				if ($officeProduct) {
 					$officeInstalled = $true
 					$officeVersion = ($officeProduct -replace "Excel\.Application\.", "") + ".0"
-					Write-LogWarning "Office version [$officeVersion] is already installed!" -NoLeadingNewline
+					if (-not $AskOnly) { Write-LogWarning "Office version [$officeVersion] is already installed!" -NoLeadingNewline }
 				}
 			}
 
@@ -79,6 +86,8 @@ function Start-MicrosoftActivationScripts {
 		}
 
 		$resolvedSelection = Resolve-Selection @resolveParams
+
+		if ($AskOnly) { return @{ Selection = $resolvedSelection ?? "No" } }
 
 		if ($null -eq $resolvedSelection -or $resolvedSelection -eq "No") {
 			Write-LogWarning "Windows Activation skipped!"

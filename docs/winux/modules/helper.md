@@ -2028,10 +2028,11 @@ Test-WSLDistributionInstalled
 
 ## [Update-SessionPath](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Update-SessionPath.ps1)
 
-- **Description:** Adds the PATH entries the registry holds and the running session lacks. A program installed while a shell is open is not found by that shell: the installer writes its folder to the Machine or User PATH in the registry, and the session keeps the PATH it started with. This reads both registry values and appends every entry the session does not have yet, Machine entries first, so the program is found without opening a new terminal. Nothing is removed or reordered: an entry the session added for itself (an activated environment, a folder the profile prepended) stays where it is. Entries compare case-insensitively and without a trailing backslash; empty entries are dropped. Returns the entries that were added as a `[string[]]`, empty when the session already had every one. Reads no configuration.
-- **Usage:** `Update-SessionPath`
+- **Description:** Adds the PATH entries the registry holds and the running session lacks. A program installed while a shell is open is not found by that shell: the installer writes its folder to the Machine or User PATH in the registry, and the session keeps the PATH it started with. This reads both registry values and appends every entry the session does not have yet, Machine entries first, so the program is found without opening a new terminal. Nothing is removed or reordered: an entry the session added for itself (an activated environment, a folder the profile prepended) stays where it is. Entries compare case-insensitively and without a trailing backslash; empty entries are dropped. With `-RegistryOrder` the session gets the PATH a new terminal would have, the Machine entries and then the User entries, followed by the entries only this session has: an appended folder comes last, so an older copy of a program in a folder the session already had would still be the one that runs. The registry is never written. Returns the entries that were added as a `[string[]]`, empty when the session already had every one. Reads no configuration.
+- **Parameters:** -RegistryOrder
+- **Usage:** `Update-SessionPath`, `Update-SessionPath -RegistryOrder`
 
-Used by [Confirm-ExternalTool](application.md#confirm-externaltool) after an install.
+Used by [Confirm-ExternalTool](application.md#confirm-externaltool) after an install, and with `-RegistryOrder` by [Bootstrap](bootstrap.md#bootstrap) after its package and personal steps.
 
 **See also:** [Confirm-ExternalTool](application.md#confirm-externaltool)
 

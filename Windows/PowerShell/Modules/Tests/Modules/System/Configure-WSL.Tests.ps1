@@ -99,4 +99,44 @@ Describe "Configure-WSL" {
 		Should -Invoke SymbolicLinkMaker -Times 0
 		Should -Invoke Configure-WSLSSH -Times 0
 	}
+
+	It "sets the given password without the terminal prompt, and falls back to it when that fails" {
+		$global:Configuration.DefaultWSLUsername = "alice"
+		$script:setExitCode = 0
+		Mock wsl { $global:LASTEXITCODE = $script:setExitCode } -ParameterFilter { "$args" -match 'chpasswd' }
+		$password = [System.Net.NetworkCredential]::new('', 'test-password').SecurePassword
+
+		$script:installed = $false
+		Configure-WSL -UserPassword $password
+		Should -Invoke wsl -ParameterFilter { "$args" -match 'chpasswd' -and "$args" -notmatch 'test-password' } -Times 1 -Exactly
+		Should -Invoke wsl -ParameterFilter { $args -contains 'passwd' } -Times 0
+
+		$script:installed = $false
+		$script:setExitCode = 1
+		Configure-WSL -UserPassword $password
+		Should -Invoke wsl -ParameterFilter { $args -contains 'passwd' } -Times 1 -Exactly
+	}
+
+	It "asks for the password with -AskOnly until both entries match, and installs nothing" {
+		$script:installed = $false
+		$global:Configuration.DefaultWSLUsername = "alice"
+		$script:entries = [System.Collections.Generic.Queue[string]]::new([string[]]@("one", "two", "same", "same"))
+		Mock Custom-ReadHost { [System.Net.NetworkCredential]::new('', $script:entries.Dequeue()).SecurePassword }
+
+		$answer = Configure-WSL -AskOnly
+
+		[System.Net.NetworkCredential]::new('', $answer.UserPassword).Password | Should -Be "same"
+		Should -Invoke wsl -Times 0
+	}
+
+	It "asks nothing with -AskOnly when the distribution is installed or no username is set" {
+		Mock Custom-ReadHost { throw "asked" }
+
+		$global:Configuration.DefaultWSLUsername = "alice"
+		Configure-WSL -AskOnly | Should -BeNullOrEmpty
+
+		$script:installed = $false
+		$global:Configuration.DefaultWSLUsername = ""
+		Configure-WSL -AskOnly | Should -BeNullOrEmpty
+	}
 }

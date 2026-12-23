@@ -5,6 +5,7 @@
 	RootModule        = "Application.psm1"
 	FunctionsToExport = @(
 		'Create-CondaEnvironments',
+		'Get-CondaPendingTerms',
 		'Install-ChocolateyApps',
 		'Install-ChocolateyPackageManager',
 		'Install-DotnetEf',

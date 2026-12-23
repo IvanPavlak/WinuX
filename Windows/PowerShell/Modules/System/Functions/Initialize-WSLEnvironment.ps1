@@ -6,8 +6,8 @@ function Initialize-WSLEnvironment {
 	.DESCRIPTION
 		Installs the fastfetch system info tool inside the `DefaultWSLDistribution` distribution
 		via apt (from the fastfetch PPA, as root), then adds `fastfetch` to `.bashrc` so it runs
-		automatically on shell startup. It then installs `unzip` and `oh-my-posh` (official
-		install script) and appends an `oh-my-posh init bash` line to `~/.profile`, pointing at
+		automatically on shell startup. It then installs `unzip` (as root) and `oh-my-posh`
+		(official install script) and appends an `oh-my-posh init bash` line to `~/.profile`, pointing at
 		the theme of the Windows prompt (Resolve-OhMyPoshTheme) under `/mnt/<drive>/`. Each step
 		skips what is already installed or configured. Every `wsl` call targets the configured
 		distribution explicitly; the function does nothing until `DefaultWSLDistribution` is set.
@@ -55,19 +55,17 @@ function Initialize-WSLEnvironment {
 		Write-LogWarning "fastfetch is already configured in .bashrc!"
 	}
 
+	# The oh-my-posh installer needs unzip. Installed as root, so no sudo password is asked.
+	$unzipInstalled = wsl -d $distro bash -c "command -v unzip &> /dev/null && echo 'true' || echo 'false'"
+	if ($unzipInstalled -ne 'true') {
+		Write-LogTitle "Installing unzip" -BlankLineAfter
+		Invoke-LoggedCommand { wsl -d $distro -u root apt install unzip -y 2>&1 }
+	}
+
 	Write-LogTitle "Configuring oh-my-posh"
 	$tempScript = "/tmp/setup-ohmyposh.sh"
 	$ohmyposhScript = @'
 #!/bin/bash
-
-# Check and install unzip if needed
-printf "\n[Installing unzip]\n"
-if ! dpkg -l | grep -q "^ii  unzip"; then
-    sudo apt install unzip -y
-    printf "\n=> unzip installed!"
-else
-    printf "\n unzip is already installed!\n"
-fi
 
 # Check and install oh-my-posh if needed
 printf "\n[Installing oh-my-posh]\n\n"
@@ -129,7 +127,6 @@ source ~/.profile 2>/dev/null || true
 
 	Invoke-LoggedCommand { $ohmyposhScript | wsl -d $distro bash -c "tr -d '\r' | tee $tempScript > /dev/null" 2>&1 }
 	Invoke-LoggedCommand { wsl -d $distro chmod +x $tempScript 2>&1 }
-	# Called directly: installing unzip can ask for the sudo password at the terminal.
 	wsl -d $distro bash $tempScript
 	Invoke-LoggedCommand { wsl -d $distro rm -f $tempScript 2>&1 }
 

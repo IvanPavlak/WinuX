@@ -16,6 +16,7 @@ BeforeAll {
 	. "$ModuleRoot\Helper\Functions\Get-ConfigSetting.ps1"
 
 	. "$AppFunctionsPath\Update-CondaBase.ps1"
+	. "$AppFunctionsPath\Get-CondaPendingTerms.ps1"
 	. "$AppFunctionsPath\Create-CondaEnvironments.ps1"
 
 	# The stand-in for conda: a function named after the full conda.exe path wins over the
@@ -64,6 +65,9 @@ Describe "Create-CondaEnvironments" {
 		Mock Write-LogError { }
 		Mock Write-LogWarning { }
 		Mock Update-CondaBase { $global:CondaStubCalls.Add("Update-CondaBase"); $true }
+		Mock Get-CondaPendingTerms { }
+		Mock Test-InteractiveSession { $true }
+		Mock Resolve-Selection { "Yes" }
 
 		$env:Conda = $script:CondaRoot
 		$global:MachineSpecificPaths = @{ Projects = @{ Self = @{ Root = $script:RepoRoot } } }
@@ -175,5 +179,70 @@ Describe "Create-CondaEnvironments" {
 		Should -Invoke Write-Host -ParameterFilter { "$Object" -match "Two\s+missing" }
 		Should -Invoke Write-Host -ParameterFilter { "$Object" -eq "  conda env remove -n One -y" }
 		Should -Invoke Write-Host -ParameterFilter { "$Object" -eq "  conda env create -n Two -f $script:TwoYml" }
+	}
+
+	Context "with a channel whose terms are pending" {
+		BeforeEach {
+			Mock Get-CondaPendingTerms { "https://repo.example.com/main" }
+			$script:Accept = "conda tos accept --override-channels --channel https://repo.example.com/main"
+			$script:Create = "conda env create -n One -f $script:OneYml"
+		}
+
+		It "asks, accepts them and creates the environment" {
+			Create-CondaEnvironments One
+
+			$global:CondaStubCalls | Should -Be @($script:Accept, $script:Create)
+			Should -Invoke Resolve-Selection -Times 1 -Exactly
+		}
+
+		It "asks nothing when the answer was given" {
+			Create-CondaEnvironments One -AcceptTermsOfService
+
+			$global:CondaStubCalls | Should -Be @($script:Accept, $script:Create)
+			Should -Invoke Resolve-Selection -Times 0 -Exactly
+		}
+
+		It "creates nothing when they are declined in advance" {
+			Create-CondaEnvironments One -AcceptTermsOfService:$false
+
+			$global:CondaStubCalls.Count | Should -Be 0
+			Should -Invoke Resolve-Selection -Times 0 -Exactly
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -match "Terms of Service not accepted" }
+		}
+
+		It "never accepts them when nobody can answer" {
+			Mock Test-InteractiveSession { $false }
+
+			Create-CondaEnvironments One
+
+			$global:CondaStubCalls.Count | Should -Be 0
+			Should -Invoke Resolve-Selection -Times 0 -Exactly
+		}
+
+		It "asks nothing when every environment exists" {
+			$global:CondaStubEnvs = @("One", "Two")
+
+			Create-CondaEnvironments
+
+			$global:CondaStubCalls.Count | Should -Be 0
+			Should -Invoke Resolve-Selection -Times 0 -Exactly
+		}
+
+		It "returns the answer and changes nothing with -AskOnly" {
+			(Create-CondaEnvironments -AskOnly).AcceptTermsOfService | Should -BeTrue
+
+			Mock Resolve-Selection { $null }
+			(Create-CondaEnvironments -AskOnly).AcceptTermsOfService | Should -BeFalse
+
+			$global:CondaStubCalls.Count | Should -Be 0
+		}
+	}
+
+	It "asks with -AskOnly when conda is configured but not installed yet, and not when nothing is pending" {
+		Create-CondaEnvironments -AskOnly | Should -BeNullOrEmpty
+
+		$env:Conda = $null
+		$global:Configuration.AutoEnvironmentVariables = @{ Conda = Join-Path $TestDrive "NotInstalled" }
+		(Create-CondaEnvironments -AskOnly).AcceptTermsOfService | Should -BeTrue
 	}
 }

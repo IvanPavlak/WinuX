@@ -17,6 +17,11 @@ function Create-CondaEnvironments {
 		reach it counts as a failure, and the environments are still created. A run with -Name never
 		updates conda, so creating one environment stays quick.
 
+		conda refuses a channel whose Terms of Service are not accepted. When there is work to do
+		and such a channel exists (Get-CondaPendingTerms), one Yes/No question asks whether to
+		accept them (Enter = No). Yes accepts them for this user and goes on; No, or a run nobody
+		can answer, creates nothing and says so. -AcceptTermsOfService answers it in advance.
+
 		-List shows each environment and whether it exists, -DryRun prints the conda commands;
 		neither changes anything. The Foundation twin is Install-CondaEnvironments.
 
@@ -32,6 +37,15 @@ function Create-CondaEnvironments {
 
 	.PARAMETER DryRun
 		Prints the conda commands a run would make and changes nothing.
+
+	.PARAMETER AcceptTermsOfService
+		Answers the Terms of Service question in advance: given, they are accepted;
+		-AcceptTermsOfService:$false declines them. Without pending terms it changes nothing.
+
+	.PARAMETER AskOnly
+		Asks the Terms of Service question when a run would need it and returns the answer as a
+		hashtable of parameters for the real run. Creates and accepts nothing. Used by
+		Request-BootstrapAnswers.
 
 	.EXAMPLE
 		Create-CondaEnvironments
@@ -68,8 +82,35 @@ function Create-CondaEnvironments {
 		[switch]$List,
 
 		[Parameter()]
-		[switch]$DryRun
+		[switch]$DryRun,
+
+		[Parameter()]
+		[switch]$AcceptTermsOfService,
+
+		[Parameter()]
+		[switch]$AskOnly
 	)
+
+	$termsQuestion = @{
+		MenuTitle                = "[Conda Terms of Service]"
+		PromptMessage            = "Do you accept the Terms of Service of the conda channels (https://anaconda.com/legal/terms/terms-of-service)? (Press Enter for default => No)"
+		AllowEmptyPromptResponse = $true
+	}
+
+	if ($AskOnly) {
+		# On a new machine neither the variable nor conda exists yet: both come later in the same
+		# run, so the configured variable is enough to ask.
+		$askPath = $env:Conda ?? (Get-ConfigSetting -Path 'AutoEnvironmentVariables' -Default @{})['Conda']
+		if (-not $askPath) { return }
+
+		$askFolder = Join-Path -Path $MachineSpecificPaths.Projects.Self.Root -ChildPath (Get-ConfigSetting -Path 'BootstrapConfig.DataFiles.CondaEnvironments')
+		if (-not (Test-Path -Path (Join-Path $askFolder "*.yml"))) { return }
+
+		$askExe = Join-Path -Path $askPath -ChildPath "Scripts\conda.exe"
+		if ((Test-Path $askExe) -and @(Get-CondaPendingTerms -CondaExe $askExe).Count -eq 0) { return }
+
+		return @{ AcceptTermsOfService = (Resolve-Selection @termsQuestion -HideMenuTitle) -eq "Yes" }
+	}
 
 	Write-LogTitle "Creating Conda Environments"
 
@@ -148,7 +189,32 @@ function Create-CondaEnvironments {
 	}
 
 	# The base update runs only on a run over every environment, and only when configured.
-	if ($requestedNames.Count -eq 0 -and (Get-ConfigSetting -Path 'CondaUpdateBase' -Default $false) -eq $true) {
+	$updateBase = $requestedNames.Count -eq 0 -and (Get-ConfigSetting -Path 'CondaUpdateBase' -Default $false) -eq $true
+
+	# Every conda command below fails on a channel whose terms are not accepted, so that is settled
+	# once, before the first one, and only when there is something to run.
+	$hasWork = $updateBase -or $Recreate -or @($selectedFiles | Where-Object { $existingEnvs -notcontains $_.BaseName }).Count -gt 0
+	$pendingTerms = if ($hasWork -and -not $DryRun) { @(Get-CondaPendingTerms -CondaExe $condaExe) } else { @() }
+	if ($pendingTerms.Count -gt 0) {
+		$accepted = if ($PSBoundParameters.ContainsKey('AcceptTermsOfService')) { [bool]$AcceptTermsOfService }
+		elseif (Test-InteractiveSession) { (Resolve-Selection @termsQuestion) -eq "Yes" }
+		else { $false }
+
+		if (-not $accepted) {
+			Write-LogWarning "Conda Terms of Service not accepted => no environment created and conda not updated! Run Create-CondaEnvironments to be asked again => $($pendingTerms -join ', ')"
+			return
+		}
+
+		foreach ($channel in $pendingTerms) {
+			Invoke-LoggedCommand { & $condaExe tos accept --override-channels --channel $channel 2>&1 }
+			if ($LASTEXITCODE -ne 0) {
+				Write-LogError " Could not accept the Terms of Service => [$channel]"
+				$failures++
+			}
+		}
+	}
+
+	if ($updateBase) {
 		if (-not $DryRun) {
 			Write-LogTitle "Updating Conda" -BlankLineAfter
 		}

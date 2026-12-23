@@ -94,5 +94,44 @@ Describe "Configure-NuGetConfig" {
 			$written | Should -Match 'value="new-token-1234"'
 			$written | Should -Not -Match 'Configure-NuGetConfig'
 		}
+
+		It "asks with -AskOnly without writing, and the answer needs no question later" {
+			$before = Get-Content -LiteralPath $script:target -Raw
+
+			$answer = Configure-NuGetConfig -AskOnly
+			Get-Content -LiteralPath $script:target -Raw | Should -BeExactly $before
+
+			Configure-NuGetConfig @answer -BackupRoot $script:backupRoot
+
+			Should -Invoke Custom-ReadHost -Times 1 -Exactly -ParameterFilter { $AsSecureString }
+			Should -Invoke Custom-ReadHost -Times 1 -Exactly -ParameterFilter { -not $AsSecureString }
+			$written = Get-Content -LiteralPath $script:target -Raw
+			$written | Should -Match 'value="my-user"'
+			$written | Should -Match 'value="new-token-1234"'
+		}
+
+		It "changes nothing and does not ask for an invalid given token" {
+			$before = Get-Content -LiteralPath $script:target -Raw
+
+			Configure-NuGetConfig -UserName "my-user" -AccessToken ([System.Net.NetworkCredential]::new('', 'two words').SecurePassword) -BackupRoot $script:backupRoot
+
+			Get-Content -LiteralPath $script:target -Raw | Should -BeExactly $before
+			Should -Invoke Custom-ReadHost -Times 0
+		}
+
+		It "skips the step without asking again after Enter at the <Question> with -AskOnly" -ForEach @(
+			@{ Question = "username"; Questions = 1 }
+			@{ Question = "token"; Questions = 2 }
+		) {
+			if ($Question -eq "username") { Mock Custom-ReadHost { "" } -ParameterFilter { -not $AsSecureString } }
+			else { Mock Custom-ReadHost { [securestring]::new() } -ParameterFilter { $AsSecureString } }
+			$before = Get-Content -LiteralPath $script:target -Raw
+
+			$answer = Configure-NuGetConfig -AskOnly
+			Configure-NuGetConfig @answer -BackupRoot $script:backupRoot
+
+			Should -Invoke Custom-ReadHost -Times $Questions -Exactly
+			Get-Content -LiteralPath $script:target -Raw | Should -BeExactly $before
+		}
 	}
 }

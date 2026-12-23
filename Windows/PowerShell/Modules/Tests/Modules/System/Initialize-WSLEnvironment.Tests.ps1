@@ -33,6 +33,12 @@ Describe "Initialize-WSLEnvironment" {
 		Should -Invoke wsl -Times 6
 	}
 
+	It "installs a missing unzip as root, so no sudo password is asked" {
+		{ Initialize-WSLEnvironment } | Should -Not -Throw
+
+		Should -Invoke wsl -Times 1 -Exactly -ParameterFilter { ($args -join ' ') -eq '-d Ubuntu -u root apt install unzip -y' }
+	}
+
 	It "targets the configured distribution on every wsl call" {
 		{ Initialize-WSLEnvironment } | Should -Not -Throw
 

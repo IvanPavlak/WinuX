@@ -297,4 +297,13 @@ Describe "Invoke-PersonalSteps" {
 			Should -Invoke Start-Win11Debloat -Times 1 -Exactly
 		}
 	}
+
+	It "passes an answer to the function it is named after and to no other" {
+		$global:Configuration.BootstrapConfig = @{ PersonalSteps = @('Rename-Machine', @{ Function = 'Start-Win11Debloat' }) }
+
+		Invoke-PersonalSteps -Answers @{ 'Start-Win11Debloat' = @{ Selection = 'Debloat' } }
+
+		Should -Invoke Start-Win11Debloat -Times 1 -Exactly -ParameterFilter { $Selection -eq 'Debloat' }
+		Should -Invoke Rename-Machine -Times 1 -Exactly
+	}
 }

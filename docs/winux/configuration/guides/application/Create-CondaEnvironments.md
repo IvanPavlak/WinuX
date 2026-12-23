@@ -26,7 +26,7 @@ Creates Conda environments from the YAML files in the WinuX `Conda/Environments`
     - Default: `Conda\Environments`. Almost nobody changes this.
     - More detail: [`BootstrapConfig`](../../configuration-reference.md#bootstrapconfig)
 3. Should conda itself be updated before the environments are created?
-    - Options: `CondaUpdateBase = $true` or `$false`. On reaches the defaults channel, whose Anaconda Terms of Service conda asks to be accepted once (`conda tos accept`).
+    - Options: `CondaUpdateBase = $true` or `$false`. On reaches the defaults channel, whose Anaconda Terms of Service have to be accepted once: `Create-CondaEnvironments` asks, and Bootstrap asks it at the start of the run.
     - Default: `$false`.
     - More detail: [`CondaUpdateBase`](../../configuration-reference.md#more-sections-quick-reference)
 4. Should Bootstrap run this step?

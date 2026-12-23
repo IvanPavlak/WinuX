@@ -14,9 +14,13 @@ Every step is individually toggleable via `BootstrapConfig.Steps`, resolved once
 
 The three package-manager steps are additionally gated by [Resolve-PackageManagers](#resolve-packagemanagers), called once per run: a manager is installed only when it is listed in `PackageManagers` **and** has at least one app for this machine type. The step toggle can therefore only turn a manager off - enabling `ScoopApps` does not install Scoop if `PackageManagers` omits it or its app list is empty. On the base configuration that means WinGet alone, because `ScoopApps.csv` and `ChocolateyApps.csv` ship empty.
 
+Every question of the run is asked at the start by [Request-BootstrapAnswers](#request-bootstrapanswers), the restart at the end included, so the rest needs nobody at the keyboard. Still asked later, because another program asks: the menus of Microsoft Activation Scripts and of the `Debloat` option of Win11Debloat (both open right after the questions), an installer window, the sign-ins of `AiProfileInit`, a `PersonalSteps` `Command`, and the first-launch setup of a WSL distribution without `DefaultWSLUsername`.
+
+After the package steps and again after the personal steps the session PATH is put in registry order ([Update-SessionPath](helper.md#update-sessionpath) `-RegistryOrder`), so the later steps find what was just installed and run the same copy of a program a new terminal would.
+
 Execution sequence:
 
-1. (`-WithInitialSetup` only) `Initialize-Configuration`, `Rename-Machine`, `Start-MicrosoftActivationScripts`, `Start-Win11Debloat` (the latter two opt-in via `Steps`)
+1. `Request-BootstrapAnswers` (with `-WithInitialSetup` right after `Initialize-Configuration`), then (`-WithInitialSetup` only) `Rename-Machine`, `Start-MicrosoftActivationScripts`, `Start-Win11Debloat` (the latter two opt-in via `Steps`)
 2. Git identity guarantee (a missing global `user.name` / `user.email` is restored from `GitConfig`), then `Update-Repositories` - pulls the configured repositories (opt-in via `Steps.RepositoryUpdate`); which groups it pulls is governed by `BootstrapConfig.RepositoryUpdateScope`, and whether each repository's default branch is fast-forwarded too by `RepositoryUpdate.IncludeDefaultBranch`. It runs with `-Quiet`: one line per repository and a totals line, while a repository that is cloned still shows what git prints
 3. Execution policy, Developer Mode, classic context menu, power plan, power button actions
 4. System theme, keyboard layouts, locale, display language (from `DefaultKeyboardLayoutSet`, `DefaultLocale`, `DefaultDisplayLanguage`; the keyboard step is the one language list write, so it runs first), the sign-in screen copy of the language settings (opt-in via `Steps.SystemLanguageSettings`, [Copy-LanguageSettingsToSystem](system.md#copy-languagesettingstosystem)), then a summary of the language settings
@@ -249,6 +253,7 @@ Install-WinGetPackageManager
 ## [Invoke-PersonalSteps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Invoke-PersonalSteps.ps1)
 
 - **Description:** Runs the fork-defined personal install steps from `BootstrapConfig.PersonalSteps`. Each entry is a plain function name (runs on every machine type), `@{ Function = "Name"; Machine = "PC/Laptop" }`, or an external program or script `@{ Command = "{Dev}\MyRepo\install.ps1"; Arguments = @("deploy"); Machine = "All"; Elevation = "Administrator" }` run through `Invoke-PersonalStepCommand`. `Machine` gates an entry per machine type exactly like the app CSVs' `Machine` column, with scope tokens validated via `Test-MachineTypeScope`; out-of-scope entries are skipped silently. Placeholders and `%VARIABLES%` are expanded in `Command` and `Arguments`; a path must be absolute after expansion and exist, and runs in its own folder; a bare name is looked up on `PATH`. `Elevation = "Administrator"` (only on `Command` entries) is announced before the entry runs. A `Command`'s output is kept in the Bootstrap log; `Interactive = $true` (only on `Command` entries) gives the program the console itself, for one that asks something, draws a menu or prints what must not be logged. Entries with neither `Function` nor `Command`, and functions or bare names that do not resolve, are skipped with a warning. An invalid entry (unknown key, both `Function` and `Command`, `Arguments`, `Elevation` or `Interactive` on a function, another `Elevation` value, an `Interactive` that is not a boolean), a missing or relative path, a non-zero exit code and a function that throws are logged as errors and fail that entry without stopping the others; the failed entry names are the function's only pipeline output, and `Bootstrap` reports them at the end instead of success. Step output goes to the console and the Bootstrap log, never to the pipeline. When nothing applies - the list is empty (the base config ships it empty) or every entry is gated to other machine types - it reports so with a warning naming the current machine type. Requires administrator privileges (asserted up front via `Test-AdminPrivileges`, so a non-elevated run fails fast instead of mid-step). Called automatically by `Bootstrap` right after `Upgrade-All`.
+- **Parameters:** -Answers (what [Request-BootstrapAnswers](#request-bootstrapanswers) returned; a `Function` entry found in it runs with those parameters)
 - **Usage:** `Invoke-PersonalSteps`
 
 ```powershell
@@ -315,6 +320,35 @@ Merge-Hashtable -Target $config -Overrides $overrides
 ```
 
 **See also:** [Expand-ConfigPaths](#expand-configpaths)
+
+## [Request-BootstrapAnswers](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Request-BootstrapAnswers.ps1)
+
+- **Description:** Asks every question a Bootstrap run needs, in one go, before the first long step, so the rest of the run can be left alone. It goes over the steps that may ask something and calls each one that is on with `-AskOnly`: the step decides whether its question is needed on this machine, asks it and returns the answer as a hashtable of its own parameters, which `Bootstrap` passes to the step when its turn comes. Returns a hashtable of function name to those parameters. When nobody can answer (`Test-InteractiveSession`) nothing is asked and the result is empty; a question that fails is a warning, and that step behaves as it does on its own.
+- **Parameters:** -Steps (the map [Resolve-BootstrapSteps](#resolve-bootstrapsteps) returns), -WithInitialSetup (includes the first-time-only steps)
+- **Usage:** `Request-BootstrapAnswers -Steps (Resolve-BootstrapSteps)`
+
+| Step                         | Question                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `RenameMachine`              | Whether to rename the machine, and the name (`-WithInitialSetup`)                           |
+| `MicrosoftActivationScripts` | Whether to run them (`-WithInitialSetup`)                                                   |
+| `Win11Debloat`               | Which option to run (`-WithInitialSetup`)                                                   |
+| `WSL`                        | The password of the account, when the distribution is new and `DefaultWSLUsername` is set   |
+| `PersonalSteps`              | Whatever a `Function` entry with an `-AskOnly` switch asks                                  |
+| `CondaEnvironments`          | Whether to accept the Terms of Service, when a channel needs it or conda is not installed yet |
+| `NuGetConfig`, `NpmConfig`   | The GitHub username and token, when the file is not configured yet; Enter skips the step    |
+| (always)                     | Whether to restart when everything is done; after a failed personal step a Yes is asked again |
+
+Passwords and tokens are held as secure strings and are never logged. To let a function of your own join in, give it an `-AskOnly` switch that asks, changes nothing and returns a hashtable of its other parameters (or nothing when it has no question). It should print nothing but the question, since its title and status come with the real run. List it in `BootstrapConfig.PersonalSteps`:
+
+```powershell
+function Install-MyTool {
+    param([string]$Edition, [switch]$AskOnly)
+    if ($AskOnly) { return @{ Edition = Custom-ReadHost "Which edition? " } }
+    # ... the installation, using $Edition
+}
+```
+
+**See also:** [Bootstrap](#bootstrap), [Invoke-PersonalSteps](#invoke-personalsteps)
 
 ## [Resolve-BootstrapSteps](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Bootstrap/Functions/Resolve-BootstrapSteps.ps1)
 

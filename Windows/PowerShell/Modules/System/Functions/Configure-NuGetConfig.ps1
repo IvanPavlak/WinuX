@@ -25,6 +25,18 @@ function Configure-NuGetConfig {
     .PARAMETER Override
         Force reconfiguration of NuGet settings even if already configured.
 
+    .PARAMETER UserName
+        The GitHub username, given in advance instead of asked.
+
+    .PARAMETER AccessToken
+        The GitHub personal access token as a secure string, given in advance instead of asked. One
+        that is empty skips the step, one with whitespace in it is reported; both change nothing.
+
+    .PARAMETER AskOnly
+        Asks for the username and token when a run would need them and returns them as a hashtable
+        of parameters for the real run (the token as a secure string). Enter at either question
+        skips the step: the token is then empty. Writes nothing. Used by Request-BootstrapAnswers.
+
     .PARAMETER BackupRoot
         Root of the unified backup sink an existing real config is copied into before it is
         overwritten. Defaults to <Repo>\Backups\Windows resolved inside Backup-RepositoryItem.
@@ -42,10 +54,19 @@ function Configure-NuGetConfig {
 		[Parameter(Mandatory = $false)]
 		[switch]$Override,
 
+		[Parameter(Mandatory = $false)]
+		[string]$UserName,
+
+		[Parameter(Mandatory = $false)]
+		[securestring]$AccessToken,
+
+		[Parameter(Mandatory = $false)]
+		[switch]$AskOnly,
+
 		[string]$BackupRoot = ""
 	)
 
-	Write-LogTitle "NuGet Config Setup"
+	if (-not $AskOnly) { Write-LogTitle "NuGet Config Setup" }
 
 	$sourceConfigPath = $MachineSpecificPaths.NuGetConfig.SourcePath
 	$destinationPath = $MachineSpecificPaths.NuGetConfig.DestinationPath
@@ -53,7 +74,7 @@ function Configure-NuGetConfig {
 	$needsReconfiguration = $false
 
 	if ((Test-Path $destinationPath) -and -not $Override) {
-		Write-LogWarning "NuGet config already exists at => [$destinationPath]"
+		if (-not $AskOnly) { Write-LogWarning "NuGet config already exists at => [$destinationPath]" }
 
 		if (Test-Path $sourceConfigPath) {
 			try {
@@ -95,7 +116,7 @@ function Configure-NuGetConfig {
 					$needsReconfiguration = $true
 				}
 				else {
-					Write-LogSuccess "NuGet config is already correctly configured (package sources match)"
+					if (-not $AskOnly) { Write-LogSuccess "NuGet config is already correctly configured (package sources match)" }
 					return
 				}
 			}
@@ -106,33 +127,42 @@ function Configure-NuGetConfig {
 			}
 		}
 		else {
-			Write-LogWarning "Use [-Override] flag to overwrite existing configuration!"
+			if (-not $AskOnly) { Write-LogWarning "Use [-Override] flag to overwrite existing configuration!" }
 			return
 		}
 	}
 
+	if ($AccessToken -and $AccessToken.Length -eq 0) {
+		Write-LogWarning "NuGet config skipped, no token given"
+		return
+	}
+
 	if ($needsReconfiguration -or $Override) {
-		if (Test-Path $destinationPath) {
+		if ((Test-Path $destinationPath) -and -not $AskOnly) {
 			Write-LogStep "=> Overriding existing NuGet config at => [$destinationPath]"
 		}
 	}
 
 	if (-not (Test-Path $sourceConfigPath)) {
-		Write-LogError "Source nuget.config not found at => [$sourceConfigPath]"
+		if (-not $AskOnly) { Write-LogError "Source nuget.config not found at => [$sourceConfigPath]" }
 		return
 	}
 
-	$username = ""
+	# At the start of a Bootstrap run Enter means no: an empty token makes the real step skip.
+	$skipHint = if ($AskOnly) { " (or press Enter to skip)" } else { "" }
+
 	while ([string]::IsNullOrWhiteSpace($username)) {
-		$username = Custom-ReadHost "`nEnter GitHub username: " -AddNewLine:$false
+		$username = Custom-ReadHost "`nEnter GitHub username for NuGet${skipHint}: " -AddNewLine:$false
 		if ([string]::IsNullOrWhiteSpace($username)) {
+			if ($AskOnly) { return @{ AccessToken = [securestring]::new() } }
 			Write-LogError "Username cannot be empty! Try again!"
 		}
 	}
 
 	$token = ""
 	while ([string]::IsNullOrWhiteSpace($token)) {
-		$secureToken = Custom-ReadHost "`nEnter GitHub Personal Access Token (PAT): " -AsSecureString -AddNewLine:$false
+		$secureToken = $AccessToken ?? (Custom-ReadHost "`nEnter GitHub Personal Access Token (PAT) for NuGet${skipHint}: " -AsSecureString -AddNewLine:$false)
+		if ($AskOnly -and $secureToken.Length -eq 0) { return @{ AccessToken = [securestring]::new() } }
 
 		$BSTR = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
 		try {
@@ -150,7 +180,15 @@ function Configure-NuGetConfig {
 		finally {
 			[System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($BSTR)
 		}
+
+		# A token given in advance would only fail the same way again.
+		if ($AccessToken -and [string]::IsNullOrWhiteSpace($token)) {
+			Write-LogError "NuGet config not changed"
+			return
+		}
 	}
+
+	if ($AskOnly) { return @{ UserName = $username; AccessToken = $secureToken } }
 
 	$configContent = Get-Content $sourceConfigPath -Raw
 

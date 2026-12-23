@@ -1,6 +1,6 @@
 # Update-SessionPath
 
-Appends to the running session's PATH every entry the Machine and User PATH of the registry hold and the session lacks, so a program installed a moment ago is found without opening a new terminal. Nothing is removed or reordered.
+Appends to the running session's PATH every entry the Machine and User PATH of the registry hold and the session lacks, so a program installed a moment ago is found without opening a new terminal. Nothing is removed or reordered, unless `-RegistryOrder` asks for the order a new terminal would have.
 
 ## Configuration Keys
 
@@ -10,6 +10,7 @@ This function reads no `Configuration.psd1` keys. There is nothing to configure.
 
 ```powershell
 Update-SessionPath
+Update-SessionPath -RegistryOrder
 ```
 
 ## Related

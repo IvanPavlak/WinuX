@@ -10,6 +10,9 @@ BeforeAll {
 	# Dot-source the personal-steps runner so it exists to Mock even in sessions whose imported
 	# Bootstrap module predates the Invoke-PersonalSteps export.
 	. "$BootstrapFunctionsPath\Invoke-PersonalSteps.ps1"
+	# The questions of the run and the PATH refresh, likewise.
+	. "$BootstrapFunctionsPath\Request-BootstrapAnswers.ps1"
+	. "$ModuleRoot\Helper\Functions\Update-SessionPath.ps1"
 	# Bootstrap gates its steps through Resolve-BootstrapSteps (which delegates to the
 	# shared Resolve-Steps).
 	. "$ModuleRoot\Helper\Functions\Resolve-Steps.ps1"
@@ -74,6 +77,8 @@ Describe "Bootstrap" {
 		Mock Write-LogWarning { }
 		Mock Write-LogError { }
 		Mock Invoke-PersonalSteps { }
+		Mock Request-BootstrapAnswers { @{} }
+		Mock Update-SessionPath { }
 		Mock Test-AdminPrivileges { }
 		Mock Start-Logging { $global:startTime = Get-Date }
 		Mock Stop-Logging { }
@@ -549,5 +554,50 @@ Describe "Bootstrap" {
 		Should -Invoke Write-LogSuccess -Times 0 -ParameterFilter { $Message -eq 'Bootstrap completed' }
 		Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like '*Install-MyTool*' -and $Message -like '*MyRepo*' }
 		Should -Invoke Restart-Machine -Times 1 -Exactly
+	}
+
+	It "asks every question before the first step and hands each answer to its step" {
+		$global:MachineType = 'Laptop'
+		$script:Order = [System.Collections.Generic.List[string]]::new()
+		Mock Request-BootstrapAnswers { $script:Order.Add('Questions'); @{ 'Start-Win11Debloat' = @{ Selection = "Don't debloat" }; 'Restart-Machine' = @{ Selection = 'No' } } }
+		Mock Initialize-Configuration { $script:Order.Add('Initialize') }
+		Mock Start-Win11Debloat { $script:Order.Add('Win11Debloat') }
+
+		Bootstrap -WithInitialSetup -Include Win11Debloat
+
+		$script:Order | Should -Be @('Initialize', 'Questions', 'Win11Debloat')
+		Should -Invoke Request-BootstrapAnswers -Times 1 -Exactly -ParameterFilter { $WithInitialSetup }
+		Should -Invoke Start-Win11Debloat -Times 1 -Exactly -ParameterFilter { $Selection -eq "Don't debloat" }
+		Should -Invoke Restart-Machine -Times 1 -Exactly -ParameterFilter { $Selection -eq 'No' }
+		Should -Invoke Invoke-PersonalSteps -Times 1 -Exactly -ParameterFilter { $Answers.ContainsKey('Restart-Machine') }
+	}
+
+	It "puts the session PATH in registry order after the packages and after the personal steps" {
+		$global:MachineType = 'Laptop'
+
+		$script:Order = [System.Collections.Generic.List[string]]::new()
+		Mock Install-WinGetApps { $script:Order.Add('Packages') }
+		Mock Invoke-PersonalSteps { $script:Order.Add('PersonalSteps') }
+		Mock Update-SessionPath { $script:Order.Add('Path') } -ParameterFilter { $RegistryOrder }
+
+		Bootstrap
+
+		$script:Order | Should -Be @('Packages', 'Path', 'PersonalSteps', 'Path')
+	}
+
+
+	It "asks about the restart again when a personal step failed after an early <Early>: <Again>" -ForEach @(
+		@{ Early = 'Yes'; Again = $true }
+		@{ Early = 'No'; Again = $false }
+	) {
+		$global:MachineType = 'Test'
+		$script:Early = $Early
+		Mock Request-BootstrapAnswers { @{ 'Restart-Machine' = @{ Selection = $script:Early } } }
+		Mock Invoke-PersonalSteps { 'Install-MyTool' }
+
+		Bootstrap
+
+		Should -Invoke Restart-Machine -Times 1 -Exactly
+		Should -Invoke Restart-Machine -Times ([int]$Again) -Exactly -ParameterFilter { -not $Selection }
 	}
 }

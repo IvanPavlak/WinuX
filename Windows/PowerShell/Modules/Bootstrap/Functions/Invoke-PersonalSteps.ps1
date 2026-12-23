@@ -55,6 +55,10 @@ function Invoke-PersonalSteps {
 		front via Test-AdminPrivileges, so a non-elevated invocation fails fast (offering the
 		elevated rerun) instead of aborting mid-run inside a step.
 
+	.PARAMETER Answers
+		What Request-BootstrapAnswers returned: function name => hashtable of parameters. A
+		Function entry found in it runs with those parameters, so it does not ask again.
+
 	.EXAMPLE
 		Invoke-PersonalSteps
 		Runs every configured personal step applicable to the current machine type.
@@ -65,7 +69,10 @@ function Invoke-PersonalSteps {
 	#>
 	[CmdletBinding()]
 	[OutputType([string])]
-	param()
+	param(
+		[Parameter()]
+		[hashtable]$Answers = @{}
+	)
 
 	Test-AdminPrivileges
 
@@ -135,7 +142,8 @@ function Invoke-PersonalSteps {
 				continue
 			}
 			try {
-				& $functionName | Out-Host
+				$answer = $Answers[$functionName] ?? @{}
+				& $functionName @answer | Out-Host
 			}
 			catch {
 				Write-LogError "Personal step [$functionName] failed => $($_.Exception.Message)"
