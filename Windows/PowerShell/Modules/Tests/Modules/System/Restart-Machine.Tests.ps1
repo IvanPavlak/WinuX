@@ -30,4 +30,14 @@ Describe "Restart-Machine" {
 
 		Should -Invoke Restart-Computer -Times 0
 	}
+
+	It "returns the answer and does not restart with -AskOnly" {
+		Mock Resolve-Selection { "Yes" }
+		(Restart-Machine -AskOnly).Selection | Should -Be "Yes"
+
+		Mock Resolve-Selection { $null }
+		(Restart-Machine -AskOnly).Selection | Should -Be "No"
+
+		Should -Invoke Restart-Computer -Times 0
+	}
 }

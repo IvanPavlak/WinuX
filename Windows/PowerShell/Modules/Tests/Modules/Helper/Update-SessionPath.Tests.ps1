@@ -71,4 +71,16 @@ Describe "Update-SessionPath" {
 
 		@($added | ForEach-Object { $_.TrimEnd('\').ToLowerInvariant() } | Select-Object -Unique).Count | Should -Be $added.Count
 	}
+
+	It "puts the registry entries first, in their own order, with -RegistryOrder" {
+		$last = $script:Registry[-1].TrimEnd('\')
+		$env:Path = "C:\WinuX\SessionOnly;$last"
+
+		Update-SessionPath -RegistryOrder | Out-Null
+
+		$expected = [System.Collections.Generic.List[string]]::new()
+		foreach ($entry in $script:Registry) { if ($expected -notcontains $entry.TrimEnd('\')) { $expected.Add($entry.TrimEnd('\')) } }
+		$expected.Add('C:\WinuX\SessionOnly')
+		@($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) | Should -Be $expected
+	}
 }

@@ -1,5 +1,5 @@
 {
-  "Version": "3.31.0",
+  "Version": "3.32.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -578,6 +578,14 @@
     "Configure-NpmConfig": {
       "Module": "System",
       "Parameters": {
+        "AccessToken": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "BackupRoot": {
           "Mandatory": false,
           "Aliases": []
@@ -591,11 +599,23 @@
     "Configure-NuGetConfig": {
       "Module": "System",
       "Parameters": {
+        "AccessToken": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "BackupRoot": {
           "Mandatory": false,
           "Aliases": []
         },
         "Override": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "UserName": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -617,11 +637,19 @@
     "Configure-WSL": {
       "Module": "System",
       "Parameters": {
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Force": {
           "Mandatory": false,
           "Aliases": [
             "Override"
           ]
+        },
+        "UserPassword": {
+          "Mandatory": false,
+          "Aliases": []
         }
       }
     },
@@ -859,6 +887,14 @@
     "Create-CondaEnvironments": {
       "Module": "Application",
       "Parameters": {
+        "AcceptTermsOfService": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "DryRun": {
           "Mandatory": false,
           "Aliases": []
@@ -1757,6 +1793,15 @@
         },
         "Refresh": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-CondaPendingTerms": {
+      "Module": "Application",
+      "Parameters": {
+        "CondaExe": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -3558,7 +3603,12 @@
     },
     "Invoke-PersonalSteps": {
       "Module": "Bootstrap",
-      "Parameters": {}
+      "Parameters": {
+        "Answers": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Invoke-ProcessWithTimeout": {
       "Module": "Helper",
@@ -5152,6 +5202,14 @@
     "Rename-Machine": {
       "Module": "System",
       "Parameters": {
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "NewName": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Override": {
           "Mandatory": false,
           "Aliases": []
@@ -5209,6 +5267,19 @@
       "Module": "System",
       "Parameters": {
         "Exclude": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Request-BootstrapAnswers": {
+      "Module": "Bootstrap",
+      "Parameters": {
+        "Steps": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "WithInitialSetup": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -6124,6 +6195,10 @@
     "Restart-Machine": {
       "Module": "System",
       "Parameters": {
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Selection": {
           "Mandatory": false,
           "Aliases": []
@@ -7281,6 +7356,10 @@
     "Start-MicrosoftActivationScripts": {
       "Module": "Application",
       "Parameters": {
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Override": {
           "Mandatory": false,
           "Aliases": []
@@ -7358,6 +7437,10 @@
     "Start-Win11Debloat": {
       "Module": "Application",
       "Parameters": {
+        "AskOnly": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Selection": {
           "Mandatory": false,
           "Aliases": []
@@ -8311,7 +8394,12 @@
     },
     "Update-SessionPath": {
       "Module": "Helper",
-      "Parameters": {}
+      "Parameters": {
+        "RegistryOrder": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Update-Win11DebloatVendor": {
       "Module": "Application",

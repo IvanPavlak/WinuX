@@ -10,6 +10,10 @@ function Restart-Machine {
     .PARAMETER Selection
         Pre-selected answer ("Yes" or "No") to skip the interactive prompt.
 
+    .PARAMETER AskOnly
+        Asks whether to restart once the work is done and returns the answer as a hashtable of
+        parameters for the real call. Restarts nothing. Used by Request-BootstrapAnswers.
+
     .EXAMPLE
         Restart-Machine
         Shows the confirmation prompt.
@@ -21,7 +25,10 @@ function Restart-Machine {
 	[CmdletBinding()]
 	param(
 		[Parameter()]
-		[string[]]$Selection
+		[string[]]$Selection,
+
+		[Parameter()]
+		[switch]$AskOnly
 	)
 
 	try {
@@ -32,7 +39,14 @@ function Restart-Machine {
 			AllowEmptyPromptResponse = $true
 		}
 
+		if ($AskOnly) {
+			$resolveParams.HideMenuTitle = $true
+			$resolveParams.PromptMessage = "Restart the machine by itself when everything is done? (Press Enter for default => No)"
+		}
+
 		$resolvedSelection = Resolve-Selection @resolveParams
+
+		if ($AskOnly) { return @{ Selection = $resolvedSelection ?? "No" } }
 
 		if ($resolvedSelection -eq "Yes") {
 			Write-LogStep "Machine will restart in:"

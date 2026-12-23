@@ -15,6 +15,7 @@
 		'Invoke-PersonalSteps',
 		'Load-PathConfiguration',
 		'Merge-Hashtable',
+		'Request-BootstrapAnswers',
 		'Resolve-BootstrapSteps',
 		'Resolve-PackageManagers',
 		'Resolve-RepositoryUpdateScope',

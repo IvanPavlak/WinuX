@@ -31,6 +31,11 @@ function Start-Win11Debloat {
 		"Use saved settings" (offered only when a non-empty LastUsedSettings.json exists),
 		"Debloat" (the interactive Win11Debloat menu) or "Don't debloat".
 
+	.PARAMETER AskOnly
+		Asks which option to run and returns the answer as a hashtable of parameters for the real
+		run. Links the saved settings, which decides the options, but debloats nothing. Used by
+		Request-BootstrapAnswers.
+
 	.EXAMPLE
 		Start-Win11Debloat
 		Runs Win11Debloat with saved settings if available, or shows the interactive menu.
@@ -38,10 +43,13 @@ function Start-Win11Debloat {
 	[CmdletBinding()]
 	param(
 		[Parameter()]
-		[string[]]$Selection
+		[string[]]$Selection,
+
+		[Parameter()]
+		[switch]$AskOnly
 	)
 
-	Write-LogTitle "Win11Debloat"
+	if (-not $AskOnly) { Write-LogTitle "Win11Debloat" }
 	Test-AdminPrivileges
 
 	Try {
@@ -57,6 +65,7 @@ function Start-Win11Debloat {
 		}
 
 		if (-not (Test-Path -Path $win11DebloatScriptPath)) {
+			if ($AskOnly) { return }
 			Write-LogError "Win11Debloat script not found at: $win11DebloatScriptPath"
 			Write-LogWarning "Download a release into Windows\Win11Debloat\vendor before running this step."
 			return
@@ -69,6 +78,7 @@ function Start-Win11Debloat {
 		$windowsPowerShellPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 
 		if (-not (Test-Path -LiteralPath $windowsPowerShellPath)) {
+			if ($AskOnly) { return }
 			Write-LogError "Windows PowerShell 5.1 not found at: $windowsPowerShellPath"
 			Write-LogWarning "Win11Debloat cannot run under PowerShell 7, so this step was skipped."
 			return
@@ -96,6 +106,8 @@ function Start-Win11Debloat {
 		}
 
 		$resolvedSelection = Resolve-Selection @resolveParams
+
+		if ($AskOnly) { return @{ Selection = $resolvedSelection ?? "Don't debloat" } }
 
 		if ($null -eq $resolvedSelection -or $resolvedSelection -eq "Don't debloat") {
 			Write-LogWarning "Debloating skipped!"

@@ -1839,7 +1839,7 @@
 	# CondaUpdateBase: whether Create-CondaEnvironments first updates conda in the
 	# base environment to the newest version, through Update-CondaBase (only on a run
 	# over every environment, never with -Name). Ships off: the update reaches the defaults
-	# channel, whose Terms of Service conda asks to be accepted. Turn it on in
+	# channel, whose Terms of Service have to be accepted once (the function asks). Turn it on in
 	# Configuration.local.psd1:
 	#   CondaUpdateBase = $true
 	# The environment files themselves: BootstrapConfig.DataFiles.CondaEnvironments.

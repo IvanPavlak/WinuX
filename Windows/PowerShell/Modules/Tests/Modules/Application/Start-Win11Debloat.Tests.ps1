@@ -124,4 +124,30 @@ Set-Content -LiteralPath $invocationPath -Value @($PSVersionTable.PSEdition, $Ru
 		Should -Invoke Write-LogError -ParameterFilter { $Message -eq 'Win11Debloat exited with code 3' }
 		Should -Invoke Write-LogSuccess -Times 0
 	}
+
+	It "returns the answer and runs nothing with -AskOnly" {
+		$scriptPath = Join-Path $TestDrive 'AskOnly.ps1'
+		Set-Content -Path $scriptPath -Value 'Set-Content (Join-Path $PSScriptRoot "Ran.txt") "ran"'
+		$global:MachineSpecificPaths = @{ Projects = @{ Self = @{ Root = $TestDrive } } }
+		$global:Configuration = @{ BootstrapConfig = @{ LocalScripts = @{ Win11Debloat = $scriptPath } } }
+
+		(Start-Win11Debloat -AskOnly).Selection | Should -Be 'Use saved settings'
+		Mock Resolve-Selection { $null }
+		(Start-Win11Debloat -AskOnly).Selection | Should -Be "Don't debloat"
+
+		Test-Path (Join-Path $TestDrive 'Ran.txt') | Should -BeFalse
+	}
+
+	It "prints nothing with -AskOnly, not even when the script is missing" {
+		$global:MachineSpecificPaths = @{ Projects = @{ Self = @{ Root = $TestDrive } } }
+		$global:Configuration = @{ BootstrapConfig = @{ LocalScripts = @{ Win11Debloat = Join-Path $TestDrive 'Missing.ps1' } } }
+		Mock Write-LogTitle { }
+		Mock Write-LogWarning { }
+
+		Start-Win11Debloat -AskOnly | Should -BeNullOrEmpty
+
+		Should -Invoke Write-LogTitle -Times 0 -Exactly
+		Should -Invoke Write-LogWarning -Times 0 -Exactly
+		Should -Invoke Write-LogError -Times 0 -Exactly
+	}
 }

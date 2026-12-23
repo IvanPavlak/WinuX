@@ -26,4 +26,24 @@ Describe "Start-MicrosoftActivationScripts" {
 
 		Should -Invoke Resolve-Selection -Times 1 -Exactly
 	}
+
+	It "returns the answer with -AskOnly, and Enter as No" {
+		Mock cscript { 'not activated' }
+		Mock Resolve-Selection { 'Yes' }
+		(Start-MicrosoftActivationScripts -AskOnly).Selection | Should -Be 'Yes'
+
+		Mock Resolve-Selection { $null }
+		(Start-MicrosoftActivationScripts -AskOnly).Selection | Should -Be 'No'
+	}
+
+	It "prints nothing with -AskOnly when there is nothing to ask" {
+		Mock Write-LogTitle { }
+		Mock Write-LogWarning { }
+
+		Start-MicrosoftActivationScripts -AskOnly | Should -BeNullOrEmpty
+
+		Should -Invoke Write-LogTitle -Times 0 -Exactly
+		Should -Invoke Write-LogWarning -Times 0 -Exactly
+		Should -Invoke Resolve-Selection -Times 0 -Exactly
+	}
 }

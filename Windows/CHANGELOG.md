@@ -8,6 +8,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.32.0] - 2026-12-23
+
+### Added
+
+- Bootstrap module: `Request-BootstrapAnswers` asks every question of a Bootstrap run at the start. A `PersonalSteps` function with an `-AskOnly` switch joins in.
+- Application module: `Get-CondaPendingTerms` returns the conda channels whose Terms of Service are not accepted yet.
+- `-AskOnly` on `Rename-Machine`, `Start-MicrosoftActivationScripts`, `Start-Win11Debloat`, `Configure-WSL`, `Create-CondaEnvironments`, `Configure-NuGetConfig`, `Configure-NpmConfig` and `Restart-Machine`, and a parameter for each answer that had none: `-NewName`, `-UserPassword`, `-AcceptTermsOfService`, `-UserName`, `-AccessToken`.
+- `Update-SessionPath -RegistryOrder` gives the session the PATH order of a new terminal.
+
+### Changed
+
+- **Bootstrap asks its questions first and then runs on its own.** The restart at the end is one of them; after a failed personal step an early Yes is asked again. Enter skips the NuGet and npm tokens. The menus of Microsoft Activation Scripts and Win11Debloat, an installer window, the AI profile sign-ins and the first-launch setup of a WSL distribution without `DefaultWSLUsername` still ask when they run.
+- `Create-CondaEnvironments` asks whether to accept the Terms of Service of the conda channels when one is pending, instead of failing on every environment. Without a Yes it creates nothing and says so.
+
+### Fixed
+
+- `Rename-Machine` renames as the current administrator and no longer opens a credential prompt.
+- `Initialize-WSLEnvironment` installs `unzip` as root, so it no longer asks for the sudo password in the middle of a run.
+- Bootstrap brings the session PATH in line with the registry after the package and the personal steps, so a later step finds a program installed in the same run and does not pick an older copy of it.
+
 ## [3.31.0] - 2026-12-22
 
 ### Added
@@ -2401,7 +2421,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.31.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.32.0...HEAD
+[3.32.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.31.0...winux/v3.32.0
 [3.31.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.30.0...winux/v3.31.0
 [3.30.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.29.0...winux/v3.30.0
 [3.29.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.28.2...winux/v3.29.0

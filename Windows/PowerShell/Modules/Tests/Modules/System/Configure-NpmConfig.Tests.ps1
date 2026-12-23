@@ -187,4 +187,24 @@ Describe "Configure-NpmConfig" {
 		$output | Should -Not -Match ([regex]::Escape($script:token))
 		Should -Invoke Write-Host -Times 0 -ParameterFilter { "$Object" -match [regex]::Escape($script:token) }
 	}
+
+	It "asks with -AskOnly without writing, and the answer needs no question later" {
+		$answer = Configure-NpmConfig -AskOnly
+		Test-Path $script:npmrc | Should -BeFalse
+
+		Configure-NpmConfig @answer -BackupRoot $script:backupRoot
+
+		[System.IO.File]::ReadAllText($script:npmrc) | Should -Match "_authToken=test-token-1234"
+		Should -Invoke Custom-ReadHost -Times 1 -Exactly
+	}
+
+	It "keeps an empty -AskOnly answer, so the step does not ask again" {
+		Mock Custom-ReadHost { [securestring]::new() }
+
+		$answer = Configure-NpmConfig -AskOnly
+		Configure-NpmConfig @answer -BackupRoot $script:backupRoot
+
+		Should -Invoke Custom-ReadHost -Times 1 -Exactly
+		Test-Path $script:npmrc | Should -BeFalse
+	}
 }

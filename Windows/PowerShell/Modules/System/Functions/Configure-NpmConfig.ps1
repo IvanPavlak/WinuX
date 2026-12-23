@@ -28,6 +28,14 @@ function Configure-NpmConfig {
     .PARAMETER Override
         Ask for the token and rewrite every registry's lines even when they are already set.
 
+    .PARAMETER AccessToken
+        The token as a secure string, given in advance instead of asked. One that is empty or has
+        whitespace in it writes nothing, as when it is typed.
+
+    .PARAMETER AskOnly
+        Asks for the token when a run would need it and returns it as a hashtable of parameters for
+        the real run (still a secure string). Writes nothing. Used by Request-BootstrapAnswers.
+
     .PARAMETER BackupRoot
         Root of the unified backup sink an existing real npmrc is copied into before it is
         changed. Defaults to <Repo>\Backups\Windows resolved inside Backup-RepositoryItem.
@@ -45,20 +53,26 @@ function Configure-NpmConfig {
 		[Parameter(Mandatory = $false)]
 		[switch]$Override,
 
+		[Parameter(Mandatory = $false)]
+		[securestring]$AccessToken,
+
+		[Parameter(Mandatory = $false)]
+		[switch]$AskOnly,
+
 		[string]$BackupRoot = ""
 	)
 
-	Write-LogTitle "npm Config Setup"
+	if (-not $AskOnly) { Write-LogTitle "npm Config Setup" }
 
 	$npmrcPath = $MachineSpecificPaths.NpmConfig
 	if ([string]::IsNullOrWhiteSpace($npmrcPath)) {
-		Write-LogError "PathTemplates.NpmConfig is not set - no npmrc to write!"
+		if (-not $AskOnly) { Write-LogError "PathTemplates.NpmConfig is not set - no npmrc to write!" }
 		return
 	}
 
 	$registries = @(Get-ConfigSetting -Path 'NpmRegistries' -Default @())
 	if ($registries.Count -eq 0) {
-		Write-LogWarning "No registries in NpmRegistries - nothing to configure"
+		if (-not $AskOnly) { Write-LogWarning "No registries in NpmRegistries - nothing to configure" }
 		return
 	}
 
@@ -114,11 +128,11 @@ function Configure-NpmConfig {
 			$Override -or -not $configured
 		})
 	if ($pending.Count -eq 0) {
-		Write-LogSuccess "npm config is already configured for every registry => [$npmrcPath]"
+		if (-not $AskOnly) { Write-LogSuccess "npm config is already configured for every registry => [$npmrcPath]" }
 		return
 	}
 
-	$secureToken = Custom-ReadHost "`nEnter GitHub Personal Access Token (PAT) with read:packages: " -AsSecureString -AddNewLine:$false
+	$secureToken = $AccessToken ?? (Custom-ReadHost "`nEnter GitHub Personal Access Token (PAT) with read:packages for npm (or press Enter to skip): " -AsSecureString -AddNewLine:$false)
 	$token = ""
 	if ($secureToken -is [System.Security.SecureString] -and $secureToken.Length -gt 0) {
 		$BSTR = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
@@ -130,14 +144,23 @@ function Configure-NpmConfig {
 		}
 	}
 	if ([string]::IsNullOrWhiteSpace($token)) {
+		# Enter at the start of a run means no: handed on as an empty token, so the step does not ask later.
+		if ($AskOnly) { return @{ AccessToken = [securestring]::new() } }
+		if ($AccessToken) { Write-LogWarning "npm config skipped, no token given"; return }
 		Write-LogError "Token cannot be empty - npm config not changed"
 		return
 	}
 	# GitHub tokens have no whitespace: one that does is something else pasted by mistake.
 	if ($token -match '\s') {
+		if ($AskOnly) {
+			Write-LogError "A token has no spaces - that looks like something else pasted! Try again!"
+			return Configure-NpmConfig -AskOnly -Override:$Override
+		}
 		Write-LogError "A token has no spaces - that looks like something else pasted - npm config not changed"
 		return
 	}
+
+	if ($AskOnly) { return @{ AccessToken = $secureToken } }
 
 	foreach ($entry in $pending) {
 		$wanted = [ordered]@{ $entry.AuthKey = $token }

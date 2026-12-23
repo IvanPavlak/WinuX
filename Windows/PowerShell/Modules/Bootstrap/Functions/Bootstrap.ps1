@@ -19,7 +19,9 @@ function Bootstrap {
 		0. Test-ConfigurationSchema, which reports missing keys and every deprecated configuration
 		   key or step name still in use, with its replacement
 		1. (WithInitialSetup only) Initialize-Configuration (then the configuration is reloaded),
-		   Rename-Machine, Start-MicrosoftActivationScripts, Start-Win11Debloat
+		   Rename-Machine, Start-MicrosoftActivationScripts, Start-Win11Debloat.
+		   On every run, before the first of these steps: Request-BootstrapAnswers asks all the
+		   questions of the run in one go, so the rest needs nobody at the keyboard
 		2. Git identity guarantee (restored from GitConfig when unset), then Update-Repositories
 		   (opt-in via Steps.RepositoryUpdate) - which groups it pulls is governed by
 		   BootstrapConfig.RepositoryUpdateScope; one line per repository and a totals line
@@ -31,7 +33,9 @@ function Bootstrap {
 		7. WinGet, Scoop, and Chocolatey - install package managers then apps from CSVs
 		8. Upgrade all packages, fork-defined personal steps (BootstrapConfig.PersonalSteps: functions or
 		   external commands, optionally machine-gated; a failing entry is reported at the end of the
-		   run instead of stopping it), .NET EF CLI
+		   run instead of stopping it), .NET EF CLI. After the packages and again after the personal
+		   steps the session PATH is brought in line with the registry (Update-SessionPath
+		   -RegistryOrder), so later steps run the programs a new terminal would
 		9. Environment variables, Conda environments, NuGet config, npm config, taskbar pins, then
 		   Set-TaskbarSettings and Set-VisualEffects (no step toggle - both no-op until their
 		   configuration sections are set)
@@ -136,12 +140,22 @@ function Bootstrap {
 			# Re-resolve: Initialize-Configuration may have just written the local override
 			# whose BootstrapConfig.Steps should govern the rest of this run.
 			$steps = Resolve-BootstrapSteps -Skip $Skip -Include $Include
-			if ($steps.RenameMachine) { Rename-Machine } else { Write-LogWarning "Machine rename skipped (BootstrapConfig.Steps.RenameMachine)" }
-			if ($steps.MicrosoftActivationScripts) { Start-MicrosoftActivationScripts } else { Write-LogWarning "Microsoft Activation Scripts skipped - opt in via BootstrapConfig.Steps.MicrosoftActivationScripts" }
-			if ($steps.Win11Debloat) { Start-Win11Debloat } else { Write-LogWarning "Win11Debloat skipped - opt in via BootstrapConfig.Steps.Win11Debloat" }
 		}
 		else {
 			Write-LogTitle "Bootstrap Started"
+		}
+
+		# Every question of the run, asked now. Each answer is a hashtable of the parameters of the
+		# function it is named after; a function without one behaves as when called by hand.
+		$answers = (Request-BootstrapAnswers -Steps $steps -WithInitialSetup:$WithInitialSetup) ?? @{}
+
+		if ($WithInitialSetup) {
+			$answer = $answers['Rename-Machine'] ?? @{}
+			if ($steps.RenameMachine) { Rename-Machine @answer } else { Write-LogWarning "Machine rename skipped (BootstrapConfig.Steps.RenameMachine)" }
+			$answer = $answers['Start-MicrosoftActivationScripts'] ?? @{}
+			if ($steps.MicrosoftActivationScripts) { Start-MicrosoftActivationScripts @answer } else { Write-LogWarning "Microsoft Activation Scripts skipped - opt in via BootstrapConfig.Steps.MicrosoftActivationScripts" }
+			$answer = $answers['Start-Win11Debloat'] ?? @{}
+			if ($steps.Win11Debloat) { Start-Win11Debloat @answer } else { Write-LogWarning "Win11Debloat skipped - opt in via BootstrapConfig.Steps.Win11Debloat" }
 		}
 
 		# Guarantee a global git identity before any repository operation. Update-Repositories
@@ -223,7 +237,8 @@ function Bootstrap {
 		# WSL, so minimal profiles (fresh test VMs) skip the Ubuntu
 		# download, the interactive first-launch account setup, and the reboot it needs.
 		if ($steps.WSL) {
-			Configure-WSL
+			$answer = $answers['Configure-WSL'] ?? @{}
+			Configure-WSL @answer
 		}
 		else {
 			Write-LogWarning "WSL setup disabled for machine type [$global:MachineType] (BootstrapConfig.Steps.WSL) - skipping Configure-WSL, Initialize-WSLEnvironment, Configure-WSLSSH"
@@ -272,19 +287,27 @@ function Bootstrap {
 			Write-LogWarning "Package upgrade skipped - opt in via BootstrapConfig.Steps.UpgradeAll"
 		}
 
+		# An installer writes its folder to the registry PATH only, and this session was started
+		# before that. In registry order, so an older copy elsewhere on PATH does not win.
+		Update-SessionPath -RegistryOrder | Out-Null
+
 		# Fork-defined optional install steps (BootstrapConfig.PersonalSteps) - the base config
 		# ships an empty list, so a vanilla WinuX bootstrap runs nothing here. Entries are plain
 		# function names, machine-gated hashtables or external commands; see Invoke-PersonalSteps.
 		# A failing entry does not stop the run: its name comes back and is reported at the end.
-		$failedPersonalSteps = @(Invoke-PersonalSteps)
+		$failedPersonalSteps = @(Invoke-PersonalSteps -Answers $answers)
+		Update-SessionPath -RegistryOrder | Out-Null
 
 		if ($steps.DotnetEf) { Install-DotnetEf } else { Write-LogWarning "dotnet-ef skipped (BootstrapConfig.Steps.DotnetEf)" }
 
 		if ($steps.EnvironmentVariables) { Set-EnvironmentVariables -Auto } else { Write-LogWarning "Environment variables skipped (BootstrapConfig.Steps.EnvironmentVariables)" }
 
-		if ($steps.CondaEnvironments) { Create-CondaEnvironments } else { Write-LogWarning "Conda environments skipped (BootstrapConfig.Steps.CondaEnvironments)" }
-		if ($steps.NuGetConfig) { Configure-NuGetConfig } else { Write-LogWarning "NuGet config skipped - opt in via BootstrapConfig.Steps.NuGetConfig" }
-		if ($steps.NpmConfig) { Configure-NpmConfig } else { Write-LogWarning "npm config skipped - opt in via BootstrapConfig.Steps.NpmConfig" }
+		$answer = $answers['Create-CondaEnvironments'] ?? @{}
+		if ($steps.CondaEnvironments) { Create-CondaEnvironments @answer } else { Write-LogWarning "Conda environments skipped (BootstrapConfig.Steps.CondaEnvironments)" }
+		$answer = $answers['Configure-NuGetConfig'] ?? @{}
+		if ($steps.NuGetConfig) { Configure-NuGetConfig @answer } else { Write-LogWarning "NuGet config skipped - opt in via BootstrapConfig.Steps.NuGetConfig" }
+		$answer = $answers['Configure-NpmConfig'] ?? @{}
+		if ($steps.NpmConfig) { Configure-NpmConfig @answer } else { Write-LogWarning "npm config skipped - opt in via BootstrapConfig.Steps.NpmConfig" }
 
 		if ($steps.Taskbar) { Configure-Taskbar -FromBootstrap } else { Write-LogWarning "Taskbar pins skipped (BootstrapConfig.Steps.Taskbar)" }
 
@@ -384,7 +407,11 @@ function Bootstrap {
 			Write-LogSuccess "Bootstrap completed"
 		}
 
-		Restart-Machine
+		# A Yes from the start does not hold after a failed step: a restart would hide the failure above,
+		# so the question is asked again.
+		$answer = $answers['Restart-Machine'] ?? @{}
+		if ($failedPersonalSteps.Count -gt 0 -and $answer['Selection'] -eq 'Yes') { $answer = @{} }
+		Restart-Machine @answer
 	}
 	catch {
 		Write-LogError "Bootstrap failed => $($_.Exception.Message)" -Exception $_

@@ -30,6 +30,17 @@ function Configure-WSL {
 		-Scope WSL (restoring only the WSL symlinks the reinstall wiped), and Configure-WSLSSH.
 		Alias: -Override.
 
+	.PARAMETER UserPassword
+		The password of the WSL user account as a secure string, given in advance instead of asked
+		at the terminal. Used only when the account is created. It reaches WSL through a pipe,
+		never on a command line.
+
+	.PARAMETER AskOnly
+		Asks for that password (twice) when a run would create the account and returns it as a
+		hashtable of parameters for the real run. Installs nothing. Asks nothing without a
+		`DefaultWSLUsername`: the distribution's own first-launch setup asks then. Used by
+		Request-BootstrapAnswers.
+
 	.EXAMPLE
 		Configure-WSL
 		Enables WSL and installs the default distribution if needed.
@@ -40,9 +51,30 @@ function Configure-WSL {
 	#>
 	param(
 		[Alias("Override")]
-		[switch]$Force
+		[switch]$Force,
+
+		[Parameter()]
+		[securestring]$UserPassword,
+
+		[Parameter()]
+		[switch]$AskOnly
 	)
 	try {
+		if ($AskOnly) {
+			$newUser = Get-ConfigSetting -Path 'DefaultWSLUsername'
+			if (-not (Test-ConfigValue (Get-ConfigSetting -Path 'DefaultWSLDistribution')) -or -not (Test-ConfigValue $newUser)) { return }
+			if (-not $Force -and (Test-WSLEnabled) -and (Test-WSLDistributionInstalled)) { return }
+
+			while ($true) {
+				$first = Custom-ReadHost "`nChoose the password of the WSL user [$($newUser.ToLower())] (used for sudo): " -AsSecureString -AddNewLine:$false
+				$second = Custom-ReadHost "`nRepeat the password: " -AsSecureString -AddNewLine:$false
+				$plain = [System.Net.NetworkCredential]::new('', $first).Password
+				if (-not $plain) { Write-LogError "The password cannot be empty! Try again!" }
+				elseif ($plain -cne [System.Net.NetworkCredential]::new('', $second).Password) { Write-LogError "The passwords differ! Try again!" }
+				else { return @{ UserPassword = $first } }
+			}
+		}
+
 		Write-LogTitle "Configuring WSL"
 
 		Test-AdminPrivileges
@@ -90,9 +122,18 @@ function Configure-WSL {
 					# A fresh --no-launch install runs as root, so the account can be created
 					# without the interactive first-launch wizard.
 					Invoke-LoggedCommand { wsl -d $distro -u root useradd --create-home --shell /bin/bash --groups "adm,sudo" $wslUser 2>&1 }
-					Write-LogWarning "Set the password for [$wslUser] (used for sudo):" -BlankLineAfter
-					# Called directly: it asks for the password at the terminal.
-					wsl -d $distro -u root passwd $wslUser
+					$passwordSet = $false
+					if ($UserPassword) {
+						# Through the pipe, never as an argument; tr drops the carriage return PowerShell ends the line with.
+						"${wslUser}:$([System.Net.NetworkCredential]::new('', $UserPassword).Password)" | wsl -d $distro -u root -e sh -c "tr -d '\r' | chpasswd"
+						$passwordSet = $LASTEXITCODE -eq 0
+						if (-not $passwordSet) { Write-LogError "The password given for [$wslUser] could not be set" }
+					}
+					if (-not $passwordSet) {
+						Write-LogWarning "Set the password for [$wslUser] (used for sudo):" -BlankLineAfter
+						# Called directly: it asks for the password at the terminal.
+						wsl -d $distro -u root passwd $wslUser
+					}
 
 					# Make it the default user via /etc/wsl.conf (distro-agnostic, unlike the
 					# per-distro launcher exe). Update an existing [user] section in place

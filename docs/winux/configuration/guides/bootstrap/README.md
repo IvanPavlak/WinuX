@@ -17,6 +17,7 @@ The [Bootstrap module reference](../../../modules/bootstrap.md) is the authority
 | `Import-AppCsv` | `BootstrapConfig.DataFiles`, `PathTemplates.Projects.Self` | [Import-AppCsv](Import-AppCsv.md) |
 | `Invoke-PersonalSteps` | `BootstrapConfig` | [Invoke-PersonalSteps](Invoke-PersonalSteps.md) |
 | `Load-PathConfiguration` | `BasePaths`, `DefaultMachineType`, `HostnameToMachineType`, `Universal` | [Load-PathConfiguration](Load-PathConfiguration.md) |
+| `Request-BootstrapAnswers` | `BootstrapConfig` | [Request-BootstrapAnswers](Request-BootstrapAnswers.md) |
 | `Resolve-BootstrapSteps` | `BootstrapConfig` | [Resolve-BootstrapSteps](Resolve-BootstrapSteps.md) |
 | `Resolve-PackageManagers` | `PackageManagers` | [Resolve-PackageManagers](Resolve-PackageManagers.md) |
 | `Resolve-RepositoryUpdateScope` | `BootstrapConfig` (or the key `-Path` names) | [Resolve-RepositoryUpdateScope](Resolve-RepositoryUpdateScope.md) |

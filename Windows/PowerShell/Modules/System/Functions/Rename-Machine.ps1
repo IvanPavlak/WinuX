@@ -17,6 +17,14 @@ function Rename-Machine {
     .PARAMETER Override
         Force reconfiguration of the hostname even if it's already set.
 
+    .PARAMETER NewName
+        The new hostname, given in advance: no question is asked. An empty one skips the rename,
+        an invalid one is reported and changes nothing.
+
+    .PARAMETER AskOnly
+        Asks whether to rename and for the name, and returns the answer as a hashtable of
+        parameters for the real run. Renames nothing. Used by Request-BootstrapAnswers.
+
     .EXAMPLE
         Rename-Machine
         Sets the hostname if not already configured. Shows the configured hostname if already set.
@@ -26,22 +34,37 @@ function Rename-Machine {
         Prompts for a new hostname, ignoring the current one.
     #>
 	param (
-		[switch]$Override
+		[switch]$Override,
+
+		[Parameter()]
+		[AllowEmptyString()]
+		[string]$NewName,
+
+		[Parameter()]
+		[switch]$AskOnly
 	)
+
+	$nameGiven = $PSBoundParameters.ContainsKey('NewName')
 
 	Test-AdminPrivileges
 
-	Write-LogTitle "Setup Machine Name"
+	if (-not $AskOnly) { Write-LogTitle "Setup Machine Name" }
 
 	$skipHostnames = @((Get-ConfigSetting -Path 'HostnameToMachineType' -Default @{}).Keys)
 	$currentHostname = $env:COMPUTERNAME
 
 	if (($skipHostnames -contains $currentHostname) -and -not $Override) {
-		Write-LogWarning "Machine name already configured correctly to => [${currentHostname}]"
+		if (-not $AskOnly) { Write-LogWarning "Machine name already configured correctly to => [${currentHostname}]" }
 		return
 	}
 
-	if ($Override) {
+	if ($nameGiven) {
+		if ([string]::IsNullOrWhiteSpace($NewName)) {
+			Write-LogWarning "Machine renaming skipped!"
+			return
+		}
+	}
+	elseif ($Override) {
 		Write-LogStep " Current Hostname => [$currentHostName]"
 
 		$keepOrRenameChoice = Resolve-Selection `
@@ -51,6 +74,7 @@ function Rename-Machine {
 
 		if ($keepOrRenameChoice -eq "Keep current") {
 			Write-LogSuccess "Keeping current hostname => [$currentHostName]"
+			if ($AskOnly) { return @{ NewName = "" } }
 			return
 		}
 	}
@@ -61,16 +85,20 @@ function Rename-Machine {
 			-AllowEmptyPromptResponse:$true
 
 		if ($null -eq $selection -or $selection -eq "No") {
+			if ($AskOnly) { return @{ NewName = "" } }
 			Write-LogWarning "Machine renaming skipped!"
 			return
 		}
 	}
 
 	while ($true) {
-		$newName = Custom-ReadHost "`nProvide new machine name (or press Enter to cancel): " -AddNewLine:$false
+		if (-not $nameGiven) {
+			$NewName = Custom-ReadHost "`nProvide new machine name (or press Enter to cancel): " -AddNewLine:$false
+		}
 
 		if ([string]::IsNullOrWhiteSpace($newName)) {
 			Write-LogError "Machine renaming cancelled!"
+			if ($AskOnly) { return @{ NewName = "" } }
 			return
 		}
 
@@ -89,10 +117,12 @@ function Rename-Machine {
 			$isValid = $false
 		}
 
+		if ($isValid -and $AskOnly) { return @{ NewName = $NewName } }
+
 		if ($isValid) {
 			try {
 				Write-LogSuccess "Renaming machine to [$newName]!"
-				Rename-Computer -NewName $newName -LocalCredential $env:Username -ErrorAction Stop
+				Rename-Computer -NewName $newName -ErrorAction Stop
 				Write-LogSuccess "Success! Restart the computer for the change to take effect!"
 				break
 			}
@@ -101,7 +131,10 @@ function Rename-Machine {
 			}
 		}
 		else {
-			Write-LogStep " Try again!"
+			if (-not $nameGiven) { Write-LogStep " Try again!" }
 		}
+
+		# A name given in advance would only fail the same way again.
+		if ($nameGiven) { return }
 	}
 }
