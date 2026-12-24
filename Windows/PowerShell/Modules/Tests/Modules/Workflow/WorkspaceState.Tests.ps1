@@ -15,7 +15,7 @@ BeforeAll {
 	# cover persistence and merge semantics, so the delta is stubbed and asserted separately in
 	# Get-WorkspaceOpenDelta.Tests.ps1.
 	function Get-WorkspaceOpenDelta {
-		param($Workspace, $ExistingWindowHandles, $ExistingTerminalTabs, $DesktopOffset, [switch]$Alongside, $ProtectedWindowHandles)
+		param($Workspace, $ExistingWindowHandles, $ExistingTerminalTabs, $DesktopOffset, [switch]$Alongside, $ProtectedWindowHandles, $ShellWindowHandle, $PreviousEntry)
 	}
 
 	function Get-WorkspaceStatePath { $script:TestStatePath }
@@ -41,7 +41,7 @@ Describe "Workspace state persistence" {
 		Mock Write-LogWarning { }
 
 		Mock Get-WorkspaceOpenDelta {
-			param($Workspace, $ExistingWindowHandles, $ExistingTerminalTabs, $DesktopOffset, [switch]$Alongside, $ProtectedWindowHandles)
+			param($Workspace, $ExistingWindowHandles, $ExistingTerminalTabs, $DesktopOffset, [switch]$Alongside, $ProtectedWindowHandles, $ShellWindowHandle, $PreviousEntry)
 			New-TestEntry -Workspace $Workspace -Alongside:$Alongside -DesktopOffset $DesktopOffset -Windows @(
 				[ordered]@{ Handle = 101; ProcessId = 11; ProcessName = 'firefox'; Title = "$Workspace tab" }
 			)
@@ -214,6 +214,16 @@ Describe "Workspace state persistence" {
 
 			Should -Invoke Get-WorkspaceOpenDelta -Times 1 -ParameterFilter {
 				$ProtectedWindowHandles -and $ProtectedWindowHandles.Contains([IntPtr]9)
+			}
+		}
+
+		It "forwards the shell's window and the workspace's earlier entry to the delta" {
+			$previous = New-TestEntry -Workspace 'Server'
+
+			Save-WorkspaceState -Workspace 'Server' -ShellWindowHandle 407 -PreviousEntry $previous -StatePath $script:TestStatePath
+
+			Should -Invoke Get-WorkspaceOpenDelta -Times 1 -Exactly -ParameterFilter {
+				$ShellWindowHandle -eq 407 -and @($PreviousEntry).Count -eq 1 -and $PreviousEntry[0].ShellPid -eq 4242
 			}
 		}
 
