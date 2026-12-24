@@ -27,12 +27,17 @@ function Wait-ForWorkspaceWindows {
 		window it already tracks, then any window past its generic title, and a generic-titled one
 		only when nothing else is open.
 
+		Any other titled entry waits for its title for a while: an application's splash screen is
+		a window of its process too, and it can hold still long enough to pass for the real one.
+		A window carrying the entry's title is taken first, and one without it counts only after
+		TitleGraceSeconds.
+
 	.PARAMETER LayoutConfig
 		The layout configuration array containing window definitions with ProcessName
 		and/or WindowTitle properties. When both are provided for a window, a window of
 		that process matches by process OR title (a still-loading browser window counts
-		before its title has resolved), but never a window of another process, whatever
-		its title says.
+		before its title has resolved, any other window only after TitleGraceSeconds), but
+		never a window of another process, whatever its title says.
 
 	.PARAMETER TimeoutSeconds
 		Maximum number of seconds to wait for all windows. Default is 15 seconds.
@@ -64,6 +69,14 @@ function Wait-ForWorkspaceWindows {
 		its process pattern after this many seconds, so a dead or mistyped app does not
 		burn the whole TimeoutSeconds. Abandoned entries are reported in the result's
 		Abandoned list and make Success $false. Default is 10; 0 disables the fail-fast.
+
+	.PARAMETER TitleGraceSeconds
+		How long a titled entry waits for a window carrying its title before a window of its
+		process counts whatever its title says, measured from the first window the entry had.
+		It keeps a splash screen from passing for the application's window. It never runs past
+		half of TimeoutSeconds, so a window whose title never matches cannot turn into a
+		timeout. Browser entries, untitled entries and windows that existed before the open are
+		not held back. Default is 15; 0 counts such a window right away.
 
 	.PARAMETER RequireStableDimensions
 		When enabled, requires window dimensions to remain stable (not resizing)
@@ -160,6 +173,11 @@ function Wait-ForWorkspaceWindows {
 		# whole TimeoutSeconds. 0 disables the fail-fast.
 		[Parameter()]
 		[int]$ProcessAbsentGraceSeconds = 10,
+
+		# How long a titled non-browser entry holds out for its title before any window of its
+		# process counts. DBeaver took almost 9 s to replace its splash screen; 0 disables the hold.
+		[Parameter()]
+		[double]$TitleGraceSeconds = 15,
 
 		[Parameter()]
 		[switch]$RequireStableDimensions = $true,
@@ -287,6 +305,9 @@ function Wait-ForWorkspaceWindows {
 		$ew.ExcludeTitles = [string[]]@()
 		if ($sharedClaim -and $relation.CatchAll) { $ew.ExcludeTitles = [string[]]@($relation.SiblingTitles | Where-Object { $_ }) }
 		$ew.ClaimsWindow = $ew.IsDuplicateKey -or $sharedClaim
+		# A lone titled entry prefers its own title and holds out for it (TitleGraceSeconds).
+		# Browsers keep their own title handling, and TitleStrict entries never settle for less.
+		$ew.PrefersTitle = [bool]($TitleGraceSeconds -gt 0 -and $ew.SearchWindowTitle -and $relation -and -not $relation.BrowserLike -and -not $ew.TitleStrict)
 	}
 
 	if ($expectedWindows.Count -eq 0) {
@@ -318,6 +339,10 @@ function Wait-ForWorkspaceWindows {
 		"Chromium",
 		"DBeaver"
 	)
+
+	# A window no larger than this is not initialized yet
+	$minWidth = 50
+	$minHeight = 50
 
 	# Track window titles for stability checking
 	$windowTitleHistory = @{}
@@ -533,6 +558,16 @@ function Wait-ForWorkspaceWindows {
 						$windows = @($windows | Where-Object { -not $iterationClaimedHandles.Contains($_.Handle) })
 					}
 
+					# The application's own window over a splash screen or dialog open next to it, unless
+					# it is still too small to count: the entry would then wait for it alone.
+					if ($expectedWindow.PrefersTitle -and @($windows).Count -gt 1) {
+						$titledWindows = @($windows | Where-Object {
+								$_.Width -gt $minWidth -and $_.Height -gt $minHeight -and
+								(Test-WindowTitleMatch -WindowTitle ([string]$_.Title) -Patterns @($expectedWindow.SearchWindowTitle))
+							})
+						if ($titledWindows.Count -gt 0) { $windows = $titledWindows }
+					}
+
 					if ($windows -and $windows.Count -gt 0) {
 						# This entry has matched at least once - never a fail-fast candidate.
 						[void]$entryEverMatched.Add($expectedWindow.Description)
@@ -579,8 +614,6 @@ function Wait-ForWorkspaceWindows {
 
 						# Check if window has proper dimensions (indicating it's fully initialized)
 						# Some apps like DBeaver create a process/handle but the GUI takes time to initialize
-						$minWidth = 50
-						$minHeight = 50
 						$hasProperDimensions = ($window.Width -gt $minWidth) -and ($window.Height -gt $minHeight)
 
 						if (-not $hasProperDimensions) {
@@ -744,6 +777,21 @@ function Wait-ForWorkspaceWindows {
 							}
 						}
 
+						$titleMatchesEntry = (-not $expectedWindow.SearchWindowTitle) -or (Test-WindowTitleMatch -WindowTitle $windowTitle -Patterns @($expectedWindow.SearchWindowTitle))
+
+						# A window that holds still under another title may be a splash screen: DBeaver's
+						# passed for its main window, which then replaced it in the middle of the snap.
+						# Hold out for the entry's title, but only for a while - a title can also drift
+						# for good, and such a window must still count well before the timeout.
+						if ($isStable -and $expectedWindow.PrefersTitle -and -not $titleMatchesEntry -and -not $preExistingWindowHandles.Contains($window.Handle)) {
+							$titleHeldSeconds = ($currentTime - $windowTitleHistory[$windowKey].FirstSeen).TotalSeconds
+							$waitedSeconds = ($currentTime - $startTime).TotalSeconds
+							if ($titleHeldSeconds -lt $TitleGraceSeconds -and $waitedSeconds -lt ($TimeoutSeconds / 2)) {
+								$isStable = $false
+								$notFoundWindows.Add("$($expectedWindow.Description) (waiting for its title, now: '$windowTitle')")
+							}
+						}
+
 						# Window is individually stable if it's been stable for the required duration
 						if ($isStable) {
 							$windowFound = $true
@@ -752,12 +800,12 @@ function Wait-ForWorkspaceWindows {
 								$windowTitleHistory[$windowKey].StableAt = $currentTime
 							}
 							# The desktop hand-over counts a titled entry only on a window whose title
-							# matches ITS pattern. Found-by-process is enough for the wait itself (the
-							# layout pass sorts the browser windows out afterwards), but a desktop
+							# matches ITS pattern. Found-by-process is enough for the wait itself (at once
+							# for a browser, whose windows the layout pass sorts out afterwards, and after
+							# TitleGraceSeconds for any other application), but a desktop
 							# handed over on a "Slack" entry that was stable on some other browser window
 							# had its pass search for a window that was not there yet, and paid the
 							# not-found ladder for it inside the wait.
-							$titleMatchesEntry = (-not $expectedWindow.SearchWindowTitle) -or (Test-WindowTitleMatch -WindowTitle $windowTitle -Patterns @($expectedWindow.SearchWindowTitle))
 							if ($titleMatchesEntry) {
 								$stableWindowsThisIteration[$expectedWindow.Description] = $window
 							}

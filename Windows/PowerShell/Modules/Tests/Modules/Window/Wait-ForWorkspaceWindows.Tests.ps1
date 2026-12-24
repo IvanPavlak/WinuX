@@ -464,6 +464,128 @@ Describe "Wait-ForWorkspaceWindows" {
 		}
 	}
 
+	Context "A titled entry holds out for its title (-TitleGraceSeconds)" {
+		# A splash screen is a window of the application's process and holds still long enough to
+		# pass for the real one. The windows on screen depend on the virtual time.
+		BeforeEach {
+			$script:splash = [PSCustomObject]@{ Handle = [IntPtr]501; Title = 'App'; ProcessName = 'App'; Left = 0; Top = 0; Width = 540; Height = 270 }
+			$script:main = [PSCustomObject]@{ Handle = [IntPtr]502; Title = 'App 1.2'; ProcessName = 'App'; Left = 0; Top = 0; Width = 1600; Height = 900 }
+			$script:mainAppearsMs = 3000
+			$script:splashStays = $false
+			Mock Get-WindowHandle {
+				$mainIsThere = $script:clock.ElapsedMs() -ge $script:mainAppearsMs
+				$present = @()
+				if (-not $mainIsThere -or $script:splashStays) { $present += $script:splash }
+				if ($mainIsThere) { $present += $script:main }
+				$present
+			}
+			$script:layout = @(@{ ProcessName = 'App'; WindowTitle = 'App \d.*' })
+			$script:moved = @()
+			$script:onStable = { param($entry, $window) $script:moved += $window.Handle }
+		}
+
+		It "does not end on the splash screen but on the window that carries the title" {
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 60 -OnWindowStable $script:onStable
+
+			$result.Success | Should -BeTrue
+			@($result.WindowStates.Keys) | Should -Be @([IntPtr]502)
+			$script:moved | Should -Be @([IntPtr]502)
+			($script:clock.ElapsedMs() / 1000) | Should -BeGreaterOrEqual 4
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 4.5
+		}
+
+		It "takes the window that carries the title while the splash screen is still listed first" {
+			$script:splashStays = $true
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 60 -OnWindowStable $script:onStable
+
+			$result.Success | Should -BeTrue
+			$script:moved | Should -Be @([IntPtr]502)
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 4.5
+		}
+
+		It "counts a window whose title never matches once the grace period is over, without an early move" {
+			$script:mainAppearsMs = [long]::MaxValue
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 60 -OnWindowStable $script:onStable
+
+			$result.Success | Should -BeTrue
+			@($result.WindowStates.Keys) | Should -Be @([IntPtr]501)
+			$script:moved.Count | Should -Be 0
+			($script:clock.ElapsedMs() / 1000) | Should -BeGreaterOrEqual 15
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 15.5
+		}
+
+		It "measures the grace period from the first window of the entry, not from the start of the wait" {
+			Mock Get-WindowHandle { if ($script:clock.ElapsedMs() -ge 5000) { $script:splash } }
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 60 -ProcessAbsentGraceSeconds 0
+
+			$result.Success | Should -BeTrue
+			($script:clock.ElapsedMs() / 1000) | Should -BeGreaterOrEqual 20
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 20.5
+		}
+
+		It "does not wait for a window that carries the title but never grows to a usable size" {
+			$script:mainAppearsMs = 0
+			$script:splashStays = $true
+			$script:main.Width = 10
+			$script:main.Height = 10
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 60
+
+			$result.Success | Should -BeTrue
+			@($result.WindowStates.Keys) | Should -Be @([IntPtr]501)
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 15.5
+		}
+
+		It "never holds out past half of the timeout, so such a window cannot turn into a timeout" {
+			$script:mainAppearsMs = [long]::MaxValue
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 6
+
+			$result.Success | Should -BeTrue
+			($script:clock.ElapsedMs() / 1000) | Should -BeGreaterOrEqual 3
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 3.5
+		}
+
+		It "counts the window right away when the grace period is 0" {
+			# The splash screen is listed first, and with no grace period the title gives no preference.
+			$script:mainAppearsMs = 0
+			$script:splashStays = $true
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 60 -TitleGraceSeconds 0
+
+			$result.Success | Should -BeTrue
+			@($result.WindowStates.Keys) | Should -Be @([IntPtr]501)
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 1.5
+		}
+
+		It "does not hold back a window that existed before the open" {
+			$script:mainAppearsMs = [long]::MaxValue
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig $script:layout -TimeoutSeconds 60 -Claims (New-WindowClaimSet -Existing @([IntPtr]501))
+
+			$result.Success | Should -BeTrue
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 0.5
+		}
+
+		It "does not hold back <Name>" -ForEach @(
+			@{ Name = 'an untitled entry'; Process = 'App'; Title = $null }
+			@{ Name = 'a browser entry'; Process = 'firefox'; Title = '.*Slack.*' }
+		) {
+			$script:mainAppearsMs = [long]::MaxValue
+			$script:splash.ProcessName = $Process
+			$entry = @{ ProcessName = $Process }
+			if ($Title) { $entry.WindowTitle = $Title }
+
+			$result = Wait-ForWorkspaceWindows -LayoutConfig @($entry) -TimeoutSeconds 60 -FocusWindows:$false
+
+			$result.Success | Should -BeTrue
+			($script:clock.ElapsedMs() / 1000) | Should -BeLessThan 1.5
+		}
+	}
+
 	Context "Entries sharing one process under different titles" {
 		# Two VS Code folders, or a titled VS Code entry next to an untitled catch-all: each entry
 		# waits for its OWN window, and no two of them settle on the same one. Get-WindowHandle
