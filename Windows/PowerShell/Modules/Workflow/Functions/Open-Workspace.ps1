@@ -410,6 +410,27 @@ function Open-Workspace {
 			Write-LogDebug " [Open-Workspace] Preserving live alongside workspace(s) => [$($protectedNames -join ', ')] ($($openProtection.WindowHandles.Count) protected window(s))" -Style Success
 		}
 
+		# The terminal window this command was typed in. A plain open puts the workspace's tabs next to
+		# this shell, and the diff below never records a window that was already there, so the tracker
+		# has to name it for Close-Workspace to take the window down. Resolved before any action runs,
+		# while this tab is still the active one, and left at 0 when it would be a guess. An alongside
+		# open needs none of this: it creates its window, which the diff records whole.
+		$shellWindowHandle = [int64]0
+		$shellTabTitle = $null
+		# What the tracker holds before this open replaces it. Read once, up front: the save of the
+		# first workspace of "Open-Workspace a, b" already drops the entry of the second.
+		$previousEntries = @()
+		if (-not $Alongside) {
+			$previousState = Get-WorkspaceState
+			if ($previousState) { $previousEntries = @($previousState.Entries) }
+
+			$hostingTerminal = Resolve-HostingTerminalTab
+			if ($hostingTerminal -and $hostingTerminal.Exact) {
+				$shellWindowHandle = [int64]$hostingTerminal.Handle
+				$shellTabTitle = [string]$hostingTerminal.TabTitle
+			}
+		}
+
 		# How many workspaces of THIS invocation have been recorded so far. Only the first one of a
 		# plain run defines the session (and so adopts what is on screen); the rest append to it.
 		$workspacesRecorded = 0
@@ -632,13 +653,21 @@ function Open-Workspace {
 				# running"). Without that, such an app escapes one teardown, is already running at
 				# every later open, is never recorded again, and can never be closed.
 				# Get-WorkspaceOpenDelta keeps Universal.VisibleWindowExclusions out of that claim,
-				# so the terminal window this was typed in stays nobody's to close.
+				# so the terminal window this was typed in is not claimed whole. ShellWindowHandle only
+				# names it, for Close-Workspace to close this shell's tab when nothing else is left there.
 				#
 				# -Alongside must not adopt: it adds to a screen other workspaces are using, and
 				# claiming their windows would let closing this one take theirs. Later workspaces of
 				# a multi-workspace plain run likewise only claim what they created, and append so
 				# they do not replace the entry of the workspace that defined the session.
 				$isFirstOfPlainRun = (-not $Alongside) -and ($workspacesRecorded -eq 0)
+
+				# Typed in one of the tabs this workspace opened earlier: that tab is recorded as such,
+				# so it is not the extra shell tab, and whatever else is in the window is not either.
+				$previousEntry = @($previousEntries | Where-Object { [string]$_.Workspace -ieq $workspaceName })
+				$typedInOwnTab = @($previousEntry | ForEach-Object { $_.TerminalTabs } | Where-Object {
+						$_ -and [int64]$_.WindowHandle -eq $shellWindowHandle -and [string]$_.Title -eq $shellTabTitle
+					}).Count -gt 0
 
 				$saveStateParams = @{
 					Workspace               = $workspaceName
@@ -649,6 +678,8 @@ function Open-Workspace {
 					Alongside               = [bool]$Alongside
 					AdoptUnclaimed          = [bool]$isFirstOfPlainRun
 					Append                  = ($workspacesRecorded -gt 0)
+					ShellWindowHandle       = if ($typedInOwnTab) { [int64]0 } else { $shellWindowHandle }
+					PreviousEntry           = $previousEntry
 				}
 
 				# A plain rerun's tracker write must carry the surviving alongside entries forward

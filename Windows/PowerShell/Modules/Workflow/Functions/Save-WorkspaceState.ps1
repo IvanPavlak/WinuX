@@ -70,6 +70,14 @@ function Save-WorkspaceState {
 		Get-WorkspaceOpenDelta so adoption can never claim a preserved workspace's windows (or
 		its terminal tabs) into this entry.
 
+	.PARAMETER ShellWindowHandle
+		Handle of the terminal window the open was typed in. Forwarded to Get-WorkspaceOpenDelta,
+		which records it; 0 (the default) means it is not known.
+
+	.PARAMETER PreviousEntry
+		The entries this workspace had before a plain open of it. Forwarded to Get-WorkspaceOpenDelta,
+		which carries over the terminal windows and tabs of theirs that are still open.
+
 	.PARAMETER Entry
 		Low-level form: write exactly these entries, replacing the file. Used by Close-Workspace to
 		persist what remains open after a teardown, and by Kill-All to clear the tracker. Pass an
@@ -118,6 +126,14 @@ function Save-WorkspaceState {
 		[Parameter(ParameterSetName = 'Record')]
 		[object]$ProtectedWindowHandles,
 
+		[Parameter(ParameterSetName = 'Record')]
+		[int64]$ShellWindowHandle = 0,
+
+		[Parameter(ParameterSetName = 'Record')]
+		[AllowNull()]
+		[AllowEmptyCollection()]
+		[object[]]$PreviousEntry,
+
 		[Parameter(Mandatory = $true, ParameterSetName = 'Entries')]
 		[AllowEmptyCollection()]
 		[object[]]$Entry,
@@ -143,12 +159,15 @@ function Save-WorkspaceState {
 				DesktopOffset           = $DesktopOffset
 				Alongside               = [bool]$Alongside
 				AdoptUnclaimed          = [bool]$AdoptUnclaimed
+				ShellWindowHandle       = $ShellWindowHandle
 			}
 			# A preserved workspace's windows must never be adopted into this entry, or closing
 			# this workspace would take them down with it.
 			if ($PSBoundParameters.ContainsKey('ProtectedWindowHandles') -and $null -ne $ProtectedWindowHandles) {
 				$deltaParams['ProtectedWindowHandles'] = $ProtectedWindowHandles
 			}
+
+			if ($PreviousEntry) { $deltaParams['PreviousEntry'] = $PreviousEntry }
 
 			$recorded = Get-WorkspaceOpenDelta @deltaParams
 

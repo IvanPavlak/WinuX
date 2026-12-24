@@ -28,6 +28,7 @@ BeforeAll {
 			DesktopOffset = $DesktopOffset
 			OpenedUtc     = '2026-07-27T09:00:00.0000000+00:00'
 			ShellPid      = 4242
+			ShellWindow   = 777
 			Windows       = $Windows
 			TerminalTabs  = $TerminalTabs
 		}
@@ -106,6 +107,8 @@ Describe "Workspace state persistence" {
 
 			$read.Workspace | Should -Be 'Server'
 			$read.DesktopOffset | Should -Be 3
+			$read.ShellPid | Should -Be 4242
+			$read.ShellWindow | Should -Be 777
 			$read.Windows[0].Handle | Should -Be 4242
 			$read.Windows[0].ProcessName | Should -Be 'firefox'
 			# Single quotes inside a title would end the literal early if they were not doubled.

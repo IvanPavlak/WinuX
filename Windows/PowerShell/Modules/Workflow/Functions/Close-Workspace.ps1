@@ -56,8 +56,13 @@ function Close-Workspace {
 		  synthesized keystrokes), and the window is left to disappear with its last tab, because a
 		  WM_CLOSE on a multi-tab window raises a confirmation dialog. A terminal window the
 		  workspace OPENED (the -Alongside flow creates one) belongs to it whole, so every tab in it
-		  goes; a window it merely put tabs into keeps everything else. Either way, an owned window
-		  still standing after the tab pass is closed directly rather than left running.
+		  goes; a window it merely put tabs into keeps everything else. An owned window still
+		  standing after the tab pass is closed directly rather than left running.
+		- A plain open puts its tabs into the terminal window it was typed in, next to that shell's own
+		  tab. That tab goes too when it is the only one the workspace would leave in the window, so
+		  the window does not outlive the workspace. It stays when other tabs are open next to it,
+		  when this command runs in it, when its shell has ended, or when a workspace that stays open
+		  uses the window.
 		- Reading those tabs can require bringing the workspace's virtual desktop on screen first:
 		  Windows Terminal only composes its tab strip while its desktop is visible, and reports no
 		  tabs at all otherwise. The view is put back before the desktop sweep, and a terminal that
@@ -262,12 +267,20 @@ function Close-Workspace {
 	$protectedIdentities = New-Object 'System.Collections.Generic.HashSet[string]'
 	$windowIdentity = { param($ProcessName, $Title) ("{0}|{1}" -f [string]$ProcessName, [string]$Title).ToLowerInvariant() }
 
+	# The terminal windows a surviving workspace uses in any way: opened, put tabs into, or typed in.
+	$protectedTerminals = New-Object 'System.Collections.Generic.HashSet[int64]'
+
 	foreach ($survivingEntry in $survivingEntries) {
 		foreach ($survivingWindow in @($survivingEntry.Windows)) {
 			if (-not $survivingWindow) { continue }
 			[void]$protectedHandles.Add([int64]$survivingWindow.Handle)
+			[void]$protectedTerminals.Add([int64]$survivingWindow.Handle)
 			[void]$protectedIdentities.Add((& $windowIdentity $survivingWindow.ProcessName $survivingWindow.Title))
 		}
+		foreach ($survivingTab in @($survivingEntry.TerminalTabs)) {
+			if ($survivingTab) { [void]$protectedTerminals.Add([int64]$survivingTab.WindowHandle) }
+		}
+		[void]$protectedTerminals.Add([int64]$survivingEntry.ShellWindow)
 	}
 
 	# Which desktops a set of windows is on RIGHT NOW. Always observed live, never stored: desktop
@@ -467,11 +480,35 @@ function Close-Workspace {
 			$tabsByWindow[$tabWindowHandle] += [string]$tabRecord.Title
 		}
 
+		# The window a plain open was typed in, when the shell that ran it is still there to be closed.
+		# The process has to be a PowerShell that started before the open: a process ID is reused once
+		# its shell has ended, and what is left in the window is then not the workspace's. An entry
+		# written before ShellWindow existed reads as 0 and is left as it was.
+		$shellWindow = [int64]$entry.ShellWindow
+		if ($shellWindow -ne 0) {
+			$shellIsOpen = $false
+			if ([int]$entry.ShellPid -ne $PID -and -not $protectedTerminals.Contains($shellWindow) -and
+				@($liveWindows | Where-Object { [int64]$_.Handle -eq $shellWindow }).Count -gt 0) {
+				try {
+					$openingShell = Get-Process -Id ([int]$entry.ShellPid) -ErrorAction Stop
+					$openedAt = [DateTimeOffset]::Parse([string]$entry.OpenedUtc, [cultureinfo]::InvariantCulture)
+					$shellIsOpen = $openingShell.ProcessName -in @('pwsh', 'powershell') -and
+						$openingShell.StartTime.ToUniversalTime() -le $openedAt.UtcDateTime
+				}
+				catch { $shellIsOpen = $false }
+			}
+			if (-not $shellIsOpen) { $shellWindow = [int64]0 }
+		}
+
 		# An owned window is visited even when it recorded no tabs at all. The tab record comes from
 		# a UI Automation read taken as the open finished, and a window that had already been moved
 		# to another virtual desktop by the layout pass may not expose its tab strip then - a window
 		# whose teardown depended on that read would simply be left running.
 		$terminalWindowHandles = @(@($ownedTerminalHandles) + @($tabsByWindow.Keys) | Select-Object -Unique)
+
+		# So is the window the workspace was opened from: a workspace without project tabs has no
+		# other record of it.
+		if ($shellWindow -ne 0 -and $terminalWindowHandles -notcontains $shellWindow) { $terminalWindowHandles += $shellWindow }
 
 		foreach ($tabWindowHandle in $terminalWindowHandles) {
 			$terminalHandle = [IntPtr]$tabWindowHandle
@@ -520,7 +557,29 @@ function Close-Workspace {
 				@($liveTabTitles)
 			}
 			else {
-				@($tabsByWindow[$tabWindowHandle])
+				@($tabsByWindow[$tabWindowHandle] | Where-Object { $null -ne $_ })
+			}
+
+			# The shell this workspace was opened from sits in the same window and is in no record.
+			# When its tab is the only one that would be left, it goes as well. More than one left
+			# means the window is also used for something else, and there is no telling the tabs apart.
+			$shellTabTitle = $null
+			$shellTabClosed = $false
+			if (-not $ownsWholeWindow -and $shellWindow -eq [int64]$tabWindowHandle) {
+				$remainingTitles = [System.Collections.Generic.List[string]]::new()
+				foreach ($liveTitle in @($liveTabTitles)) { $remainingTitles.Add([string]$liveTitle) }
+				foreach ($recordedTitle in $targetTitles) { [void]$remainingTitles.Remove([string]$recordedTitle) }
+
+				$isCallingTab = $remainingTitles.Count -eq 1 -and $hostingTerminal -and
+					$hostingTerminal.Handle -eq $terminalHandle -and $hostingTerminal.TabTitle -eq $remainingTitles[0]
+
+				if ($remainingTitles.Count -eq 1 -and -not $isCallingTab) {
+					$shellTabTitle = $remainingTitles[0]
+					$targetTitles = @($targetTitles) + $shellTabTitle
+				}
+				elseif ($remainingTitles.Count -gt 1) {
+					Write-LogDebug "  Keeping the terminal window it was opened from - $($remainingTitles.Count) other tabs are open in it" -Style Step
+				}
 			}
 
 			foreach ($tabTitle in $targetTitles) {
@@ -547,12 +606,26 @@ function Close-Workspace {
 
 				if (Close-WindowsTerminalTab -WindowHandle $terminalHandle -TabTitle $tabTitle) {
 					$closedTabs.Add($tabTitle)
+					# The shell's tab is the last one in the list, so its own outcome is what stays here.
+					$shellTabClosed = $null -ne $shellTabTitle -and $tabTitle -eq $shellTabTitle
 					# Let Windows Terminal remove the tab from the strip before the next close.
 					Start-Sleep -Milliseconds 25
 				}
 				else {
 					$refusedTabs.Add($tabTitle)
+					$shellTabClosed = $false
 				}
+			}
+
+			# That was the window's last tab, so the window itself is on its way out. Waiting for it with
+			# the other windows keeps the desktop sweep from finding it still there. With the calling
+			# tab in it the window only goes when this command exits, so there is nothing to wait for.
+			if ($shellTabClosed -and $ownTabTerminalHandle -ne [int64]$tabWindowHandle) {
+				$postedWindows.Add([PSCustomObject]@{
+						Workspace = [string]$entry.Workspace
+						Handle    = [int64]$tabWindowHandle
+						Title     = [string]$shellTabTitle
+					})
 			}
 		}
 	}

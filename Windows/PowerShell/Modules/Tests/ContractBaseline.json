@@ -1,5 +1,5 @@
 {
-  "Version": "3.33.0",
+  "Version": "3.33.1",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -2907,7 +2907,15 @@
           "Mandatory": false,
           "Aliases": []
         },
+        "PreviousEntry": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "ProtectedWindowHandles": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ShellWindowHandle": {
           "Mandatory": false,
           "Aliases": []
         },
@@ -6519,7 +6527,15 @@
           "Mandatory": false,
           "Aliases": []
         },
+        "PreviousEntry": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "ProtectedWindowHandles": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ShellWindowHandle": {
           "Mandatory": false,
           "Aliases": []
         },

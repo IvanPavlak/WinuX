@@ -63,6 +63,7 @@ function Format-WorkspaceStateContent {
 		$lines.Add("`t`t`tDesktopOffset = $(& $number $entryItem.DesktopOffset)")
 		$lines.Add("`t`t`tOpenedUtc     = $(& $quote $entryItem.OpenedUtc)")
 		$lines.Add("`t`t`tShellPid      = $(& $number $entryItem.ShellPid)")
+		$lines.Add("`t`t`tShellWindow   = $(& $number $entryItem.ShellWindow)")
 
 		$windows = @($entryItem.Windows | Where-Object { $_ })
 		if ($windows.Count -eq 0) {

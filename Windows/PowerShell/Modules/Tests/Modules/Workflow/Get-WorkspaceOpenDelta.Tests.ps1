@@ -370,6 +370,70 @@ Describe "Get-WorkspaceOpenDelta" {
 		}
 	}
 
+	Context "Opening a workspace that is already open" {
+		BeforeEach {
+			Mock Get-WindowHandle {
+				@(
+					(New-TestWindow -Handle 407 -ProcessId 44 -ProcessName 'WindowsTerminal' -Title 'PowerShell'),
+					(New-TestWindow -Handle 500 -ProcessId 44 -ProcessName 'WindowsTerminal' -Title 'PowerShell')
+				)
+			}
+			Mock Get-TerminalTabSnapshot { New-TabSnapshot @{ 407 = @('PowerShell', 'Demo.ROOT', 'Demo.API'); 500 = @('PowerShell') } }
+			$script:rerun = @{
+				Workspace             = 'Demo'
+				ExistingWindowHandles = (New-HandleSet 407, 500)
+				ExistingTerminalTabs  = (New-TabSnapshot @{ 407 = @('PowerShell', 'Demo.ROOT', 'Demo.API'); 500 = @('PowerShell') })
+				AdoptUnclaimed        = $true
+			}
+			$global:Configuration = @{ Universal = @{ VisibleWindowExclusions = @('WindowsTerminal') } }
+			$script:previous = @{
+				Workspace    = 'Demo'; ShellPid = 11; ShellWindow = 407; Windows = @()
+				TerminalTabs = @(@{ WindowHandle = 407; Title = 'Demo.ROOT' }, @{ WindowHandle = 407; Title = 'Demo.API' })
+			}
+		}
+
+		It "keeps the tabs the earlier open recorded and that are still there" {
+			$script:previous.TerminalTabs += @{ WindowHandle = 407; Title = 'Demo.GONE' }
+
+			$delta = Get-WorkspaceOpenDelta @rerun -ShellWindowHandle 407 -PreviousEntry $script:previous
+
+			@($delta.TerminalTabs.Title) | Should -Be @('Demo.ROOT', 'Demo.API')
+			$delta.ShellWindow | Should -Be 407
+			$delta.ShellPid | Should -Be $PID
+		}
+
+		It "records none of them without the earlier entry" {
+			@((Get-WorkspaceOpenDelta @rerun -ShellWindowHandle 407).TerminalTabs).Count | Should -Be 0
+		}
+
+		It "does not record a tab twice that this open created again" {
+			$rerun.ExistingTerminalTabs = New-TabSnapshot @{ 407 = @('PowerShell', 'Demo.API'); 500 = @('PowerShell') }
+
+			$delta = Get-WorkspaceOpenDelta @rerun -PreviousEntry $script:previous
+
+			@($delta.TerminalTabs | Where-Object { $_.Title -eq 'Demo.ROOT' }).Count | Should -Be 1
+			@($delta.TerminalTabs).Count | Should -Be 2
+		}
+
+		It "keeps the shell of the earlier open when typed in another window or in a project tab" -ForEach @(
+			@{ Typed = 500 }, @{ Typed = 0 }
+		) {
+			$delta = Get-WorkspaceOpenDelta @rerun -ShellWindowHandle $Typed -PreviousEntry $script:previous
+
+			$delta.ShellPid | Should -Be 11
+			$delta.ShellWindow | Should -Be 407
+		}
+
+		It "keeps the terminal window the earlier open created, unless another workspace owns it" {
+			$script:previous.Windows = @(@{ Handle = 407; ProcessId = 44; ProcessName = 'WindowsTerminal'; Title = 'Demo.ROOT' })
+
+			@((Get-WorkspaceOpenDelta @rerun -PreviousEntry $script:previous).Windows.Handle) | Should -Be @(407)
+
+			$guarded = Get-WorkspaceOpenDelta @rerun -PreviousEntry $script:previous -ProtectedWindowHandles (New-HandleSet 407)
+			@($guarded.Windows).Count | Should -Be 0
+		}
+	}
+
 	Context "Entry shape" {
 		BeforeEach {
 			Mock Get-WindowHandle { @() }
@@ -388,6 +452,15 @@ Describe "Get-WorkspaceOpenDelta" {
 
 			$delta.Alongside | Should -BeFalse
 			$delta.DesktopOffset | Should -Be 0
+		}
+
+		It "names the shell and the terminal window the open was typed in" {
+			$delta = Get-WorkspaceOpenDelta -Workspace 'Server' -ShellWindowHandle 407
+
+			$delta.ShellPid | Should -Be $PID
+			$delta.ShellWindow | Should -Be 407
+			# Named, not claimed: the window is not one this open created.
+			@($delta.Windows).Count | Should -Be 0
 		}
 
 		It "stamps a round-trippable open time" {
