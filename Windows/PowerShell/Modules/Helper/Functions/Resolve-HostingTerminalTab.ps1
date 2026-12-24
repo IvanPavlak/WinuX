@@ -20,7 +20,9 @@ function Resolve-HostingTerminalTab {
 		  2. A title probe: a unique marker is written to this shell's console title, the window
 		     whose title shows it is this one (the window title mirrors the ACTIVE tab, which is this
 		     tab whenever the command was typed), and the original title is restored. The probe waits
-		     at most 500 ms for Windows Terminal to reflect the marker.
+		     at most 500 ms for Windows Terminal to reflect the marker, and at most 1000 ms for it to
+		     show the original title again: until then the tab strip still names this tab by the
+		     marker, and a caller comparing it with TabTitle would take its own tab for another one.
 
 		When neither identifies a window the first one is returned as before, and Exact is $false so a
 		caller that would act on the wrong window can tell it is a guess.
@@ -135,6 +137,18 @@ function Resolve-HostingTerminalTab {
 				$hostingWindow = $probeResult.Window
 				$exact = $true
 				$ownTitle = $originalTitle
+
+				# Windows Terminal shows a new title up to about 200 ms late. The tab strip is what
+				# callers read next; the window title covers a strip that cannot be read.
+				$titleRestored = Wait-Until -TimeoutMs 1000 -PollIntervalMs 25 -Condition {
+					Clear-WindowCache
+					$shownTitles = @(Get-WindowsTerminalTabTitles -WindowHandle $hostingWindow.Handle) +
+						@(Get-WindowsTerminalWindow | Where-Object { $_.Handle -eq $hostingWindow.Handle } | ForEach-Object { $_.Title })
+					@($shownTitles -like "*$probe*").Count -eq 0
+				}
+				if (-not $titleRestored) {
+					Write-LogDebug "Windows Terminal still shows the title probe instead of [$originalTitle]" -Style Warning
+				}
 			}
 		}
 

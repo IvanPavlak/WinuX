@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.35.1] - 2026-12-24
+
+### Fixed
+
+- `Close-Workspace`, typed in the terminal window of a workspace opened with `-Alongside`, closes that window with all its tabs again. It often closed the tab it was typed in first and so stopped halfway, with the workspace's other tabs and its virtual desktop left behind.
+- `Open-Workspace`, typed in one of several terminal windows, no longer risks recording the tab it was typed in as one the workspace opened.
+
 ## [3.35.0] - 2026-12-24
 
 ### Added
@@ -2473,7 +2480,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.1...HEAD
+[3.35.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.0...winux/v3.35.1
 [3.35.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.34.0...winux/v3.35.0
 [3.34.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.1...winux/v3.34.0
 [3.33.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.0...winux/v3.33.1
