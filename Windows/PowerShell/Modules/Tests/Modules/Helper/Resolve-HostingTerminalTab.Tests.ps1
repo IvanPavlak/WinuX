@@ -11,6 +11,7 @@ BeforeAll {
 	. (Join-Path $ModuleRoot "Helper\Functions\New-WaitClock.ps1")
 
 	function Get-WindowHandle { param($ProcessName, $WindowTitle) @() }
+	function Get-WindowsTerminalTabTitles { param($WindowHandle) $null }
 	function Clear-WindowCache { }
 
 	# A stand-in for the Process.Parent chain the real walk climbs. Property access is all the
@@ -190,6 +191,91 @@ Describe "Resolve-HostingTerminalTab" {
 
 			$resolved.Handle | Should -Be ([IntPtr]909)
 			$resolved.Exact | Should -BeFalse
+		}
+
+		Context "a terminal that shows a title change late" {
+			# Windows Terminal takes about 200 ms to show a title the shell sets, in the tab strip and
+			# in the window title. A caller that reads the strip in that time sees the probe's marker
+			# instead of its own tab. Time is virtual here: only the wait clock's Sleep moves it.
+			BeforeAll {
+				function Get-ShownTitle {
+					$terminal = $script:terminal
+					$consoleTitle = $Host.UI.RawUI.WindowTitle
+					if ($terminal.Pending -ne $consoleTitle) {
+						$terminal.Pending = $consoleTitle
+						$terminal.PendingSince = $terminal.NowMs
+					}
+					$isStuck = $terminal.StuckOnMarker -and $terminal.Shown -like 'HostingTab_*'
+					if (-not $isStuck -and ($terminal.NowMs - $terminal.PendingSince) -ge 200) {
+						$terminal.Shown = $terminal.Pending
+					}
+					$terminal.Shown
+				}
+			}
+
+			BeforeEach {
+				$Host.UI.RawUI.WindowTitle = 'my shell'
+				$script:terminal = @{
+					NowMs = 0; Shown = 'my shell'; Pending = 'my shell'; PendingSince = 0; StuckOnMarker = $false
+				}
+
+				Mock New-WaitClock {
+					$clock = [pscustomobject]@{ Kind = 'Fake' }
+					$clock | Add-Member -MemberType ScriptMethod -Name ElapsedMs -Value { $script:terminal.NowMs }
+					$clock | Add-Member -MemberType ScriptMethod -Name Sleep -Value { param([int]$Milliseconds) $script:terminal.NowMs += $Milliseconds }
+					$clock
+				}
+				Mock Get-WindowHandle {
+					@(
+						(New-TerminalWindow -Handle 909 -ProcessId 44 -Title 'PowerShell'),
+						(New-TerminalWindow -Handle 407 -ProcessId 44 -Title (Get-ShownTitle))
+					)
+				}
+				Mock Get-WindowsTerminalTabTitles { @((Get-ShownTitle), 'Server.Api', 'Server.Ui') }
+			}
+
+			It "returns only once the tab strip shows the shell's own title again" {
+				$resolved = Resolve-HostingTerminalTab
+
+				$resolved.Handle | Should -Be ([IntPtr]407)
+				Get-WindowsTerminalTabTitles -WindowHandle $resolved.Handle | Should -Be @($resolved.TabTitle, 'Server.Api', 'Server.Ui')
+			}
+
+			It "goes by the window title when the tab strip cannot be read" {
+				Mock Get-WindowsTerminalTabTitles { $null }
+
+				$resolved = Resolve-HostingTerminalTab
+
+				$script:terminal.Shown | Should -Be $resolved.TabTitle
+			}
+
+			It "goes by the tab strip when the window title already shows another tab" {
+				# Another tab became the active one after the probe was seen, so the window title says
+				# nothing about this tab any more.
+				Mock Get-WindowHandle {
+					$shown = Get-ShownTitle
+					if ($shown -like 'HostingTab_*') { $script:terminal.MarkerSeen = $true }
+					$windowTitle = if ($Host.UI.RawUI.WindowTitle -eq 'my shell' -and $script:terminal.MarkerSeen) { 'Server.Api' } else { $shown }
+					@(
+						(New-TerminalWindow -Handle 909 -ProcessId 44 -Title 'PowerShell'),
+						(New-TerminalWindow -Handle 407 -ProcessId 44 -Title $windowTitle)
+					)
+				}
+
+				$resolved = Resolve-HostingTerminalTab
+
+				Get-WindowsTerminalTabTitles -WindowHandle $resolved.Handle | Should -Contain $resolved.TabTitle
+			}
+
+			It "gives up after a bounded wait when the marker never goes away" {
+				$script:terminal.StuckOnMarker = $true
+
+				$resolved = Resolve-HostingTerminalTab
+
+				$resolved.Handle | Should -Be ([IntPtr]407)
+				$resolved.TabTitle | Should -Be 'my shell'
+				$script:terminal.NowMs | Should -BeLessOrEqual 1500
+			}
 		}
 
 		It "does not probe when the project tab title identifies the window" {

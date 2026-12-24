@@ -710,6 +710,14 @@ Set-LogLevel Verbose { Open-ProjectTerminals MyProject -InSameShell }
 
 That line means neither the project tab title nor the title probe identified the window, so it was left alone rather than guessed. It happens in a tab opened with a fixed title (a project tab) when another window's active tab has the same title.
 
+### Close-Workspace Stops Halfway And Leaves Its Terminal Tabs Open
+
+**Problem:** `Close-Workspace`, typed in the terminal window of a workspace that was opened with `-Alongside`, closes the workspace's applications and the tab it was typed in, then stops. The workspace's other terminal tabs and its virtual desktop stay, and the workspace is still listed as open. The last line of the session log is `Closing terminal tab => [HostingTab_<guid>]`.
+
+**Why it happened:** With more than one terminal window open, a shell finds its own window by giving its tab a marker title for a moment (`Resolve-HostingTerminalTab`). Windows Terminal shows a title change up to about 200 ms late, so the tab strip still held the marker when `Close-Workspace` read it. It did not recognise its own tab, closed it, and ended itself with it.
+
+**Solution:** Fixed in 3.35.1: the marker is gone from the tab strip before the function returns. Run `Close-Workspace` again from another terminal to close what an interrupted run left behind.
+
 ### The Workspace Tab Stays Open After [Closing current terminal tab]
 
 **Problem:** A workspace whose last action is `Terminate-WindowsTerminalTabs -OnlyCurrent` prints `[Closing current terminal tab]` and nothing else. The Windows Terminal tab stays open with that output, there is no `[process exited with code ...]` line, and it happens on some runs and not others.
