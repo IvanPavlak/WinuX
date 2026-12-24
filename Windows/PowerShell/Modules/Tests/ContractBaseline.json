@@ -1,5 +1,5 @@
 {
-  "Version": "3.33.1",
+  "Version": "3.34.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -354,6 +354,19 @@
     "Clear-FancyZonesWindowAssignment": {
       "Module": "Window",
       "Parameters": {
+        "WindowHandle": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Clear-FancyZonesWindowZoneMap": {
+      "Module": "Window",
+      "Parameters": {
+        "TimeoutMs": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "WindowHandle": {
           "Mandatory": true,
           "Aliases": []
@@ -6634,6 +6647,27 @@
           "Aliases": []
         },
         "WindowHandle": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Send-FancyZonesDragAnnouncement": {
+      "Module": "Window",
+      "Parameters": {
+        "TimeoutMs": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "WindowHandle": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "X": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Y": {
           "Mandatory": true,
           "Aliases": []
         }
