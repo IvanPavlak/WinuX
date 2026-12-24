@@ -431,6 +431,10 @@ Describe "Get-WorkspaceOpenDelta" {
 
 			$guarded = Get-WorkspaceOpenDelta @rerun -PreviousEntry $script:previous -ProtectedWindowHandles (New-HandleSet 407)
 			@($guarded.Windows).Count | Should -Be 0
+
+			# The handle belongs to another terminal process now.
+			$script:previous.Windows[0].ProcessId = 45
+			@((Get-WorkspaceOpenDelta @rerun -PreviousEntry $script:previous).Windows).Count | Should -Be 0
 		}
 	}
 

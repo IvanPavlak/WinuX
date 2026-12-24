@@ -185,12 +185,13 @@ function Get-WorkspaceOpenDelta {
 	}
 
 	# The terminal windows an earlier open of this same workspace created. They are this workspace's
-	# although they were there before, and adoption leaves every terminal out.
+	# although they were there before, and adoption leaves every terminal out. The process has to be
+	# the recorded one as well: Windows hands a handle out again after a restart.
 	$previousEntries = @($PreviousEntry | Where-Object { $_ })
-	$previousTerminals = New-Object 'System.Collections.Generic.HashSet[int64]'
+	$previousTerminals = @{}
 	foreach ($previousWindow in @($previousEntries | ForEach-Object { $_.Windows })) {
 		if ($previousWindow -and [string]$previousWindow.ProcessName -eq 'WindowsTerminal') {
-			[void]$previousTerminals.Add([int64]$previousWindow.Handle)
+			$previousTerminals[[int64]$previousWindow.Handle] = [int]$previousWindow.ProcessId
 		}
 	}
 
@@ -206,7 +207,8 @@ function Get-WorkspaceOpenDelta {
 		# preserved alongside workspace. The protection guard sits on the adoption branch ONLY:
 		# a window the diff proves this open created is always recorded, whatever set it is in.
 		$isPreviousTerminal = [string]$window.ProcessName -eq 'WindowsTerminal' -and
-			$previousTerminals.Contains($handleValue) -and -not $protectedHandles.Contains($handleValue)
+			$previousTerminals.ContainsKey($handleValue) -and
+			$previousTerminals[$handleValue] -eq [int]$window.ProcessId -and -not $protectedHandles.Contains($handleValue)
 		if ($existingHandles.Contains($handleValue) -and -not $isPreviousTerminal) {
 			if (-not $AdoptUnclaimed) { continue }
 			if ($adoptionExclusions.Contains([string]$window.ProcessName)) { continue }
