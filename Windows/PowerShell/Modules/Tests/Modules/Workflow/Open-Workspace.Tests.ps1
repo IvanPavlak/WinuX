@@ -70,6 +70,8 @@ BeforeAll {
 	# every plain open in these tests would run the REAL Get-WorkspaceOpenProtection against the
 	# machine's actual tracker file.
 	function Get-WorkspaceOpenProtection { param([string[]]$Opening, [string]$StatePath) $null }
+	function Resolve-HostingTerminalTab { $null }
+	function Get-WorkspaceState { param($Workspace, $StatePath) $null }
 	function Get-VirtualDesktopCount { 0 }
 	function Reset-KeyboardModifiers { param([switch]$IncludeMouseButton) @() }
 	function Test-BrowserGroupAlreadyOpen { $false }
@@ -160,7 +162,7 @@ Describe "Open-Workspace" {
 		}
 		Mock Get-TerminalTabSnapshot { param([switch]$EnsureVisible) @{} }
 		Mock Save-WorkspaceState {
-			param($Workspace, $ExistingWindowHandles, $ExistingTerminalTabs, $PreCapturedTerminalTabs, $DesktopOffset, [switch]$Alongside, [switch]$AdoptUnclaimed, [switch]$Append, $PreserveEntry, $ProtectedWindowHandles, $Entry, $StatePath)
+			param($Workspace, $ExistingWindowHandles, $ExistingTerminalTabs, $PreCapturedTerminalTabs, $DesktopOffset, [switch]$Alongside, [switch]$AdoptUnclaimed, [switch]$Append, $PreserveEntry, $ProtectedWindowHandles, $ShellWindowHandle, $PreviousEntry, $Entry, $StatePath)
 			$script:workspaceStateCalls += [PSCustomObject]@{
 				Workspace                    = $Workspace
 				DesktopOffset                = $DesktopOffset
@@ -169,6 +171,8 @@ Describe "Open-Workspace" {
 				Append                       = [bool]$Append
 				PreCapturedTerminalTabs      = $PreCapturedTerminalTabs
 				PreserveEntry                = $PreserveEntry
+				ShellWindowHandle            = $ShellWindowHandle
+				PreviousEntry                = $PreviousEntry
 				ProtectedWindowHandles       = $ProtectedWindowHandles
 				# "Not bound" is the assertion the null-protection test needs - a null VALUE
 				# cannot distinguish "omitted" from "bound to $null".
@@ -177,6 +181,9 @@ Describe "Open-Workspace" {
 			}
 		}
 		Mock Get-WorkspaceOpenProtection { $null }
+		# The real one would write a title probe into the window the tests run in.
+		Mock Resolve-HostingTerminalTab { $null }
+		Mock Get-WorkspaceState { $null }
 		# Capture PromptMessage too: the prompt advertises what [Enter] does, so the tests
 		# below assert the string and the behaviour agree instead of only the behaviour.
 		Mock Resolve-Selection {
@@ -956,6 +963,57 @@ Describe "Open-Workspace" {
 			$script:workspaceStateCalls[0].PreCapturedTerminalTabs | Should -BeNullOrEmpty
 		}
 
+		It "records the terminal window a plain open was typed in" {
+			Mock Resolve-HostingTerminalTab { [pscustomobject]@{ Handle = [IntPtr]407; ProcessId = 44; TabTitle = 'PowerShell'; Exact = $true } }
+			Set-TestWorkspace -Name 'Demo' -Actions @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
+
+			Open-Workspace -Workspace 'Demo'
+
+			$script:workspaceStateCalls[0].ShellWindowHandle | Should -Be 407
+		}
+
+		It "records no terminal window when it could only be guessed" {
+			Mock Resolve-HostingTerminalTab { [pscustomobject]@{ Handle = [IntPtr]407; ProcessId = 44; TabTitle = 'PowerShell'; Exact = $false } }
+			Set-TestWorkspace -Name 'Demo' -Actions @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
+
+			Open-Workspace -Workspace 'Demo'
+
+			$script:workspaceStateCalls[0].ShellWindowHandle | Should -Be 0
+		}
+
+		It "hands the earlier entry of the same workspace to the tracker, and no other" {
+			Mock Get-WorkspaceState {
+				[pscustomobject]@{ Entries = @(
+						@{ Workspace = 'demo'; ShellPid = 11; ShellWindow = 407; TerminalTabs = @(@{ WindowHandle = 407; Title = 'Demo.ROOT' }) },
+						@{ Workspace = 'Other'; ShellPid = 12; ShellWindow = 0; TerminalTabs = @() }
+					)
+				}
+			}
+			Mock Resolve-HostingTerminalTab { [pscustomobject]@{ Handle = [IntPtr]407; ProcessId = 44; TabTitle = 'PowerShell'; Exact = $true } }
+			Set-TestWorkspace -Name 'Demo' -Actions @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
+
+			Open-Workspace -Workspace 'Demo'
+
+			@($script:workspaceStateCalls[0].PreviousEntry).Count | Should -Be 1
+			$script:workspaceStateCalls[0].PreviousEntry[0].ShellPid | Should -Be 11
+			$script:workspaceStateCalls[0].ShellWindowHandle | Should -Be 407
+		}
+
+		It "does not take one of the workspace's own tabs for the shell it was typed in" {
+			Mock Get-WorkspaceState {
+				[pscustomobject]@{ Entries = @(
+						@{ Workspace = 'Demo'; ShellPid = 11; ShellWindow = 0; TerminalTabs = @(@{ WindowHandle = 407; Title = 'Demo.ROOT' }) }
+					)
+				}
+			}
+			Mock Resolve-HostingTerminalTab { [pscustomobject]@{ Handle = [IntPtr]407; ProcessId = 44; TabTitle = 'Demo.ROOT'; Exact = $true } }
+			Set-TestWorkspace -Name 'Demo' -Actions @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
+
+			Open-Workspace -Workspace 'Demo'
+
+			$script:workspaceStateCalls[0].ShellWindowHandle | Should -Be 0
+		}
+
 		It "records one entry per selected workspace" {
 			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
 			Set-TestWorkspace 'WorkspaceB' @(@{ Action = 'Test-ActionTwo'; Parameters = @{ Beta = 2 } })
@@ -1012,6 +1070,9 @@ Describe "Open-Workspace" {
 			$script:workspaceStateCalls.Count | Should -Be 1
 			$script:workspaceStateCalls[0].Alongside | Should -BeTrue
 			$script:workspaceStateCalls[0].DesktopOffset | Should -Be 3
+			# Its window is one it created, so the diff records it whole and it is not looked up again.
+			$script:workspaceStateCalls[0].ShellWindowHandle | Should -Be 0
+			Should -Invoke Resolve-HostingTerminalTab -Times 0 -Exactly
 		}
 
 		It "records before a terminating action exits the process" {

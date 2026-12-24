@@ -55,13 +55,14 @@ BeforeAll {
 	}
 
 	function New-Entry {
-		param($Workspace, [switch]$Alongside, $DesktopOffset = 0, $Windows = @(), $TerminalTabs = @())
+		param($Workspace, [switch]$Alongside, $DesktopOffset = 0, $Windows = @(), $TerminalTabs = @(), $ShellPid = 4242, $ShellWindow = 0)
 		[ordered]@{
 			Workspace     = $Workspace
 			Alongside     = [bool]$Alongside
 			DesktopOffset = $DesktopOffset
 			OpenedUtc     = '2026-07-27T09:00:00.0000000+00:00'
-			ShellPid      = 4242
+			ShellPid      = $ShellPid
+			ShellWindow   = $ShellWindow
 			Windows       = $Windows
 			TerminalTabs  = $TerminalTabs
 		}
@@ -779,6 +780,140 @@ Describe "Close-Workspace" {
 
 			@($script:postedWindows).Count | Should -Be 0
 			Should -Invoke Write-LogList -Times 1
+		}
+	}
+
+	Context "The terminal window a plain open was typed in" {
+		BeforeEach {
+			# The reported failure: Server's project tabs opened next to the shell "w server" was typed
+			# in. Closing Server from another window took the project tabs and left that shell's own tab,
+			# and with it the window.
+			$script:liveTabTitles = @('PowerShell', 'Server.Api', 'Server.Ui')
+			$script:serverTabs = @(
+				(New-TabRecord -WindowHandle 407 -Title 'Server.Api'),
+				(New-TabRecord -WindowHandle 407 -Title 'Server.Ui')
+			)
+			$script:openingShell = [pscustomobject]@{ ProcessName = 'pwsh'; StartTime = [datetime]'2026-07-27T08:00:00Z' }
+			Mock Get-Process { $script:openingShell } -ParameterFilter { $Id -eq 4242 }
+			Mock Resolve-HostingTerminalTab {
+				[pscustomobject]@{ Handle = [IntPtr]909; ProcessId = 44; TabTitle = 'PowerShell'; Exact = $true }
+			}
+		}
+
+		It "goes with the workspace once only the opening shell's tab is left in it" {
+			Set-Tracker -Entry @(
+				(New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407),
+				(New-Entry -Workspace 'WinuX' -Alongside -DesktopOffset 1 -ShellPid 4343 -Windows @(
+						(New-WindowRecord -Handle 909 -ProcessId 44 -ProcessName 'WindowsTerminal' -Title 'PowerShell')
+					))
+			)
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Api', 'Server.Ui', 'PowerShell')
+			$script:liveTerminalWindows | Should -BeNullOrEmpty
+			# Waited for like any other window, so the desktop sweep does not find it still there.
+			@($script:postedWindows.Handle) | Should -Be @(407)
+			Should -Invoke Invoke-TerminateWindowsTerminalTabsExit -Times 0 -Exactly
+		}
+
+		It "goes even when the workspace opened no terminal tabs" {
+			$script:liveTabTitles = @('PowerShell')
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('PowerShell')
+		}
+
+		It "goes when the command runs in one of the workspace's own tabs" {
+			Mock Resolve-HostingTerminalTab {
+				[pscustomobject]@{ Handle = [IntPtr]407; ProcessId = 44; TabTitle = 'Server.Api'; Exact = $true }
+			}
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Ui', 'PowerShell')
+			@($script:postedWindows).Count | Should -Be 0
+			Should -Invoke Invoke-TerminateWindowsTerminalTabsExit -Times 1 -Exactly
+		}
+
+		It "stays when another tab is open next to that shell" {
+			$script:liveTabTitles = @('PowerShell', 'Server.Api', 'Server.Ui', 'unrelated work')
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Api', 'Server.Ui')
+		}
+
+		It "stays when the command runs in that shell" {
+			Mock Resolve-HostingTerminalTab {
+				[pscustomobject]@{ Handle = [IntPtr]407; ProcessId = 44; TabTitle = 'PowerShell'; Exact = $true }
+			}
+			Mock Get-Process { $script:openingShell } -ParameterFilter { $Id -eq $PID }
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellPid $PID -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Api', 'Server.Ui')
+			Should -Invoke Focus-TerminalTab -Times 1 -Exactly
+		}
+
+		It "stays when the one tab left is the calling tab and not the opening shell's" {
+			# The opening shell's tab was dragged into another window; the tab left here is this command's.
+			Mock Resolve-HostingTerminalTab {
+				[pscustomobject]@{ Handle = [IntPtr]407; ProcessId = 44; TabTitle = 'PowerShell'; Exact = $true }
+			}
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Api', 'Server.Ui')
+			Should -Invoke Invoke-TerminateWindowsTerminalTabsExit -Times 0 -Exactly
+		}
+
+		It "stays when the opening shell has ended" {
+			Mock Get-Process { throw 'no such process' } -ParameterFilter { $Id -eq 4242 }
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Api', 'Server.Ui')
+		}
+
+		It "stays when the shell's process ID now belongs to <Case>" -ForEach @(
+			@{ Case = 'another program'; Name = 'notepad'; Start = '2026-07-27T08:00:00Z' }
+			@{ Case = 'a shell started after the open'; Name = 'pwsh'; Start = '2026-07-27T10:00:00Z' }
+		) {
+			$script:openingShell = [pscustomobject]@{ ProcessName = $Name; StartTime = [datetime]$Start }
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Api', 'Server.Ui')
+		}
+
+		It "stays when a workspace that remains open was typed in the same window" {
+			$script:liveTabTitles = @('PowerShell', 'Server.Api', 'Server.Ui')
+			Set-Tracker -Entry @(
+				(New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407),
+				(New-Entry -Workspace 'WinuX' -ShellWindow 407)
+			)
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			$script:closedTabs | Should -Be @('Server.Api', 'Server.Ui')
+		}
+
+		It "closes nothing on a dry run" {
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -TerminalTabs $script:serverTabs -ShellWindow 407))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath -WhatIf
+
+			Should -Invoke Close-WindowsTerminalTab -Times 0 -Exactly
+			@($script:postedWindows).Count | Should -Be 0
 		}
 	}
 

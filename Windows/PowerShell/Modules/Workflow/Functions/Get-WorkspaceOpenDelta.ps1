@@ -79,9 +79,21 @@ function Get-WorkspaceOpenDelta {
 		protected terminal window, its tabs. Windows the diff proves this open created are always
 		recorded regardless. Accepts the same shapes as ExistingWindowHandles.
 
+	.PARAMETER ShellWindowHandle
+		Handle of the terminal window the open was typed in, or 0 when it is not known. Recorded as
+		ShellWindow, next to ShellPid. It is not a claim on the window: Close-Workspace uses the two
+		to close the shell's own tab when that tab is all the workspace leaves behind in there.
+
+	.PARAMETER PreviousEntry
+		The tracker entries this workspace had before a plain open of it, which that open replaces.
+		Opening a workspace again leaves project tabs that are already open alone, so the diff does
+		not see them, and adoption leaves the terminal out. What such an entry recorded in Windows
+		Terminal and is still there is carried over: its tabs, the terminal windows it opened, and,
+		when the open was typed in a window without those tabs, the shell it was first opened from.
+
 	.OUTPUTS
 		[ordered] one tracker entry: Workspace, Alongside, DesktopOffset, OpenedUtc, ShellPid,
-		Windows, TerminalTabs.
+		ShellWindow, Windows, TerminalTabs.
 
 		Which virtual desktops the workspace occupies is deliberately NOT recorded here. Desktop
 		indexes shift whenever a desktop to their left is removed, so a stored index goes stale and
@@ -117,7 +129,15 @@ function Get-WorkspaceOpenDelta {
 		[switch]$AdoptUnclaimed,
 
 		[Parameter()]
-		[object]$ProtectedWindowHandles
+		[object]$ProtectedWindowHandles,
+
+		[Parameter()]
+		[int64]$ShellWindowHandle = 0,
+
+		[Parameter()]
+		[AllowNull()]
+		[AllowEmptyCollection()]
+		[object[]]$PreviousEntry
 	)
 
 	# Handles reach this function as IntPtr, as window objects, or as plain numbers depending on
@@ -164,6 +184,17 @@ function Get-WorkspaceOpenDelta {
 		}
 	}
 
+	# The terminal windows an earlier open of this same workspace created. They are this workspace's
+	# although they were there before, and adoption leaves every terminal out. The process has to be
+	# the recorded one as well: Windows hands a handle out again after a restart.
+	$previousEntries = @($PreviousEntry | Where-Object { $_ })
+	$previousTerminals = @{}
+	foreach ($previousWindow in @($previousEntries | ForEach-Object { $_.Windows })) {
+		if ($previousWindow -and [string]$previousWindow.ProcessName -eq 'WindowsTerminal') {
+			$previousTerminals[[int64]$previousWindow.Handle] = [int]$previousWindow.ProcessId
+		}
+	}
+
 	$openedWindows = [System.Collections.Generic.List[object]]::new()
 	foreach ($window in @(Get-WindowHandle -ErrorAction SilentlyContinue)) {
 		if (-not $window) { continue }
@@ -175,7 +206,10 @@ function Get-WorkspaceOpenDelta {
 		# is not one of the ones a teardown always leaves alone, and never when it belongs to a
 		# preserved alongside workspace. The protection guard sits on the adoption branch ONLY:
 		# a window the diff proves this open created is always recorded, whatever set it is in.
-		if ($existingHandles.Contains($handleValue)) {
+		$isPreviousTerminal = [string]$window.ProcessName -eq 'WindowsTerminal' -and
+			$previousTerminals.ContainsKey($handleValue) -and
+			$previousTerminals[$handleValue] -eq [int]$window.ProcessId -and -not $protectedHandles.Contains($handleValue)
+		if ($existingHandles.Contains($handleValue) -and -not $isPreviousTerminal) {
 			if (-not $AdoptUnclaimed) { continue }
 			if ($adoptionExclusions.Contains([string]$window.ProcessName)) { continue }
 			if ($protectedHandles.Contains($handleValue)) { continue }
@@ -263,12 +297,38 @@ function Get-WorkspaceOpenDelta {
 		}
 	}
 
+	# The tabs an earlier open of this workspace recorded and that are still open. Counted like the
+	# diff above: a title is carried over only as often as the window shows it beyond what is already
+	# in this entry.
+	$shellPid = [int]$PID
+	foreach ($previous in $previousEntries) {
+		$carriedWindows = New-Object 'System.Collections.Generic.HashSet[int64]'
+		foreach ($previousTab in @($previous.TerminalTabs | Where-Object { $_ })) {
+			$tabWindow = [int64]$previousTab.WindowHandle
+			$tabTitle = [string]$previousTab.Title
+			$shown = @($currentTerminalTabs[$tabWindow] | Where-Object { [string]$_ -eq $tabTitle }).Count
+			$recorded = @($openedTabs | Where-Object { $_.WindowHandle -eq $tabWindow -and $_.Title -eq $tabTitle }).Count
+			if ($shown -le $recorded) { continue }
+
+			$openedTabs.Add([ordered]@{ WindowHandle = $tabWindow; Title = $tabTitle })
+			[void]$carriedWindows.Add($tabWindow)
+		}
+
+		# Typed somewhere else this time: the window with the tabs is still the one to take down.
+		if ($carriedWindows.Count -gt 0 -and -not $carriedWindows.Contains($ShellWindowHandle) -and
+			$carriedWindows.Contains([int64]$previous.ShellWindow)) {
+			$shellPid = [int]$previous.ShellPid
+			$ShellWindowHandle = [int64]$previous.ShellWindow
+		}
+	}
+
 	return [ordered]@{
 		Workspace     = $Workspace
 		Alongside     = [bool]$Alongside
 		DesktopOffset = [int]$DesktopOffset
 		OpenedUtc     = ([DateTimeOffset]::UtcNow).ToString('o')
-		ShellPid      = [int]$PID
+		ShellPid      = $shellPid
+		ShellWindow   = $ShellWindowHandle
 		Windows       = $openedWindows.ToArray()
 		TerminalTabs  = $openedTabs.ToArray()
 	}

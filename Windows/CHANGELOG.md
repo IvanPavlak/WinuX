@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.33.1] - 2026-12-24
+
+### Fixed
+
+- `Close-Workspace` closes the terminal window a plain `Open-Workspace` was typed in, once that shell's own tab is the only one left in it. It used to close the project tabs and leave the window behind. The tab stays when other tabs are open next to it, when the command runs in it, or when a workspace that stays open uses the window. A workspace that is already open has to be opened again first.
+- Opening a workspace that is already open keeps its terminal tabs in the record. The second open left them alone, as it should, but forgot that they belong to the workspace, so `Close-Workspace` left them and their window behind.
+
 ## [3.33.0] - 2026-12-23
 
 ### Added
@@ -2442,7 +2449,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.1...HEAD
+[3.33.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.0...winux/v3.33.1
 [3.33.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.32.0...winux/v3.33.0
 [3.32.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.31.0...winux/v3.32.0
 [3.31.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.30.0...winux/v3.31.0
