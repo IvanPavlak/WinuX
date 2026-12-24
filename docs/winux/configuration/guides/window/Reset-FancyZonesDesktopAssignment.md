@@ -1,6 +1,6 @@
 # Reset-FancyZonesDesktopAssignment
 
-Clears the FancyZones zone assignment of a desktop's windows and makes sure the desktop is entered fresh, so `Win+Up` snaps windows FancyZones placed before instead of falling back to the slow shift-drag.
+Clears the FancyZones zone assignment of a desktop's windows and makes sure the desktop is entered fresh, or with a single desktop that FancyZones forgets the windows in place, so `Win+Up` snaps windows FancyZones placed before instead of falling back to the slow shift-drag.
 
 ## Configuration Keys
 

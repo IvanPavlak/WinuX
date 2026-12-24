@@ -233,6 +233,18 @@ namespace WindowModule
 		[DllImport("user32.dll", CharSet = CharSet.Unicode)]
 		public static extern IntPtr RemoveProp(IntPtr hWnd, string lpString);
 
+		[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+		public static extern bool SetProp(IntPtr hWnd, string lpString, IntPtr hData);
+
+		[DllImport("user32.dll")]
+		public static extern bool GetCursorPos(out POINT lpPoint);
+
+		[DllImport("user32.dll")]
+		public static extern void NotifyWinEvent(uint eventId, IntPtr hWnd, int idObject, int idChild);
+
+		[DllImport("user32.dll")]
+		public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
+
 		#endregion
 
 		#region Kernel32 Imports
@@ -261,6 +273,7 @@ namespace WindowModule
 		public const byte VK_MENU = 0x12;  // Alt key
 		public const byte VK_SHIFT = 0x10;
 		public const byte VK_LBUTTON = 0x01;
+		public const byte VK_RBUTTON = 0x02;
 		public const byte VK_LSHIFT = 0xA0;
 		public const byte VK_RSHIFT = 0xA1;
 		public const byte VK_LCONTROL = 0xA2;
@@ -318,6 +331,13 @@ namespace WindowModule
 		// window from a merely positioned one, and it survives programmatic SetWindowPos
 		// moves - only FancyZones' own operations set or clear it.
 		public const string FANCYZONES_ZONE_PROPERTY = "FancyZones_zones";
+
+		// The accessibility events Windows raises when a window drag (or resize) starts and ends.
+		public const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A;
+		public const uint EVENT_SYSTEM_MOVESIZEEND = 0x000B;
+
+		// MonitorFromPoint
+		public const uint MONITOR_DEFAULTTONULL = 0;
 
 		// AllowSetForegroundWindow
 		public const int ASFW_ANY = -1;
@@ -471,6 +491,81 @@ namespace WindowModule
 			{
 				return false;
 			}
+		}
+
+		/// <summary>
+		/// Announces a drag of no length for every window, with the cursor at the given point, and
+		/// returns the windows FancyZones confirmed. FancyZones drops a window from its
+		/// window-to-zone map of the monitor the CURSOR is on when a drag starts, and removes the
+		/// window's zone-assignment marker as it does, so the marker going away is the confirmation.
+		/// A window without a marker is given one first, or there would be nothing to wait for; it is
+		/// taken off again when the window is not confirmed. The windows are not moved, no button or
+		/// key is pressed, and the cursor is put back.
+		/// The marker does not say which monitor's map was cleared, so nothing is confirmed when the
+		/// cursor left the point's monitor in the meantime. The user is moving the mouse then, so the
+		/// cursor is left where it is. Nothing is
+		/// announced while Shift or a mouse button is held: with Shift down FancyZones would snap the
+		/// window to the zone under the cursor, and a held button is a real drag in progress.
+		/// </summary>
+		public static IntPtr[] AnnounceWindowDrags(IntPtr[] windows, int x, int y, int timeoutMs)
+		{
+			IntPtr[] none = new IntPtr[0];
+			if (IsShiftOrMouseButtonDown()) return none;
+
+			POINT target = new POINT { X = x, Y = y };
+			IntPtr monitor = MonitorFromPoint(target, MONITOR_DEFAULTTONULL);
+			if (monitor == IntPtr.Zero) return none;
+
+			POINT cursorBefore;
+			if (!GetCursorPos(out cursorBefore) || !SetCursorPos(x, y)) return none;
+
+			List<IntPtr> stamped = new List<IntPtr>();
+			bool cursorIsOurs = true;
+			try
+			{
+				List<IntPtr> announced = new List<IntPtr>();
+				foreach (IntPtr window in windows)
+				{
+					if (GetWindowZoneAssignment(window) == 0)
+					{
+						SetProp(window, FANCYZONES_ZONE_PROPERTY, new IntPtr(1));
+						if (GetWindowZoneAssignment(window) == 0) continue;
+						stamped.Add(window);
+					}
+					NotifyWinEvent(EVENT_SYSTEM_MOVESIZESTART, window, 0, 0);
+					NotifyWinEvent(EVENT_SYSTEM_MOVESIZEEND, window, 0, 0);
+					announced.Add(window);
+				}
+
+				Stopwatch elapsed = Stopwatch.StartNew();
+				while (true)
+				{
+					List<IntPtr> confirmed = announced.FindAll(window => GetWindowZoneAssignment(window) == 0);
+
+					POINT cursor;
+					if (!GetCursorPos(out cursor) || MonitorFromPoint(cursor, MONITOR_DEFAULTTONULL) != monitor)
+					{
+						cursorIsOurs = false;
+						return none;
+					}
+
+					if (confirmed.Count == announced.Count || elapsed.ElapsedMilliseconds >= timeoutMs) return confirmed.ToArray();
+					Thread.Sleep(1);
+				}
+			}
+			finally
+			{
+				// A confirmed window has no marker left, so only the unconfirmed ones lose theirs here.
+				foreach (IntPtr window in stamped) ClearWindowZoneAssignment(window);
+				if (cursorIsOurs) SetCursorPos(cursorBefore.X, cursorBefore.Y);
+			}
+		}
+
+		private static bool IsShiftOrMouseButtonDown()
+		{
+			return (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 ||
+				(GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 ||
+				(GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
 		}
 
 		/// <summary>

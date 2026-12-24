@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.34.0] - 2026-12-24
+
+### Added
+
+- Window module: `Clear-FancyZonesWindowZoneMap` has FancyZones forget which zones the given windows are in, without leaving the desktop. It announces a drag of no length for each window on every monitor, which moves nothing and presses nothing, and returns the windows FancyZones confirmed. `Send-FancyZonesDragAnnouncement` is the step it repeats for each monitor.
+
+### Changed
+
+- **With a single virtual desktop, opening a workspace again snaps its windows with `Win+Up` instead of the shift-drag.** `Reset-FancyZonesDesktopAssignment` needs a neighbouring desktop to make FancyZones rebuild its window-to-zone map, so with one desktop the map stayed. On one monitor most windows still landed, but with two or more `Win+Up` threw them to another monitor and each one fell back to the shift-drag, about 800 ms a window instead of about 30 ms. It now uses `Clear-FancyZonesWindowZoneMap` there and returns `Released` as well. A window FancyZones does not confirm keeps the shift-drag fallback, and nothing changes with two or more desktops.
+
+### Fixed
+
+- With a single virtual desktop, a window a workspace had moved to another monitor is no longer pulled back to the old one the next time the zone layouts are applied.
+
 ## [3.33.1] - 2026-12-24
 
 ### Fixed
@@ -2449,7 +2463,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.1...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.34.0...HEAD
+[3.34.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.1...winux/v3.34.0
 [3.33.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.0...winux/v3.33.1
 [3.33.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.32.0...winux/v3.33.0
 [3.32.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.31.0...winux/v3.32.0
