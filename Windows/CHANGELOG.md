@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.35.0] - 2026-12-24
+
+### Added
+
+- `Wait-ForWorkspaceWindows -TitleGraceSeconds` (Window module): how long a titled layout entry holds out for a window carrying its title before any window of its process counts. `15` by default, `0` counts it right away as before.
+
+### Fixed
+
+- **Opening a workspace no longer takes an application's splash screen for its window.** `Wait-ForWorkspaceWindows` counted any window of the entry's process, so a splash screen that held still for a second ended the wait, and the real window replaced it while it was being snapped. A titled entry now takes the window that carries its title, and settles for another one only after `-TitleGraceSeconds`. Browsers, untitled entries and windows that were already open are not held back, and a window whose title never matches still counts well before the timeout. The entry's `WindowTitle` must not match the splash screen itself.
+
 ## [3.34.0] - 2026-12-24
 
 ### Added
@@ -2463,7 +2473,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.34.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.0...HEAD
+[3.35.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.34.0...winux/v3.35.0
 [3.34.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.1...winux/v3.34.0
 [3.33.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.0...winux/v3.33.1
 [3.33.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.32.0...winux/v3.33.0

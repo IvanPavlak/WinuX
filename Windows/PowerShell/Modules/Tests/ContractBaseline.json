@@ -1,5 +1,5 @@
 {
-  "Version": "3.34.0",
+  "Version": "3.35.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -8764,6 +8764,10 @@
           "Aliases": []
         },
         "TimeoutSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "TitleGraceSeconds": {
           "Mandatory": false,
           "Aliases": []
         }
