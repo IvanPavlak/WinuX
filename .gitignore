@@ -56,6 +56,12 @@ Windows/PowerShell/Modules/Window/Layouts/CurrentLayout.txt
 Windows/PowerShell/Modules/Workflow/State/*
 !Windows/PowerShell/Modules/Workflow/State/.gitkeep
 
+# Window module - per-machine record of the windows Lock-Windows keeps open (written by
+# Save-WindowLock, read by Kill-All and Close-Workspace). It names windows that are open right now,
+# so it means nothing on another machine. Never committed.
+Windows/PowerShell/Modules/Window/State/*
+!Windows/PowerShell/Modules/Window/State/.gitkeep
+
 # WinuX.exe is a BUILD OUTPUT - compiled from WinuX.ps1 by New-WinuXExecutable.ps1 and attached
 # to every tagged GitHub release by .github/workflows/release.yml. Never commit the binary;
 # download it from <repo>/releases/latest/download/WinuX.exe instead.

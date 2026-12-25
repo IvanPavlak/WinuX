@@ -833,6 +833,17 @@ $relations = Get-LayoutProcessSiblings -LayoutConfig @(
 
 **See also:** [Set-WindowLayouts](#set-windowlayouts), [Wait-ForWorkspaceWindows](#wait-forworkspacewindows), [Confirm-WorkspaceWindowPositions](#confirm-workspacewindowpositions)
 
+## [Get-LockableWindow](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-LockableWindow.ps1)
+
+- **Description:** Lists the open windows [Lock-Windows](#lock-windows) can lock, one object per window: `Handle`, `ProcessId`, `ProcessName`, `Title`. They are the windows [Get-VisibleWindowProcess](system.md#get-visiblewindowprocess) finds, which are the ones `Kill-All` goes by, without the Windows Terminal windows. Terminals are closed tab by tab in a step of their own, so a lock on one would promise something `Kill-All` does not do.
+- **Usage:** `Get-LockableWindow | Format-Table ProcessName, Title`
+
+## [Get-LockedWindow](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-LockedWindow.ps1)
+
+- **Description:** Lists the windows that are locked right now. `Kill-All`, its three window-closing steps and `Close-Workspace` ask it before they close anything. A window is locked when its handle was recorded by [Lock-Windows](#lock-windows) and it still exists, whatever its title says by now, or when its title or process name matches a locked text. An app hidden in the tray keeps its window and stays in the list. Returns `Handle`, `ProcessId`, `ProcessName`, `Title` (the current one while the window is on screen) and `Lock`, the first lock that covers it. Without locks no window is enumerated.
+- **Parameters:** -Lock (the locks to go by, defaults to every lock that still holds)
+- **Usage:** `Get-LockedWindow | Format-Table ProcessName, Title`
+
 ## [Get-MonitorDeviceIdentityMap](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-MonitorDeviceIdentityMap.ps1)
 
 - **Description:** Maps display device names (`\\.\DISPLAY1`) to the identity FancyZones keys its files by: the monitor's EDID code (`DELA1A8`) and its PnP instance path (`4&1CFDC60E&0&UID8262`), both upper-cased, read through `EnumDisplayDevices` with `EDD_GET_DEVICE_INTERFACE_NAME` (`GetMonitorDeviceInfo` in `WindowNative.cs`). These are the `monitor` and `monitor-instance` fields of `applied-layouts.json`, so `Apply-FancyZones` builds both its idempotency keys and the targets of the file-based layout application from them. Returns empty maps when the native type is not loaded or the enumeration fails, and callers fall back to matching by display name.
@@ -911,6 +922,12 @@ $zone = Get-FancyZone -LayoutName "One" -ZoneName "Left" `
 
 - **Description:** Gets the count of tracked positioned windows. Returns the number of window handles that have been registered as positioned by `Set-WindowLayouts` (0 if none have been tracked).
 - **Usage:** `Get-PositionedWindowCount`
+
+## [Get-SignInTime](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-SignInTime.ps1)
+
+- **Description:** Tells when the user signed in to this Windows session, in UTC. What a `Lock-Windows -Until Login` lock is measured against. The time moves on every sign-out, restart and shutdown, a Fast Startup shutdown included, and stays the same when the screen is locked or a remote session reconnects. When Windows does not answer, the time the machine started is used instead.
+- **Parameters:** -BootTime (the fallback, defaults to now minus the uptime)
+- **Usage:** `(Get-SignInTime).ToLocalTime()`
 
 ## [Get-VirtualDesktopCount](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-VirtualDesktopCount.ps1)
 
@@ -1046,6 +1063,18 @@ Get-WindowInsetPercent
 ```
 
 **See also:** [Get-InsetWindowBounds](window.md#get-insetwindowbounds), [Resize-Windows](window.md#resize-windows), [SnapInsetPercent](../configuration/configuration-reference.md#snapinsetpercent)
+
+## [Get-WindowLock](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-WindowLock.ps1)
+
+- **Description:** Reads the window locks that still hold. [Lock-Windows](#lock-windows) stores each lock with its end, and nothing has to run at that moment: an ended lock is left out here and disappears from the file the next time locks are saved. Every lock ends with the sign-in it was made in. A `Session` lock also ends with its shell, whose start time is compared so that another process with the same ID does not keep it. A window picked in the menu also ends with that window, while a lock on a text stays because a matching window can be opened later. A file that cannot be read gives a warning and no locks.
+- **Parameters:** -Path (defaults to [Get-WindowLockPath](#get-windowlockpath))
+- **Usage:** `Get-WindowLock | Format-Table Name, Until, CreatedUtc`
+
+## [Get-WindowLockPath](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-WindowLockPath.ps1)
+
+- **Description:** Resolves the path of the file the window locks are kept in, `Window\State\WindowLocks.json` inside the repository this function was loaded from. The one place that knows it, for the writer ([Save-WindowLock](#save-windowlock)) and the reader ([Get-WindowLock](#get-windowlock)). The `State` folder is git-ignored, and deleting the file releases every lock.
+- **Parameters:** -StartPath
+- **Usage:** `Get-Content (Get-WindowLockPath)`
 
 ## [Get-WindowModuleDelays](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Get-WindowModuleDelays.ps1)
 
@@ -1302,6 +1331,36 @@ try { Invoke-VirtualDesktopOperation -Operation { Get-Desktop -Index 99 } -Label
 ```
 
 **See also:** [Switch-VirtualDesktop](#switch-virtualdesktop), [Get-VirtualDesktopCount](#get-virtualdesktopcount), [Get-CurrentVirtualDesktopIndex](#get-currentvirtualdesktopindex), [Reset-VirtualDesktopState](#reset-virtualdesktopstate), [Test-RpcUnavailableError](helper.md#test-rpcunavailableerror), [Get-RpcRetryPolicy](helper.md#get-rpcretrypolicy)
+
+## [Lock-Windows](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Lock-Windows.ps1)
+
+- **Description:** Keeps chosen windows open through `Kill-All` and `Close-Workspace` for a while. It is for a window that has to stay this time, not always: a video that keeps playing while everything else closes. Without a name it shows the open windows and locks the picked ones. With a name it locks every open window that matches and every matching one opened later.
+- **Parameters:** -Windows (titles, patterns or process names; positional), -Until (`Login` or `Session`)
+- **Usage:** `Lock-Windows`, `Lock-Windows "YouTube"`, `Lock-Windows "YouTube", "Spotify" -Until Session`
+
+| Parameter  | Description |
+| ---------- | ----------- |
+| `-Windows` | What to lock, matched like `Kill-All -Exclude`: a part of the title, a wildcard or a regular expression, or the exact process name. Text such as `Song (Live)` also matches as it is written, but brackets and `\|` keep their meaning in a regular expression, so `[draft]` matches almost every title. Omit it to pick from a menu. |
+| `-Until`   | `Login` (default) holds until you sign out, shut down or restart. `Session` holds until the shell the command is typed in closes. |
+
+**Picked or named.** A picked window is locked as itself: it stays locked when its title changes, and the lock ends when it closes. A name covers the windows that match when it is typed, whatever their titles become, and any window that matches later. The title of a browser window is that of its front tab, so `Lock-Windows "YouTube"` finds the window only while the YouTube tab is in front, and keeps it locked when you switch tabs afterwards. When nothing matches yet, the lock is kept and a warning says so.
+
+**What it protects.** `Kill-All` leaves a locked window alone, names it at the end of the run and does not count it as a survivor. A browser closes its other windows. An app that is stopped as a whole, such as VS Code, keeps running with all of its windows when one of them is locked. `Close-Workspace` closes the workspace around a locked window and removes its virtual desktops, so Windows moves the window to a neighbouring desktop. `Close-Project` does not look at locks, and a locked window can still be moved and resized. Windows Terminal windows cannot be locked, because their tabs are closed in a step of their own.
+
+**Which one to use.** For one run, `Kill-All -Exclude`. For a while, `Lock-Windows`. For always, [`Universal.VisibleWindowExclusions`](../configuration/configuration-reference.md#process-cleanup).
+
+Locking the same name or window again replaces its lock, which is also how to change `-Until`.
+
+```powershell
+# Keep the YouTube window, close everything else
+Lock-Windows "YouTube"
+Kill-All
+
+# Pick from the open windows, until this shell closes
+Lock-Windows -Until Session
+```
+
+**See also:** [Unlock-Windows](#unlock-windows), [Get-LockedWindow](#get-lockedwindow), [Kill-All](system.md#kill-all), [Close-Workspace](workflow.md#close-workspace)
 
 ## [Merge-LayoutProjectOverrides](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Merge-LayoutProjectOverrides.ps1)
 
@@ -1901,6 +1960,12 @@ The content goes to a temporary file in the same directory that then replaces `a
 
 **See also:** [Get-CurrentLayout](window.md), [Set-WorkspaceWindowLayout](window.md), [Add-PositionedWindow](window.md)
 
+## [Save-WindowLock](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Save-WindowLock.ps1)
+
+- **Description:** Writes the window locks, replacing the ones stored before. It writes a temporary file and moves it into place, so a `Kill-All` that reads the locks at the same moment sees the old list or the new one. A failed write throws, because the caller must not say that a window is locked when it is not. Used by `Lock-Windows` and `Unlock-Windows`.
+- **Parameters:** -Lock (every lock to keep, an empty array releases them all), -Path (defaults to [Get-WindowLockPath](#get-windowlockpath))
+- **Usage:** `Save-WindowLock -Lock @()`
+
 ## [Select-BrowserTab](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Select-BrowserTab.ps1)
 
 - **Description:** Makes a browser tab the active tab of its window, through UI Automation. Selects a tab returned by [Get-BrowserTab](#get-browsertab) through its selection pattern and waits up to `-TimeoutMilliseconds` for the tab to report itself selected. No keystroke is sent and the window does not need to be in the foreground, so the selection can never land in another application. Returns `$true` once the tab reports itself selected, otherwise `$false`. Used by [Sync-BrowserLayoutTab](#sync-browserlayouttab), [Move-BrowserTab](#move-browsertab), [Repair-BrowserGroupTab](application.md#repair-browsergrouptab) and [Refresh-BrowserTabs](helper.md#refresh-browsertabs).
@@ -2164,7 +2229,7 @@ On entry, when the VirtualDesktop module loads, the function runs a live RPC pre
 
 **The wait credits what it can see.** Two trims that leave the stability rules alone. A window that existed before the open has nothing to stabilize: on a plain open the pre-open capture reaches [Wait-ForWorkspaceWindows](#wait-forworkspacewindows) through the claim set (`-Claims`, whose `WaitPreExisting()` lists it) and such a window counts as stable the first time an entry matches it. On an alongside open the same capture lands in the claim set's `WaitExcluded()` instead - those windows belong to another workspace and the layout pass refuses them, so waiting a second for one only to refuse it wasted the second and hid a real shortfall; protected windows are excluded on a plain open for the same reason, and an entry that only ever matches excluded windows is abandoned after the process-absent grace period rather than the timeout. Windows the launch actions created earn the stability floor exactly as before - a first cut also credited them the time they had been visible before the wait started, and handed a 2-second-old VS Code window over while VS Code was replacing it (see the `Confirm-WorkspaceWindowPositions` desktop rule and `Resolve-PositionedWindowHandle` for the two safety nets that incident also hardened). Entries the wait abandoned come back as `AbandonedEntries` and go to `Set-WindowLayouts -AbandonedEntries`, which gives them one search instead of the 0.5 s + 1 s not-found ladder - inside the per-desktop passes too, where the ladder would have delayed the other desktops. After the layout is saved, `Visualize-Layouts -LayoutPath` renders the file that was just applied instead of rescanning the whole `Layouts` tree for it.
 
-A few passes between waiting and positioning are kept deliberately narrow. First-open normalization resizes only the windows this open created (pre-existing windows elsewhere on the machine are left untouched). Browser first-tab normalization (Ctrl+1) skips windows already showing a title some browser layout entry wants, and touches pre-existing browser windows only when a browser entry's title currently matches no window; it no longer probes tab counts via a UIA tree walk. Tab-aware browsers (`Universal.Browsers.<Name>.TabAware = $true`) are left out of this step: [Sync-BrowserLayoutTab](#sync-browserlayouttab), handed `Universal.Browsers`, `BrowserGroupMatching.BrowserProcessNames` and `BrowserGroupMatching.TabAware.TabReadMilliseconds`, has already selected the tab each titled entry names, without keystrokes, and runs again at the start of the in-process retry, because a tab may have loaded or been switched away from since. A tab-aware browser window whose tab strip could not be read (one of its `UnreadableHandles`) keeps the Ctrl+1 step, as any other browser window does. The pre-snap resize (`Resize-PositionedWindows`) runs with the module's default 20px tolerance so windows that self-adjust by a pixel (terminal cell rounding, min-size constraints, DPI rounding) converge instead of being re-positioned on every open. And a virtual desktop count mismatch is delta-resized with a single `Ensure-VirtualDesktops` call (it grows and shrinks) instead of removing all desktops and recreating them. Nothing sleeps between positioning and the snap pass either: `Set-WindowLayouts` settles every `SetWindowPos`, the pre-snap resize re-reads each rect, and the snap verifies with `Wait-WindowRect`.
+A few passes between waiting and positioning are kept deliberately narrow. First-open normalization resizes only the windows this open created (pre-existing windows elsewhere on the machine are left untouched). Browser first-tab normalization (Ctrl+1) skips windows already showing a title some browser layout entry wants, touches pre-existing browser windows only when a browser entry's title currently matches no window, and sends the keys only once that browser window is confirmed in front; it no longer probes tab counts via a UIA tree walk. Tab-aware browsers (`Universal.Browsers.<Name>.TabAware = $true`) are left out of this step: [Sync-BrowserLayoutTab](#sync-browserlayouttab), handed `Universal.Browsers`, `BrowserGroupMatching.BrowserProcessNames` and `BrowserGroupMatching.TabAware.TabReadMilliseconds`, has already selected the tab each titled entry names, without keystrokes, and runs again at the start of the in-process retry, because a tab may have loaded or been switched away from since. A tab-aware browser window whose tab strip could not be read (one of its `UnreadableHandles`) keeps the Ctrl+1 step, as any other browser window does. The pre-snap resize (`Resize-PositionedWindows`) runs with the module's default 20px tolerance so windows that self-adjust by a pixel (terminal cell rounding, min-size constraints, DPI rounding) converge instead of being re-positioned on every open. And a virtual desktop count mismatch is delta-resized with a single `Ensure-VirtualDesktops` call (it grows and shrinks) instead of removing all desktops and recreating them. Nothing sleeps between positioning and the snap pass either: `Set-WindowLayouts` settles every `SetWindowPos`, the pre-snap resize re-reads each rect, and the snap verifies with `Wait-WindowRect`.
 
 **See also:** [Save-CurrentLayout](window.md), [Get-CurrentLayout](window.md), [Set-WindowLayouts](window.md), [Window module overview](../modules/window.md)
 
@@ -2369,6 +2434,18 @@ Returns a `PSCustomObject` with `Healthy` (bool), `TimedOut` (bool), and `Error`
 
 **See also:** [Test-RpcServerHealth](system.md#test-rpcserverhealth), [Reset-VirtualDesktopState](window.md#reset-virtualdesktopstate)
 
+## [Test-WindowExists](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Test-WindowExists.ps1)
+
+- **Description:** Tells whether a window handle still belongs to the process it was read from. True for a hidden window as well, unlike [Test-WindowVisible](#test-windowvisible), because an app that closes to the tray keeps its window and a lock on it has to hold. The process is compared because Windows can give the number of a closed window to a new one.
+- **Parameters:** -Handle, -ProcessId
+- **Usage:** `Test-WindowExists -Handle $window.Handle -ProcessId $window.ProcessId`
+
+## [Test-WindowLockMatch](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Test-WindowLockMatch.ps1)
+
+- **Description:** Tells whether a window matches a text given to `Lock-Windows` or `Unlock-Windows`. The matching of `Kill-All -Exclude` ([Test-WindowTitleMatch](system.md#test-windowtitlematch)) plus the text exactly as typed, since a text such as `Song (Live)` read as a regular expression does not match the title it was copied from.
+- **Parameters:** -Window (an object with `ProcessName` and `Title`), -Pattern
+- **Usage:** `Get-LockableWindow | Where-Object { Test-WindowLockMatch -Window $_ -Pattern "YouTube" }`
+
 ## [Test-WindowVisible](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Test-WindowVisible.ps1)
 
 - **Description:** Tells whether a handle still refers to a live, visible window. A handle counts as visible only while `IsWindow` AND `IsWindowVisible` both hold: a destroyed handle and a hidden window both read as `$false`, because applications hide their window before tearing the process down and a `WM_CLOSE` that reached its target has done its job at that point. A zero handle is never visible. This is the liveness probe a "did it close" wait polls after `Close-Window`.
@@ -2380,6 +2457,12 @@ if (Test-WindowVisible -Handle $window.Handle) { "still open" }
 ```
 
 **See also:** [Close-Window](#close-window), [Wait-WindowsClosed](#wait-windowsclosed), [Wait-BrowserWindowsClosed](system.md#wait-browserwindowsclosed)
+
+## [Unlock-Windows](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Unlock-Windows.ps1)
+
+- **Description:** Releases windows that [Lock-Windows](#lock-windows) keeps open. Without a name it shows the current locks with their end and releases the picked ones. With a name it releases every lock that was made with that text or that covers a matching window. Nothing is closed: the next `Kill-All` or `Close-Workspace` treats the windows like any other.
+- **Parameters:** -Windows (locked texts, titles, patterns or process names; positional), -All (release every lock without asking)
+- **Usage:** `Unlock-Windows`, `Unlock-Windows "YouTube"`, `Unlock-Windows -All`
 
 ## [Update-LayoutSectionHeaders](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Window/Functions/Update-LayoutSectionHeaders.ps1)
 

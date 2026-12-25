@@ -19,10 +19,13 @@ BeforeAll {
 	$script:HiddenForm = New-Object System.Windows.Forms.Form
 	$script:HiddenForm.ShowInTaskbar = $false
 	$script:HiddenHandle = $script:HiddenForm.Handle
+
+	. (Join-Path $ModuleRoot "Tests\Modules\Support\TestWindow.ps1")
+	$script:TestWindow = New-TestWindow
 }
 
 AfterAll {
-	if ($script:HiddenForm) { $script:HiddenForm.Dispose() }
+	foreach ($form in $script:HiddenForm, $script:TestWindow) { if ($form) { $form.Dispose() } }
 }
 
 Describe "Test-WindowVisible" {
@@ -39,13 +42,7 @@ Describe "Test-WindowVisible" {
 		Test-WindowVisible -Handle $script:HiddenHandle | Should -BeFalse
 	}
 
-	It "is true for the window hosting this process when it is visible" {
-		$hostHandle = (Get-Process -Id $PID).MainWindowHandle
-		if ($hostHandle -eq [IntPtr]::Zero) {
-			Set-ItResult -Skipped -Because "the test host has no visible main window"
-			return
-		}
-
-		Test-WindowVisible -Handle $hostHandle | Should -BeTrue
+	It "is true for a window that is shown" {
+		Test-WindowVisible -Handle $script:TestWindow.Handle | Should -BeTrue
 	}
 }

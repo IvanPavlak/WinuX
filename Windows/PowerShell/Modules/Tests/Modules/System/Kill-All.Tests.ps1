@@ -33,6 +33,8 @@ BeforeAll {
 	# The closing survivor audit enumerates the live desktop for real; stubbed so a test run
 	# never reports (or depends on) whatever the developer has open.
 	function Report-KillAllSurvivors { param([string[]]$Exclude) }
+	# The locks of the machine running the suite must not decide a test.
+	function Get-LockedWindow { param([object[]]$Lock) }
 	function Save-WorkspaceState {
 		param($Workspace, $ExistingWindowHandles, $ExistingTerminalTabs, $DesktopOffset, [switch]$Alongside, [switch]$AdoptUnclaimed, [switch]$Append, $Entry, $StatePath)
 	}
@@ -61,6 +63,7 @@ Describe "Kill-All" {
 		Mock Focus-TerminalTab { }
 		Mock Save-WorkspaceState { }
 		Mock Report-KillAllSurvivors { @() }
+		Mock Get-LockedWindow { }
 		# Kill-All pauses half a second for terminated processes to close; nothing here needs the
 		# real pause, which was most of this file's run time.
 		Mock Start-Sleep { }
@@ -322,6 +325,36 @@ Describe "Kill-All" {
 			Should -Invoke Terminate-AllBrowserProcesses -Times 1 -Exactly
 			Should -Invoke Terminate-AllProcessesWithVisibleWindows -Times 1 -Exactly
 			Should -Invoke Terminate-AllProcessesByName -Times 1 -Exactly
+		}
+	}
+
+	Context "Locked windows" {
+		BeforeEach {
+			Mock Write-LogStep { }
+			Mock Write-LogList { }
+		}
+
+		It "Should name the windows a lock kept" {
+			Mock Get-LockedWindow { [PSCustomObject]@{ Handle = 1; ProcessId = 2; ProcessName = "firefox"; Title = "YouTube" } }
+
+			Kill-All
+
+			Should -Invoke Write-LogStep -Times 1 -Exactly -ParameterFilter { $Message -match "^Kept 1 locked window\(s\).*Unlock-Windows" }
+			Should -Invoke Write-LogList -Times 1 -Exactly -ParameterFilter { $Items -contains "YouTube (firefox)" }
+		}
+
+		It "Should say nothing about locks when there are none" {
+			Kill-All
+
+			Should -Invoke Write-LogStep -Times 0 -ParameterFilter { $Message -match "locked window" }
+		}
+
+		It "Should say nothing about them when no step closed windows" {
+			Mock Get-LockedWindow { [PSCustomObject]@{ Handle = 1; ProcessId = 2; ProcessName = "firefox"; Title = "YouTube" } }
+
+			Kill-All -Skip Browsers, VisibleWindows, NamedProcesses
+
+			Should -Invoke Write-LogStep -Times 0 -ParameterFilter { $Message -match "locked window" }
 		}
 	}
 

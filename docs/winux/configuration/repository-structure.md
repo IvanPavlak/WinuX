@@ -60,9 +60,11 @@ WinuX/
     │       ├── System/                             # System configuration
     │       ├── Tests/                              # Pester test framework
     │       ├── Window/                             # "Tiling Window Manager" module
-    │       │   └── Layouts/                        # Workspace layout configurations
-    │       │       └── Test/                       # Layouts for the shipped Test profile
-    │       │           └── {Workspace}_Test.psd1   # e.g., Example_Test.psd1 (add a folder per machine type you define)
+    │       │   ├── Layouts/                        # Workspace layout configurations
+    │       │   │   └── Test/                       # Layouts for the shipped Test profile
+    │       │   │       └── {Workspace}_Test.psd1   # e.g., Example_Test.psd1 (add a folder per machine type you define)
+    │       │   └── State/                          # What Lock-Windows keeps open (gitignored)
+    │       │       └── WindowLocks.json            # Read by Kill-All and Close-Workspace; safe to delete
     │       └── Workflow/                           # Development workflows
     │           └── State/                          # What each workspace open produced (gitignored)
     │               └── OpenWorkspaces.txt          # Read by Close-Workspace; safe to delete
@@ -87,7 +89,7 @@ WinuX/
 - **FancyZones `custom-layouts.json`** - arbitrary spacing values and zone definitions (grid and canvas layouts) are supported; the zone math in `Get-FancyZoneCoordinates` replicates FancyZones exactly. `Test-FancyZonesConfiguration` validates the file (and its agreement with `ZoneNameMappings`, `LayoutNumbers`, and `layout-hotkeys.json`) automatically at every workspace open.
 - **Window layout naming** - layout files under `Window/Layouts/{MachineType}/` follow the convention `{Workspace}_{MachineType}.psd1` (the base ships `Test/`; add a folder per machine type you define).
 - **Machine-specific files** - components such as FastFetch, Oh-My-Posh, and Windows Terminal use a `{MachineType}` suffix so a single repository can drive multiple machines.
-- **Runtime state is never committed** - `Logging/Logs/`, `Tests/Results/`, `Window/Layouts/CurrentLayout.txt` and `Workflow/State/` all hold per-machine, per-session data (each kept in git with a `.gitkeep`). Deleting any of them is safe; `Close-Workspace` in particular then reports that nothing is tracked rather than guessing what a workspace opened.
+- **Runtime state is never committed** - `Logging/Logs/`, `Tests/Results/`, `Window/Layouts/CurrentLayout.txt`, `Window/State/` and `Workflow/State/` all hold per-machine, per-session data (each kept in git with a `.gitkeep`). Deleting any of them is safe; `Close-Workspace` in particular then reports that nothing is tracked rather than guessing what a workspace opened, and no window is locked any more.
 - **Fork payloads** - a personal fork typically grows additional top-level folders (an Obsidian vault, SSH config, keyboard firmware, ...). They are additive and never conflict with upstream pulls; see the [Fork Model](../contributing/fork-model.md).
 
 ## Non-PowerShell Configuration Files

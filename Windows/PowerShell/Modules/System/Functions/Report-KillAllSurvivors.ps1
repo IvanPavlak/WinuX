@@ -9,8 +9,8 @@ function Report-KillAllSurvivors {
 		re-enumerates the visible, titled application windows (Get-VisibleWindowProcess), drops
 		the ones the run was told to leave alone - processes named in
 		Configuration.Universal.VisibleWindowExclusions and windows matching an -Exclude pattern
-		(matched by title or process name through Test-WindowTitleMatch) - and reports whatever
-		remains as a warning with one line per window.
+		(matched by title or process name through Test-WindowTitleMatch) and windows locked with
+		Lock-Windows - and reports whatever remains as a warning with one line per window.
 
 		Browser windows are NOT exempt here: Terminate-AllBrowserProcesses closes them gracefully
 		and waits for them to go, so a browser window still standing at this point is a genuine
@@ -42,19 +42,23 @@ function Report-KillAllSurvivors {
 		$null = $configuredExclusions.Add($exclusion)
 	}
 
+	$lockedHandles = [System.Collections.Generic.HashSet[int64]]::new()
+	foreach ($lockedWindow in @(Get-LockedWindow)) { [void]$lockedHandles.Add($lockedWindow.Handle) }
+
 	$survivors = @()
 	foreach ($process in @(Get-VisibleWindowProcess)) {
 		if ($configuredExclusions.Contains($process.ProcessName)) { continue }
 
-		foreach ($title in @($process.WindowTitles)) {
-			if ($Exclude -and (Test-WindowTitleMatch -ProcessName $process.ProcessName -WindowTitle $title -Patterns $Exclude)) {
+		foreach ($window in @($process.Windows)) {
+			if ($lockedHandles.Contains([int64]$window.Handle)) { continue }
+			if ($Exclude -and (Test-WindowTitleMatch -ProcessName $process.ProcessName -WindowTitle $window.Title -Patterns $Exclude)) {
 				continue
 			}
 
 			$survivors += [PSCustomObject]@{
 				ProcessName = $process.ProcessName
 				Id          = $process.Id
-				Title       = $title
+				Title       = $window.Title
 			}
 		}
 	}

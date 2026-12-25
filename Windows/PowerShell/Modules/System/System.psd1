@@ -27,6 +27,7 @@
 		'Get-InstalledApps',
 		'Get-LanguageListDrift',
 		'Get-PinnedApps',
+		'Get-ProcessLineage',
 		'Get-SymbolicLinkEntries',
 		'Get-TerminalCellSize',
 		'Get-VisibleWindowProcess',

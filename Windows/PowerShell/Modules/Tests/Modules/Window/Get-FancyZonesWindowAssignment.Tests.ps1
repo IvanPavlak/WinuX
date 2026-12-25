@@ -13,6 +13,13 @@ BeforeAll {
 		$nativeCode = Get-Content -Path $nativePath -Raw
 		Add-Type -TypeDefinition $nativeCode -Language CSharp -ErrorAction Stop
 	}
+
+	. (Join-Path $ModuleRoot "Tests\Modules\Support\TestWindow.ps1")
+	$script:TestWindow = New-TestWindow
+}
+
+AfterAll {
+	if ($script:TestWindow) { $script:TestWindow.Dispose() }
 }
 
 Describe "Get-FancyZonesWindowAssignment" {
@@ -29,18 +36,10 @@ Describe "Get-FancyZonesWindowAssignment" {
 		$script:bogusMask | Should -Be ([uint64]0)
 	}
 
-	It "returns a non-negative mask for every real window" {
-		$windows = @([WindowModule.Native]::GetAllWindows())
+	It "returns an empty mask for a real window that is in no zone" {
+		$mask = Get-FancyZonesWindowAssignment -WindowHandle $script:TestWindow.Handle
 
-		if ($windows.Count -eq 0) {
-			# CI runners have no interactive desktop, so there is no window to inspect.
-			Set-ItResult -Skipped -Because "this session has no visible windows to inspect"
-			return
-		}
-
-		foreach ($window in $windows) {
-			$mask = Get-FancyZonesWindowAssignment -WindowHandle $window.Handle
-			$mask | Should -BeOfType [uint64]
-		}
+		$mask | Should -BeOfType [uint64]
+		$mask | Should -Be ([uint64]0)
 	}
 }

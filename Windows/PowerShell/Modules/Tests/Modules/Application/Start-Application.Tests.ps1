@@ -112,17 +112,14 @@ Describe "Start-Application" {
 		It "Should treat a process owning a main window as already running with RequireMainWindow" {
 			Mock Start-Process { }
 
-			$withWindow = Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
-				Select-Object -First 1
-
-			if (-not $withWindow) {
-				Set-ItResult -Skipped -Because "no window-owning process available in this session"
-				return
+			. (Join-Path (Get-RepositoryPath).Modules "Tests\Modules\Support\TestWindow.ps1")
+			$window = New-TestWindow
+			try {
+				Start-Application -AppName "TestApp" -ProcessName (Get-Process -Id $PID).ProcessName `
+					-StartMethod DirectPath -ExecutablePath "C:\test.exe" -SkipPathValidation `
+					-RequireMainWindow
 			}
-
-			Start-Application -AppName "TestApp" -ProcessName $withWindow.ProcessName `
-				-StartMethod DirectPath -ExecutablePath "C:\test.exe" -SkipPathValidation `
-				-RequireMainWindow
+			finally { $window.Dispose() }
 
 			Should -Invoke Start-Process -Times 0
 		}

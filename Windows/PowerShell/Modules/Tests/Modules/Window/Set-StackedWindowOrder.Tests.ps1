@@ -14,11 +14,10 @@ BeforeAll {
 		Add-Type -TypeDefinition $nativeCode -Language CSharp -ErrorAction Stop
 	}
 
-	# A static .NET call cannot be mocked, so the raised windows are real ones: hidden WinForms
-	# forms owned by this process. Their handles exist without ever being shown, SetWindowPos
-	# with HWND_TOP / no move / no size / no activation succeeds on them, and nothing on screen
-	# changes. Their relative Z-order is read back with GetWindow(GW_HWNDNEXT).
-	Add-Type -AssemblyName System.Windows.Forms
+	# A static .NET call cannot be mocked, so the raised windows are real ones of this process.
+	# They are shown, because the order of hidden windows cannot be read back everywhere. Their
+	# relative Z-order is read back with GetWindow(GW_HWNDNEXT).
+	. (Join-Path $ModuleRoot "Tests\Modules\Support\TestWindow.ps1")
 	if (-not ([System.Management.Automation.PSTypeName]'StackedWindowOrderTest.ZOrder').Type) {
 		Add-Type -Namespace StackedWindowOrderTest -Name ZOrder -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -28,9 +27,7 @@ public static extern System.IntPtr GetWindow(System.IntPtr hWnd, uint uCmd);
 
 	$script:TestForms = @()
 	foreach ($name in 'First', 'Second', 'Third') {
-		$form = New-Object System.Windows.Forms.Form
-		$form.Text = "Set-StackedWindowOrder $name"
-		$script:TestForms += $form
+		$script:TestForms += New-TestWindow -Title "Set-StackedWindowOrder $name"
 	}
 	$script:HandleA = $script:TestForms[0].Handle
 	$script:HandleB = $script:TestForms[1].Handle
@@ -83,7 +80,7 @@ Describe "Set-StackedWindowOrder" {
 	}
 
 	It "raises the windows of a zone shared by several entries in layout order, the last entry on top" {
-		if (-not $script:ZOrderObservable) { Set-ItResult -Skipped -Because "this test host does not expose Z-order changes of hidden windows"; return }
+		if (-not $script:ZOrderObservable) { Set-ItResult -Skipped -Because "this test host does not expose Z-order changes"; return }
 		# Rows arrive out of layout order; the entry with the highest LayoutOrder ends on top.
 		$rows = @(
 			New-ResultRow -Handle $script:HandleB -LayoutOrder 2
@@ -99,7 +96,7 @@ Describe "Set-StackedWindowOrder" {
 	}
 
 	It "follows the layout order again when it is reversed" {
-		if (-not $script:ZOrderObservable) { Set-ItResult -Skipped -Because "this test host does not expose Z-order changes of hidden windows"; return }
+		if (-not $script:ZOrderObservable) { Set-ItResult -Skipped -Because "this test host does not expose Z-order changes"; return }
 		$rows = @(
 			New-ResultRow -Handle $script:HandleB -LayoutOrder 0
 			New-ResultRow -Handle $script:HandleC -LayoutOrder 2

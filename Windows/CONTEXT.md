@@ -21,9 +21,13 @@ A per-workspace description of which window goes on which virtual desktop, monit
 
 `New-WindowClaimSet` builds the one object that says which windows a layout pass may claim: `Existing` (on screen before the open), `SkipExisting` (they are another workspace's - alongside mode), `Protected` (a plain open preserves them), `Excluded` (a per-desktop pass already placed them), `Candidates` (when set, the only windows a pass may claim - the wait's stable windows) and `PinnedMap` (zone key to the window recorded last time). It derives the rules once - `TestClaimable`, `WaitExcluded`, `WaitPreExisting`, `WithCandidates` - so `Set-WindowLayouts` and `Wait-ForWorkspaceWindows` take it as `-Claims` instead of five handle-set parameters, and `Set-WorkspaceWindowLayout` builds it once per open.
 
+## Window lock
+
+A window that `Kill-All` and `Close-Workspace` must leave open until the lock ends: at sign-out (`Login`) or with the shell that made it (`Session`). A lock is a **pick** (one window, by handle) or a **text** (every window that matches, now or later). `Get-LockedWindow` is the one answer to "which windows are locked", and whoever closes windows in bulk asks it. A lock is not a claim: a locked window belongs to no workspace once its workspace is closed.
+
 ## Win32 seam
 
-`WindowModule.Native` (`Window/WindowNative.cs`), compiled once when the Window module loads, is the only place `user32`/`dwmapi` is declared. Every PowerShell function that needs a window operation calls a Window-module function that wraps it: `Get-CachedWindows` for enumeration (with `Clear-WindowCache` for a fresh read), `Set-WindowPosition` for placement, `Close-Window` for a graceful `WM_CLOSE`, `Test-WindowVisible` for liveness. No other module declares P/Invoke.
+`WindowModule.Native` (`Window/WindowNative.cs`), compiled once when the Window module loads, is the only place `user32`/`dwmapi`/`wtsapi32` is declared. Every PowerShell function that needs a window operation calls a Window-module function that wraps it: `Get-CachedWindows` for enumeration (with `Clear-WindowCache` for a fresh read), `Set-WindowPosition` for placement, `Close-Window` for a graceful `WM_CLOSE`, `Test-WindowVisible` for liveness. No other module declares P/Invoke.
 
 ## Virtual desktop seam
 

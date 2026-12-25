@@ -1,5 +1,5 @@
 {
-  "Version": "3.37.0",
+  "Version": "3.38.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -2230,6 +2230,19 @@
         }
       }
     },
+    "Get-LockableWindow": {
+      "Module": "Window",
+      "Parameters": {}
+    },
+    "Get-LockedWindow": {
+      "Module": "Window",
+      "Parameters": {
+        "Lock": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Get-LogPath": {
       "Module": "Logging",
       "Parameters": {
@@ -2369,6 +2382,15 @@
         },
         "Recursive": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-ProcessLineage": {
+      "Module": "System",
+      "Parameters": {
+        "Process": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -2521,6 +2543,15 @@
       "Module": "Helper",
       "Parameters": {}
     },
+    "Get-SignInTime": {
+      "Module": "Window",
+      "Parameters": {
+        "BootTime": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Get-StartupTaskDefinitions": {
       "Module": "Workflow",
       "Parameters": {
@@ -2656,6 +2687,15 @@
         },
         "Output": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-UniqueLabel": {
+      "Module": "Helper",
+      "Parameters": {
+        "Label": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
@@ -2825,6 +2865,24 @@
     "Get-WindowInsetPercent": {
       "Module": "Window",
       "Parameters": {}
+    },
+    "Get-WindowLock": {
+      "Module": "Window",
+      "Parameters": {
+        "Path": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Get-WindowLockPath": {
+      "Module": "Window",
+      "Parameters": {
+        "StartPath": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Get-WindowModuleDelays": {
       "Module": "Window",
@@ -4306,6 +4364,19 @@
           "Aliases": []
         },
         "Style": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Lock-Windows": {
+      "Module": "Window",
+      "Parameters": {
+        "Until": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Windows": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -6569,6 +6640,19 @@
         }
       }
     },
+    "Save-WindowLock": {
+      "Module": "Window",
+      "Parameters": {
+        "Lock": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Path": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Save-WorkspaceState": {
       "Module": "Workflow",
       "Parameters": {
@@ -8480,6 +8564,32 @@
         }
       }
     },
+    "Test-WindowExists": {
+      "Module": "Window",
+      "Parameters": {
+        "Handle": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "ProcessId": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Test-WindowLockMatch": {
+      "Module": "Window",
+      "Parameters": {
+        "Pattern": {
+          "Mandatory": true,
+          "Aliases": []
+        },
+        "Window": {
+          "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
     "Test-WindowTitleCandidates": {
       "Module": "Helper",
       "Parameters": {
@@ -8530,6 +8640,19 @@
     "Test-WSLEnabled": {
       "Module": "Helper",
       "Parameters": {}
+    },
+    "Unlock-Windows": {
+      "Module": "Window",
+      "Parameters": {
+        "All": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Windows": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
     },
     "Unpin-TaskbarApps": {
       "Module": "System",

@@ -12,6 +12,7 @@ BeforeAll {
 	. "$FunctionsPath\Close-Workspace.ps1"
 	. (Join-Path $ModuleRoot "Helper\Functions\Get-WindowsTerminalWindow.ps1")
 	. "$FunctionsPath\Resolve-TrackedWorkspaceWindow.ps1"
+	. (Join-Path $ModuleRoot "Helper\Functions\Get-UniqueLabel.ps1")
 
 	$script:TestStateDir = Join-Path $env:TEMP ("CloseWorkspaceTests_" + $PID)
 	$script:TestStatePath = Join-Path $script:TestStateDir "OpenWorkspaces.txt"
@@ -27,6 +28,8 @@ BeforeAll {
 	function Ensure-DesktopVisible { param($WindowHandle, $DesktopIndex) $null }
 	function Wait-WindowsClosed { param($Window, $TimeoutMilliseconds, $PollIntervalMilliseconds) @() }
 	function Get-WindowDesktopIndex { param([IntPtr]$WindowHandle) -1 }
+	# The locks of the machine running the suite must not decide a test.
+	function Get-LockedWindow { param([object[]]$Lock) }
 	function Remove-VirtualDesktops { param([switch]$EmptyOnly, [int[]]$Index) }
 	function Focus-TerminalTab { param($TargetTitle, [switch]$Quiet) }
 	function Invoke-TerminateWindowsTerminalTabsExit { }
@@ -121,6 +124,7 @@ Describe "Close-Workspace" {
 			$true
 		}
 		Mock Resolve-HostingTerminalTab { $null }
+		Mock Get-LockedWindow { }
 		Mock Get-WindowDesktopIndex {
 			param([IntPtr]$WindowHandle)
 			$known = $script:desktopOfHandle["$([int64]$WindowHandle)"]
@@ -1052,6 +1056,36 @@ Describe "Close-Workspace" {
 
 			$script:closedTabs | Should -Be @('Server.Api')
 			Should -Invoke Invoke-TerminateWindowsTerminalTabsExit -Times 0
+		}
+	}
+
+	Context "Locked windows" {
+		BeforeEach {
+			Mock Get-LockedWindow { [PSCustomObject]@{ Handle = [int64]101; ProcessId = 11; ProcessName = 'firefox'; Title = 'GitHub' } }
+		}
+
+		It "keeps a tracked window that is locked and closes the rest of the workspace" {
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -Windows @(
+						(New-WindowRecord -Handle 101 -ProcessId 11 -ProcessName 'firefox' -Title 'GitHub'),
+						(New-WindowRecord -Handle 203 -ProcessId 22 -ProcessName 'Code' -Title 'Repo - VS Code')
+					)))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			@($script:postedWindows.Handle) | Should -Be @(203)
+			Get-TrackedWorkspaceName | Should -Be @()
+			Should -Invoke Write-LogList -Times 1 -Exactly -ParameterFilter { "$Items" -match '1 locked window\(s\) kept.*GitHub' }
+		}
+
+		It "keeps a locked window that only sits on the workspace's desktop, and still removes the desktop" {
+			$script:desktopOfHandle['101'] = 1
+			$script:desktopOfHandle['203'] = 1
+			Set-Tracker -Entry @((New-Entry -Workspace 'Server' -DesktopOffset 1 -Windows @((New-WindowRecord -Handle 203 -ProcessId 22 -ProcessName 'Code' -Title 'Repo - VS Code'))))
+
+			Close-Workspace -Workspace 'Server' -StatePath $script:TestStatePath
+
+			@($script:postedWindows.Handle) | Should -Be @(203)
+			$script:removedDesktopIndexes | Should -Be @(1)
 		}
 	}
 

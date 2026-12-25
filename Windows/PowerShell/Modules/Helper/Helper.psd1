@@ -69,6 +69,7 @@
 		'Get-FunctionFileBundle',
 		'Get-RepositoryPath',
 		'Get-ShellProcessName',
+		'Get-UniqueLabel',
 		'Get-VideoTranscript',
 		'Get-WindowTitleCandidates',
 		'Get-WindowsTerminalTabTitles',

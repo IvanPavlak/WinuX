@@ -21,16 +21,11 @@ Describe "Get-WindowsTerminalTabTitles" {
 	It "returns `$null (never an empty array) for a live window that exposes no TabItems" {
 		# Any non-WT window works: a live WT window always has >=1 tab, so zero results
 		# must be indistinguishable from "UIA could not see the tabs" for the caller.
-		$nonTerminalWindow = [WindowModule.Native]::GetAllWindows() |
-			Where-Object { $_.ProcessName -notin @('WindowsTerminal') } |
-			Select-Object -First 1
+		. (Join-Path (Get-RepositoryPath).Modules "Tests\Modules\Support\TestWindow.ps1")
+		$window = New-TestWindow
+		try { $titles = Get-WindowsTerminalTabTitles -WindowHandle $window.Handle }
+		finally { $window.Dispose() }
 
-		if (-not $nonTerminalWindow) {
-			Set-ItResult -Skipped -Because "no non-terminal window available in this session"
-			return
-		}
-
-		$titles = Get-WindowsTerminalTabTitles -WindowHandle $nonTerminalWindow.Handle
 		# Either $null (no TabItems / UIA unavailable) or a non-empty list - never @().
 		if ($null -ne $titles) {
 			@($titles).Count | Should -BeGreaterThan 0

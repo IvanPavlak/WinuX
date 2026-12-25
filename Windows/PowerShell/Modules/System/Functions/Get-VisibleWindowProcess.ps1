@@ -34,8 +34,9 @@ function Get-VisibleWindowProcess {
 
 	.OUTPUTS
 		One object per process: ProcessName, Id, WindowTitles (every visible titled window of the
-		process, first-enumerated first), MainWindowTitle (the first of those - the field the
-		exclusion matching and the log lines use), Source ('EnumWindows' or 'MainWindowTitle').
+		process, first-enumerated first), Windows (Handle and Title of the same windows, in the same
+		order), MainWindowTitle (the first title - the field the exclusion matching and the log lines
+		use), Source ('EnumWindows' or 'MainWindowTitle').
 
 	.EXAMPLE
 		Get-VisibleWindowProcess | Format-Table ProcessName, Id, MainWindowTitle
@@ -90,10 +91,10 @@ function Get-VisibleWindowProcess {
 				$byProcess[$key] = @{
 					ProcessName = $window.ProcessName
 					Id          = $key
-					Titles      = [System.Collections.Generic.List[string]]::new()
+					Windows     = [System.Collections.Generic.List[object]]::new()
 				}
 			}
-			$byProcess[$key].Titles.Add($window.Title)
+			$byProcess[$key].Windows.Add([PSCustomObject]@{ Handle = [int64]$window.Handle; Title = [string]$window.Title })
 		}
 	}
 	else {
@@ -101,10 +102,10 @@ function Get-VisibleWindowProcess {
 		foreach ($process in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -ne '' })) {
 			if ($shellProcessNames.Contains($process.ProcessName) -or $process.MainWindowTitle -in $shellWindowTitles) { continue }
 
-			$titles = [System.Collections.Generic.List[string]]::new()
-			$titles.Add($process.MainWindowTitle)
+			$windows = [System.Collections.Generic.List[object]]::new()
+			$windows.Add([PSCustomObject]@{ Handle = [int64]$process.MainWindowHandle; Title = [string]$process.MainWindowTitle })
 			$processOrder.Add([int]$process.Id)
-			$byProcess[[int]$process.Id] = @{ ProcessName = $process.ProcessName; Id = [int]$process.Id; Titles = $titles }
+			$byProcess[[int]$process.Id] = @{ ProcessName = $process.ProcessName; Id = [int]$process.Id; Windows = $windows }
 		}
 	}
 
@@ -113,8 +114,9 @@ function Get-VisibleWindowProcess {
 		[PSCustomObject]@{
 			ProcessName     = $entry.ProcessName
 			Id              = $entry.Id
-			WindowTitles    = @($entry.Titles)
-			MainWindowTitle = $entry.Titles[0]
+			WindowTitles    = @($entry.Windows | ForEach-Object { $_.Title })
+			Windows         = @($entry.Windows)
+			MainWindowTitle = $entry.Windows[0].Title
 			Source          = $source
 		}
 	}

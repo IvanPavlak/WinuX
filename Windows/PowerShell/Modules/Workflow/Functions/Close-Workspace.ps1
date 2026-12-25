@@ -89,6 +89,9 @@ function Close-Workspace {
 		that workspace entirely and remains usable from a script. Pass a full label to target one
 		exactly, or pick several menu rows at once - the menu is multi-select.
 
+		Windows locked with Lock-Windows stay open and are named at the end. Their workspace is closed
+		around them, its desktops included, so Windows moves them to a neighbouring desktop.
+
 		There is no confirmation prompt: closing is not destructive and it is the caller's job to
 		know when to run it. Use -WhatIf to see the full plan without touching anything.
 
@@ -176,24 +179,19 @@ function Close-Workspace {
 		$instanceCountByName[$nameKey] = 1 + [int]$instanceCountByName[$nameKey]
 	}
 
-	$usedLabels = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 	foreach ($instance in $instances) {
 		if ($instanceCountByName[$instance.Name.ToLowerInvariant()] -gt 1) {
 			$mode = if ($instance.Entry.Alongside) { 'alongside' } else { 'plain' }
 			$instance.Label = "{0} ({1}, desktop {2})" -f $instance.Name, $mode, ([int]$instance.Entry.DesktopOffset + 1)
 		}
-
-		# Resolve-Selection de-duplicates what it returns, so two rows sharing a label would collapse
-		# into one and silently spare an instance. Offsets make that practically impossible, but a
-		# hand-edited or half-written tracker must not be able to cause it.
-		if (-not $usedLabels.Add($instance.Label)) {
-			$suffix = 2
-			while (-not $usedLabels.Add("$($instance.Label) #$suffix")) { $suffix++ }
-			$instance.Label = "$($instance.Label) #$suffix"
-		}
 	}
 
-	$instanceLabels = @($instances | ForEach-Object { $_.Label })
+	# Resolve-Selection de-duplicates what it returns, so two rows sharing a label would collapse
+	# into one and silently spare an instance. Offsets make that practically impossible, but a
+	# hand-edited or half-written tracker must not be able to cause it.
+	$instanceLabels = @(Get-UniqueLabel -Label @($instances | ForEach-Object { $_.Label }))
+	for ($index = 0; $index -lt $instances.Count; $index++) { $instances[$index].Label = $instanceLabels[$index] }
+
 	$trackedNames = @($instances | ForEach-Object { $_.Name } | Select-Object -Unique)
 	$hasWorkspaceArgument = @($Workspace | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0
 
@@ -322,6 +320,7 @@ function Close-Workspace {
 	$ownedTerminalWindows = [System.Collections.Generic.List[object]]::new()
 	$closedTabs = [System.Collections.Generic.List[string]]::new()
 	$skippedWindows = [System.Collections.Generic.List[string]]::new()
+	$keptLockedWindows = [System.Collections.Generic.List[string]]::new()
 	$refusedTabs = [System.Collections.Generic.List[string]]::new()
 	$alreadyGoneCount = 0
 	$ownTabRecord = $null
@@ -336,6 +335,9 @@ function Close-Workspace {
 	$restoreDesktopIndex = $null
 
 	$hostingTerminal = Resolve-HostingTerminalTab
+
+	$lockedHandles = New-Object 'System.Collections.Generic.HashSet[int64]'
+	foreach ($lockedWindow in @(Get-LockedWindow)) { [void]$lockedHandles.Add($lockedWindow.Handle) }
 
 	foreach ($entry in $closingEntries) {
 		# One title per ENTRY, not per name: a workspace opened twice is torn down twice, and the
@@ -406,6 +408,12 @@ function Close-Workspace {
 			# Recorded before the -WhatIf gate: a dry run still has to report which desktops would go.
 			$entryLiveHandles.Add([int64]$window.Handle)
 
+			# After the line above: a locked window stays, but it still shows which desktops to remove.
+			if ($lockedHandles.Contains([int64]$window.Handle)) {
+				$keptLockedWindows.Add([string]$window.Title)
+				continue
+			}
+
 			if (-not $PSCmdlet.ShouldProcess("$($window.ProcessName) window [$($window.Title)]", "Close")) { continue }
 
 			Write-LogDebug "  Closing window => [$($window.Title)]" -Style Step
@@ -457,6 +465,11 @@ function Close-Workspace {
 			if (-not $ownDesktops.Contains([int]$liveDesktop)) { continue }
 
 			[void]$handledHandles.Add($liveHandle)
+
+			if ($lockedHandles.Contains($liveHandle)) {
+				$keptLockedWindows.Add([string]$liveWindow.Title)
+				continue
+			}
 
 			if (-not $PSCmdlet.ShouldProcess("$($liveWindow.ProcessName) window [$($liveWindow.Title)] on desktop $liveDesktop", "Close")) { continue }
 
@@ -693,6 +706,7 @@ function Close-Workspace {
 	$notes = @()
 	if ($alreadyGoneCount -gt 0) { $notes += "$alreadyGoneCount tracked item(s) were already closed" }
 	if ($skippedWindows.Count -gt 0) { $notes += "$($skippedWindows.Count) window(s) kept for a workspace that stays open => $($skippedWindows -join ', ')" }
+	if ($keptLockedWindows.Count -gt 0) { $notes += "$($keptLockedWindows.Count) locked window(s) kept, Unlock-Windows releases them => $($keptLockedWindows -join ', ')" }
 	if ($refusedTabs.Count -gt 0) { $notes += "$($refusedTabs.Count) terminal tab(s) refused to close => $($refusedTabs -join ', ')" }
 	if ($notes.Count -gt 0) { Write-LogList -Items $notes }
 

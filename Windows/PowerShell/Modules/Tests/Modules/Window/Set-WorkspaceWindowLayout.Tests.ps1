@@ -78,7 +78,8 @@ Describe "Set-WorkspaceWindowLayout" {
 		Mock Import-PowerShellDataFile { @{} }
 		Mock Apply-FancyZones { }
 		Mock Get-WindowHandle { @() }
-		Mock Ensure-WindowsFormsLoaded { }
+		# The real one types into whatever window has focus.
+		Mock Send-KeyStroke { $true }
 		Mock Add-Type { }
 		Mock Set-WindowLayouts { }
 		Mock Get-CurrentLayout { $null }
@@ -131,21 +132,10 @@ Describe "Set-WorkspaceWindowLayout" {
 		}
 
 		$env:WORKSPACE_RERUN_COUNT = $null
-		# Rerun state is mirrored at User scope ("value|timestamp", 10-min TTL) to survive
-		# terminal respawns - clear BOTH scopes so tests stay hermetic and never leak real
-		# User-scope environment values onto the machine running the suite.
-		#
-		# The User-scope clear is read-guarded. Writing a User-scope variable broadcasts
-		# WM_SETTINGCHANGE to every top-level window and blocks on the slowest one (~700ms a
-		# call here), while the matching read is a plain registry lookup (~2ms). Clearing a
-		# variable that is already absent is a no-op, so the guard leaves the end state
-		# identical and takes ~54s off the suite. Same read-before-clear shape the function
-		# under test uses for its own mirror (Set-WorkspaceWindowLayout.ps1:151-153).
+		# Process scope only. The User-scope mirror behind it is mocked above, and what it holds
+		# belongs to a workspace that opens on this machine while the tests run.
 		foreach ($rerunVar in 'WORKSPACE_RERUN_COUNT', 'WORKSPACE_WINDOW_ONLY_RETRY', 'WORKSPACE_WINDOW_ONLY_RETRY_TITLE', 'WORKSPACE_WINDOW_ONLY_RETRY_PROCESS') {
 			[Environment]::SetEnvironmentVariable($rerunVar, $null, 'Process')
-			if (-not [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($rerunVar, 'User'))) {
-				[Environment]::SetEnvironmentVariable($rerunVar, $null, 'User')
-			}
 		}
 
 		# The real Snap-AllWindows resets this at its start; the global mock does not, so a
@@ -155,13 +145,8 @@ Describe "Set-WorkspaceWindowLayout" {
 	}
 
 	AfterAll {
-		# Leave the machine clean: tests exercise the escalation path, which persists rerun
-		# state at User scope. Read-guarded for the same reason as the BeforeEach clear above.
 		foreach ($rerunVar in 'WORKSPACE_RERUN_COUNT', 'WORKSPACE_WINDOW_ONLY_RETRY', 'WORKSPACE_WINDOW_ONLY_RETRY_TITLE', 'WORKSPACE_WINDOW_ONLY_RETRY_PROCESS') {
 			[Environment]::SetEnvironmentVariable($rerunVar, $null, 'Process')
-			if (-not [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($rerunVar, 'User'))) {
-				[Environment]::SetEnvironmentVariable($rerunVar, $null, 'User')
-			}
 		}
 	}
 
@@ -890,7 +875,7 @@ Describe "Set-WorkspaceWindowLayout" {
 
 			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
 
-			Should -Invoke Write-LogDebug -Times 0 -ParameterFilter { $Message -like '*Processing browser window*' }
+			Should -Invoke Send-KeyStroke -Times 0
 		}
 
 		It "keeps the Ctrl+1 first-tab step for a tab-aware browser window whose tabs could not be read" {
@@ -899,7 +884,7 @@ Describe "Set-WorkspaceWindowLayout" {
 
 			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
 
-			Should -Invoke Write-LogDebug -Times 1 -Exactly -ParameterFilter { $Message -like '*Processing browser window*' }
+			Should -Invoke Send-KeyStroke -Times 1 -Exactly -ParameterFilter { $KeySequence -eq '^1' -and $WindowHandle -eq [IntPtr]42 }
 		}
 
 		It "keeps every window that existed before an alongside open out of the tab sync" {
@@ -954,7 +939,7 @@ Describe "Set-WorkspaceWindowLayout" {
 
 			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
 
-			Should -Invoke Write-LogDebug -Times 1 -Exactly -ParameterFilter { $Message -like '*Processing browser window*' }
+			Should -Invoke Send-KeyStroke -Times 1 -Exactly -ParameterFilter { $KeySequence -eq '^1' -and $WindowHandle -eq [IntPtr]42 }
 		}
 	}
 
