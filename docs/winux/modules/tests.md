@@ -73,12 +73,13 @@ Pester (6.x included) has no native parallelism, so the harness provides it. Dis
 
 The Pester version is pinned repo-wide in `Modules/Tests/RequiredPesterVersion.txt` - the single source of truth the worker bootstrap (`Import-Module -RequiredVersion`), `Install-PowerShellModules`, and the `Tests` CI workflow all read. A machine without exactly that version fails loudly at worker bootstrap (exit code `2`) instead of silently running the suite on a version it was not written for; run `Install-PowerShellModules` to install the pin side-by-side with whatever else is present (the in-box 3.4.0 included). To bump the version, edit the pin file, re-run `Install-PowerShellModules` on each machine, and fix any new breaking changes in the same PR - the CI cache key rolls over automatically.
 
-Two consequences matter day to day:
+Three consequences matter day to day:
 
+- **Nothing outside the run is touched.** On your machine the workers get a Windows desktop of their own ([The workers' desktop](#the-workers-desktop)), so you can keep typing in another window while the tests run.
 - **The calling session is never touched.** Tests that clobber `$global:Configuration` or `Remove-Module Logging -Force` now do so inside a throwaway process, so no profile reload is needed after a run. (`Reload-PowerShellProfile` still exists; it is simply no longer part of running tests.)
 - **CI and local runs are the same code path.** The workflow no longer carries its own inline bootstrap that could drift from the local one.
 
-Buckets are balanced by longest-processing-time-first, weighted by each file's measured duration from the previous run (`Results/timings.json`). A file with no measurement yet is seeded from its statically counted tests times the median known milliseconds per test, and a never-measured file tagged `Integration` gets a fixed 60-second seed, so a new heavy file is never stacked on top of other heavy files on its first run; on a cold checkout with no timings at all, file size stands in. A `-Quick` run and a `-BuildImpactMap` run do not update `timings.json`, because they measure the files only partly or under breakpoints. Two files whose tests touch state shared across processes - `Set-WorkspaceWindowLayout.Tests.ps1` (real User-scope `WORKSPACE_*` variables) and `Reset-KeyboardModifiers.Tests.ps1` (real keystroke injection) - are pinned into the same bucket so they can never run concurrently with each other.
+Buckets are balanced by longest-processing-time-first, weighted by each file's measured duration from the previous run (`Results/timings.json`). A file with no measurement yet is seeded from its statically counted tests times the median known milliseconds per test, and a never-measured file tagged `Integration` gets a fixed 60-second seed, so a new heavy file is never stacked on top of other heavy files on its first run; on a cold checkout with no timings at all, file size stands in. A `-Quick` run and a `-BuildImpactMap` run do not update `timings.json`, because they measure the files only partly or under breakpoints.
 
 The real-git data-safety scenarios are split over seven `Update-Repository.DataSafety.*.Tests.ps1` files (`LocalWork`, `Overlap`, `Stash`, `Failure`, `InProgress`, `Integration`, `Startup`), none longer than a worker's share of a full run, so no single file is the critical path of the whole suite.
 
@@ -135,6 +136,16 @@ A miss means a rule in `Get-TestImpact` should be fixed; see [A Change Was Not C
 
 Its logic lives in four harness helpers - `Get-ChangelogReleases`, `Get-ContractSnapshot`, `Test-ContractCompatibility`, `Test-ChangelogVersionBumps` - plus `New-ContractBaseline`, which `Run-Tests -UpdateContractBaseline` uses to write the file; they are tested in `Modules/Tests/ContractGate.Tests.ps1`. When it fails, see [The Contract Gate Fails](../reference/troubleshooting.md#the-contract-gate-fails).
 
+### The workers' desktop
+
+Some functions under test press keys, move the mouse, and focus, list or move windows. Windows confines all of that to one desktop, so a local run creates a second one (`TestDesktop.cs`, beside the harness) and starts its workers there. A process that a worker starts lands there too, and the desktop is gone when the run ends. If it cannot be created, no test is run and the exit code is `2`.
+
+What this means for the tests:
+
+- They do not see your windows. A test that needs one opens its own with `New-TestWindow` (`Tests/Modules/Support/TestWindow.ps1`). The three that read the tabs of a live Windows Terminal skip themselves in a local run.
+- A key pressed there reaches nobody, so the two tests of `Reset-KeyboardModifiers` that press a real Shift skip themselves too. `-CI` stays on the runner's own desktop, where nobody is typing, and can run them.
+- A desktop does not confine files, the registry, user-scope environment variables, the clipboard or the processes that already run. An app that hands its work to a running instance, as `wt` and `explorer` do, opens on your desktop. Tests still have to mock all of these or use `TestDrive`.
+
 ### Worker start-up
 
 A worker is a `pwsh -NoProfile` that imports the ten engine modules and Pester, so start-up is a fixed cost every worker pays and it grows with contention. Two things keep it down: the Window module loads `WindowNative.cs` as a cached, precompiled assembly instead of compiling it in every process (see the [Window module](window.md#native-assembly-cache)), and Window test files reset the module's state with the `Tests/Modules/Support/Reset-WindowModuleState.ps1` helper instead of re-importing the whole module.
@@ -172,7 +183,7 @@ The ten most recent run logs are kept, the same way `Clear-OldLogs` keeps sessio
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | Every test passed.                                                                                                                                                  |
 | `1`  | Test failures.                                                                                                                                                      |
-| `2`  | Infrastructure failure: a worker failed to bootstrap, Pester is missing, a worker died without writing its summary, a bucket ran fewer files than assigned, Pester returned no result, or `-CI` matched no test files. |
+| `2`  | Infrastructure failure: the workers' desktop could not be created, a worker failed to bootstrap, Pester is missing, a worker died without writing its summary, a bucket ran fewer files than assigned, Pester returned no result, or `-CI` matched no test files. |
 
 Code `2` exists so that a file which never ran cannot green the gate.
 
@@ -187,6 +198,7 @@ Modules/Tests/
 ├── Tests.psd1              # Module manifest
 ├── Tests.psm1              # Module loader
 ├── Invoke-TestSuite.ps1    # Parallel harness (script, not an exported function)
+├── TestDesktop.cs          # The desktop local workers run on
 ├── Get-*.ps1, Read-*.ps1,  # The harness's helpers, dot-sourced by it (plain scripts, because CI
 │   Write-*.ps1, ...        #   runs the harness with no WinuX module loaded): test counting,
 │                           #   weights, worker learner, run-condition sampler, -Changed selector,
@@ -208,7 +220,7 @@ Modules/Tests/
     │                        #   -TestName "Infrastructure"
     ├── Logging/             # Logging module tests
     ├── Support/             # Shared test fixtures (fake virtual desktop, fake wait clock,
-    │                        #   Reset-WindowModuleState.ps1)
+    │                        #   a window of the test's own, Reset-WindowModuleState.ps1)
     ├── System/              # System module tests
     ├── Tests/               # Tests of the harness helpers (worker learner, -Changed selector, ...)
     ├── Window/              # Window module tests
@@ -258,7 +270,7 @@ Describe "MyFunction" {
 | Infrastructure | Documentation links, manifest completeness, the function reference pages, configuration guides |
 | Logging       | Log writing, levels, session start/stop, retention and idle-time maintenance            |
 | System        | Environment/theme/taskbar/WSL/process-management behavior (complete same-name coverage) |
-| Tests         | The harness helpers: worker-count learner and history, file weights, test counting, run conditions, the `-Changed` selector and impact map |
+| Tests         | The harness helpers: the workers' desktop, worker-count learner and history, file weights, test counting, run conditions, the `-Changed` selector and impact map |
 | Window        | Layout resolution, FancyZones orchestration, cache/state helpers, positioning           |
 | Workflow      | Workspace/project open/close orchestration and terminal/browser automation              |
 

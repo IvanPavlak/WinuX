@@ -17,6 +17,9 @@ BeforeAll {
 		)
 		$false
 	}
+
+	# The locks of the machine running the suite must not decide a test.
+	function Get-LockedWindow { param([object[]]$Lock) }
 }
 
 Describe "Terminate-AllBrowserProcesses" {
@@ -27,6 +30,7 @@ Describe "Terminate-AllBrowserProcesses" {
 		Mock Add-Type { }
 		Mock Get-Process { $null }
 		Mock Test-WindowTitleMatch { $false }
+		Mock Get-LockedWindow { }
 		Mock Get-BrowserWindowsByTarget { @() }
 		Mock Close-BrowserWindows {
 			param($WindowsToClose)
@@ -108,6 +112,26 @@ Describe "Terminate-AllBrowserProcesses" {
 		Should -Invoke Close-BrowserWindows -Times 1 -Exactly
 		$script:closedWindowTitles.Count | Should -Be 1
 		$script:closedWindowTitles[0] | Should -Be 'Work Docs - Google Chrome'
+	}
+
+	It "keeps a locked window by its handle and closes its siblings" {
+		$global:Configuration = @{ Universal = @{ Browsers = @{ Chrome = @{ Exe = 'chrome.exe' } } } }
+		Mock Get-Process { @([PSCustomObject]@{ Id = 4444 }) } -ParameterFilter { $Name -eq 'chrome' }
+		Mock Get-BrowserWindowsByTarget {
+			@(
+				[PSCustomObject]@{ Handle = [IntPtr]11; Title = 'New Tab - Google Chrome' },
+				[PSCustomObject]@{ Handle = [IntPtr]22; Title = 'New Tab - Google Chrome' }
+			)
+		}
+		Mock Close-BrowserWindows {
+			param($WindowsToClose)
+			$script:closedHandles = @($WindowsToClose | ForEach-Object { [int64]$_.Handle })
+		}
+		Mock Get-LockedWindow { [PSCustomObject]@{ Handle = [int64]11; ProcessId = 4444; ProcessName = 'chrome'; Title = 'New Tab - Google Chrome' } }
+
+		Terminate-AllBrowserProcesses
+
+		$script:closedHandles | Should -Be @(22)
 	}
 
 	Context "waiting for the windows to close" {

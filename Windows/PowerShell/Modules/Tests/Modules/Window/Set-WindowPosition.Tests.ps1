@@ -5,6 +5,13 @@ BeforeAll {
 	$FunctionsPath = Join-Path $ModuleRoot "Window\Functions"
 
 	. "$FunctionsPath\Set-WindowPosition.ps1"
+	. (Join-Path $ModuleRoot "Tests\Modules\Support\TestWindow.ps1")
+
+	$script:TestWindow = New-TestWindow
+}
+
+AfterAll {
+	if ($script:TestWindow) { $script:TestWindow.Dispose() }
 }
 
 Describe "Set-WindowPosition" {
@@ -20,31 +27,16 @@ Describe "Set-WindowPosition" {
 	}
 
 	It "skips every settle sleep for a window already in the normal show state" {
-		# Find a live, non-maximized window whose placement is already SW_SHOWNORMAL;
-		# repositioning it to its CURRENT bounds is a visual no-op.
-		$normalWindow = $null
-		foreach ($candidate in [WindowModule.Native]::GetAllWindows()) {
-			if ([WindowModule.Native]::IsZoomed($candidate.Handle)) { continue }
-			$placement = New-Object WindowModule.WINDOWPLACEMENT
-			$placement.length = [System.Runtime.InteropServices.Marshal]::SizeOf([type][WindowModule.WINDOWPLACEMENT])
-			if (-not [WindowModule.Native]::GetWindowPlacement($candidate.Handle, [ref]$placement)) { continue }
-			if ($placement.showCmd -ne [WindowModule.Native]::SW_SHOWNORMAL) { continue }
-			$normalWindow = $candidate
-			break
-		}
-
-		if (-not $normalWindow) {
-			Set-ItResult -Skipped -Because "no normal-state window available in this session"
-			return
-		}
-
-		$result = Set-WindowPosition -WindowHandle $normalWindow.Handle `
-			-X $normalWindow.Left -Y $normalWindow.Top -Width $normalWindow.Width -Height $normalWindow.Height
+		$result = Set-WindowPosition -WindowHandle $script:TestWindow.Handle -X 140 -Y 150 -Width 500 -Height 350
 
 		$result | Should -BeTrue
 		# Already-normal window: no restore settle is needed, and the fixed
 		# post-SetWindowPos delay is gone (callers verify or settle themselves) -
 		# the previous behavior paid 2x25ms on EVERY call in the positioning pipeline.
 		Should -Invoke Start-Sleep -Times 0
+
+		$rect = New-Object WindowModule.RECT
+		[void][WindowModule.Native]::GetWindowRect($script:TestWindow.Handle, [ref]$rect)
+		$rect.Left, $rect.Top, $rect.Right, $rect.Bottom | Should -Be @(140, 150, 640, 500)
 	}
 }

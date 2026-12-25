@@ -13,6 +13,9 @@ BeforeAll {
 	# Stub Test-WindowTitleMatch since it's from the same module
 	function Test-WindowTitleMatch { param($ProcessName, $WindowTitle, $Patterns) $false }
 
+	# The locks of the machine running the suite must not decide a test.
+	function Get-LockedWindow { param([object[]]$Lock) }
+
 	$script:OriginalConfiguration = $global:Configuration
 }
 
@@ -31,6 +34,7 @@ Describe "Terminate-AllProcessesWithVisibleWindows" {
 		Mock Wait-Process { }
 		Mock Get-Process { $null }
 		Mock Get-VisibleWindowProcess { @() }
+		Mock Get-LockedWindow { }
 		$script:VisibleWindowTerminationWaitSeconds = 0
 
 		$global:Configuration = @{
@@ -123,6 +127,23 @@ Describe "Terminate-AllProcessesWithVisibleWindows" {
 			Terminate-AllProcessesWithVisibleWindows -Exclude "*Important Project*"
 
 			Should -Invoke Stop-Process -Times 0
+		}
+	}
+
+	Context "When a window is locked" {
+		It "Should spare the process that owns it and terminate the rest" {
+			Mock Get-VisibleWindowProcess {
+				@(
+					[PSCustomObject]@{ ProcessName = "MyPlayer"; Id = 1; WindowTitles = @("Song"); MainWindowTitle = "Song" },
+					[PSCustomObject]@{ ProcessName = "notepad"; Id = 2; WindowTitles = @("Notes"); MainWindowTitle = "Notes" }
+				)
+			}
+			Mock Get-LockedWindow { [PSCustomObject]@{ Handle = 9; ProcessId = 1; ProcessName = "MyPlayer"; Title = "Song" } }
+
+			Terminate-AllProcessesWithVisibleWindows
+
+			Should -Invoke Stop-Process -Times 0 -ParameterFilter { $Id -eq 1 }
+			Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 2 }
 		}
 	}
 

@@ -8,6 +8,11 @@ BeforeAll {
 	. (Join-Path $ModuleRoot "Helper\Functions\Wait-Until.ps1")
 	. "$FunctionsPath\Wait-WindowRect.ps1"
 	. (Join-Path $ModuleRoot "Tests\Modules\Support\FakeWaitClock.ps1")
+	. (Join-Path $ModuleRoot "Tests\Modules\Support\TestWindow.ps1")
+
+	# The bounds are read natively, so the tests below measure a real window.
+	$script:TestWindow = New-TestWindow
+	$script:Live = [WindowModule.Native]::GetAllWindows() | Where-Object { $_.Handle -eq $script:TestWindow.Handle }
 
 	# Native tolerance table the function defaults from (module-scoped in production,
 	# test-script-scoped here because the function is dot-sourced).
@@ -15,6 +20,10 @@ BeforeAll {
 		PositionVerificationPx = 20
 		PreSnapValidationPx    = 75
 	}
+}
+
+AfterAll {
+	if ($script:TestWindow) { $script:TestWindow.Dispose() }
 }
 
 Describe "Wait-WindowRect" {
@@ -58,18 +67,9 @@ Describe "Wait-WindowRect" {
 	}
 
 	It "verifies a live window that is already at the expected bounds on the first check" {
-		# Use a real window from this session when one exists (EnumWindows via the native
-		# type) so the immediate-first-check fast path is exercised against real geometry.
-		$liveWindows = [WindowModule.Native]::GetAllWindows()
-		if (-not $liveWindows -or $liveWindows.Count -eq 0) {
-			Set-ItResult -Skipped -Because "no visible windows available in this session"
-			return
-		}
-
-		$live = $liveWindows[0]
-		$result = Wait-WindowRect -WindowHandle $live.Handle `
-			-ExpectedX $live.Left -ExpectedY $live.Top `
-			-ExpectedWidth $live.Width -ExpectedHeight $live.Height -TimeoutMs 500
+		$result = Wait-WindowRect -WindowHandle $script:Live.Handle `
+			-ExpectedX $script:Live.Left -ExpectedY $script:Live.Top `
+			-ExpectedWidth $script:Live.Width -ExpectedHeight $script:Live.Height -TimeoutMs 500
 
 		$result.Verified | Should -BeTrue
 		# Already-correct windows must verify on the immediate first check, not after sleeps.
@@ -78,16 +78,9 @@ Describe "Wait-WindowRect" {
 	}
 
 	It "gives up after the time budget when the window never reaches the expected bounds: 150 ms at 10 ms polls is 15 sleeps" {
-		$liveWindows = [WindowModule.Native]::GetAllWindows()
-		if (-not $liveWindows -or $liveWindows.Count -eq 0) {
-			Set-ItResult -Skipped -Because "no visible windows available in this session"
-			return
-		}
-
-		$live = $liveWindows[0]
 		# Impossible target: far away from the window's real bounds.
-		$result = Wait-WindowRect -WindowHandle $live.Handle `
-			-ExpectedX ($live.Left + 5000) -ExpectedY ($live.Top + 5000) `
+		$result = Wait-WindowRect -WindowHandle $script:Live.Handle `
+			-ExpectedX ($script:Live.Left + 5000) -ExpectedY ($script:Live.Top + 5000) `
 			-ExpectedWidth 123 -ExpectedHeight 45 -TimeoutMs 150 -PollIntervalMs 10
 
 		$result.Verified | Should -BeFalse
@@ -96,20 +89,13 @@ Describe "Wait-WindowRect" {
 		$script:clock.Sleeps.Count | Should -Be 15
 		$result.ElapsedMs | Should -Be 150
 		# The last observed bounds are reported for the caller's failure diagnostics.
-		$result.Width | Should -Be $live.Width
+		$result.Width | Should -Be $script:Live.Width
 	}
 
 	It "polls through the clock it is handed instead of creating one" {
-		$liveWindows = [WindowModule.Native]::GetAllWindows()
-		if (-not $liveWindows -or $liveWindows.Count -eq 0) {
-			Set-ItResult -Skipped -Because "no visible windows available in this session"
-			return
-		}
-
-		$live = $liveWindows[0]
 		$other = New-FakeWaitClock
-		$result = Wait-WindowRect -WindowHandle $live.Handle `
-			-ExpectedX ($live.Left + 5000) -ExpectedY ($live.Top + 5000) `
+		$result = Wait-WindowRect -WindowHandle $script:Live.Handle `
+			-ExpectedX ($script:Live.Left + 5000) -ExpectedY ($script:Live.Top + 5000) `
 			-ExpectedWidth 123 -ExpectedHeight 45 -TimeoutMs 300 -PollIntervalMs 15 -Clock $other
 
 		$result.Verified | Should -BeFalse

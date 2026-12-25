@@ -21,7 +21,8 @@ function Terminate-AllBrowserProcesses {
 		When `-Exclude` is provided, WM_CLOSE is posted only to non-matching
 		windows. Excluded windows are kept open. WM_CLOSE is posted per window
 		handle (not via SendKeys), so excluded windows are never affected by
-		focus-stealing races.
+		focus-stealing races. Windows locked with Lock-Windows are kept the
+		same way.
 
 		WM_CLOSE is asynchronous, so the function then WAITS for the windows to
 		disappear (Wait-BrowserWindowsClosed, up to a few seconds), posts WM_CLOSE
@@ -100,6 +101,9 @@ function Terminate-AllBrowserProcesses {
 		return
 	}
 
+	$lockedHandles = [System.Collections.Generic.HashSet[int64]]::new()
+	foreach ($lockedWindow in @(Get-LockedWindow)) { [void]$lockedHandles.Add($lockedWindow.Handle) }
+
 	# Every window WM_CLOSE was posted to, across all browsers, so the wait below can check them
 	# in one go.
 	$allWindowsToClose = @()
@@ -114,7 +118,7 @@ function Terminate-AllBrowserProcesses {
 		$excludedTitles = @()
 
 		foreach ($window in $browserWindows) {
-			if ($Exclude -and (Test-WindowTitleMatch -WindowTitle $window.Title -Patterns $Exclude)) {
+			if ($lockedHandles.Contains([int64]$window.Handle) -or ($Exclude -and (Test-WindowTitleMatch -WindowTitle $window.Title -Patterns $Exclude))) {
 				if ($window.Title -notin $excludedTitles) {
 					$excludedTitles += $window.Title
 				}

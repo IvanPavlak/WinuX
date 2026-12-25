@@ -46,6 +46,8 @@ Describe "Get-VisibleWindowProcess" {
 		$firefox = $result | Where-Object Id -EQ 100
 		$firefox.ProcessName | Should -Be 'firefox'
 		@($firefox.WindowTitles).Count | Should -Be 2
+		@($firefox.Windows.Handle) | Should -Be @(1, 2)
+		@($firefox.Windows.Title) | Should -Be @('Inbox - Mozilla Firefox', 'Docs - Mozilla Firefox')
 		$firefox.MainWindowTitle | Should -Be 'Inbox - Mozilla Firefox'
 		$firefox.Source | Should -Be 'EnumWindows'
 		Should -Invoke Clear-WindowCache -Times 1 -Exactly
@@ -113,7 +115,7 @@ Describe "Get-VisibleWindowProcess" {
 		It "falls back to Get-Process and MainWindowTitle" {
 			Mock Get-Process {
 				@(
-					[PSCustomObject]@{ ProcessName = 'notepad'; Id = 600; MainWindowTitle = 'Untitled - Notepad' },
+					[PSCustomObject]@{ ProcessName = 'notepad'; Id = 600; MainWindowTitle = 'Untitled - Notepad'; MainWindowHandle = [IntPtr]77 },
 					[PSCustomObject]@{ ProcessName = 'svchost'; Id = 601; MainWindowTitle = '' },
 					[PSCustomObject]@{ ProcessName = 'explorer'; Id = 602; MainWindowTitle = 'Program Manager' }
 				)
@@ -124,6 +126,7 @@ Describe "Get-VisibleWindowProcess" {
 			$result.Count | Should -Be 1
 			$result[0].Id | Should -Be 600
 			$result[0].MainWindowTitle | Should -Be 'Untitled - Notepad'
+			$result[0].Windows[0].Handle | Should -Be 77
 			$result[0].Source | Should -Be 'MainWindowTitle'
 			Should -Invoke Get-CachedWindows -Times 0
 		}

@@ -29,6 +29,9 @@ function Kill-All {
 		their own work as well (windows waited for, processes waited for), so a straggler here is
 		something that genuinely refused to go - typically a dialog waiting for an answer.
 
+		Windows locked with Lock-Windows are kept by the Browsers, VisibleWindows and NamedProcesses
+		steps, and named once those have run.
+
 		Every step can be enabled or disabled persistently via the KillAll.Steps section
 		of Configuration.psd1 / Configuration.local.psd1. Each entry is either a plain
 		boolean or a per-machine-type hashtable with a Default fallback, e.g.:
@@ -54,7 +57,8 @@ function Kill-All {
 		Supports both wildcard and regex patterns (same format as layout .psd1 files):
 		  Wildcard: "*YouTube*", "*Obsidian*", "Chrome - *"
 		  Regex: "^Chrome", ".*Firefox.*", "(.*Gmail.*|.*Inbox.*)"
-		Windows matching any of these patterns will not be closed.
+		Windows matching any of these patterns will not be closed. To keep a window through
+		every run for a while, lock it with Lock-Windows.
 
 	.PARAMETER Skip
 		Step names to skip for this invocation, overriding config. Valid names:
@@ -154,6 +158,15 @@ function Kill-All {
 
 	# Allow everything else to close
 	Start-Sleep -Milliseconds 500
+
+	# A window that stays open because of a lock made hours ago should not be a riddle.
+	if ($stepStates.Browsers -or $stepStates.VisibleWindows -or $stepStates.NamedProcesses) {
+		$lockedWindows = @(Get-LockedWindow)
+		if ($lockedWindows.Count -gt 0) {
+			Write-LogStep "Kept $($lockedWindows.Count) locked window(s), Unlock-Windows releases them:"
+			Write-LogList -Items @($lockedWindows | ForEach-Object { "$($_.Title) ($($_.ProcessName))" })
+		}
+	}
 
 	# The open-workspace tracker must not go on claiming windows this run took down: left populated,
 	# Close-Workspace would keep offering workspaces that are long gone and then report every one of

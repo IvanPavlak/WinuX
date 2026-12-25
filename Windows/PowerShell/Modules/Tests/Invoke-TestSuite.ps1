@@ -11,7 +11,9 @@
 	each of which bootstraps its own hermetic session (the same bootstrap the CI job used to
 	inline) and runs Invoke-Pester over its own bucket. Because every worker is a separate
 	process, the tests cannot pollute the calling session - no profile reload afterwards - and
-	one crashed worker cannot take the run down silently.
+	one crashed worker cannot take the run down silently. A local run also gives the workers a
+	desktop of their own, so no key press, focus change or window move of a test reaches the
+	windows of whoever is working on the machine.
 
 	Terminal output is deliberately minimal: a spinner with a live test counter, then a one-line
 	verdict and the path to the run log. The counter's denominator is read off the test files'
@@ -207,13 +209,6 @@ $ProgressPreference = 'SilentlyContinue'
 # command it can resolve - so these must be importable first or the mocks fail with
 # "Could not find Command". This list is the whole session contract.
 $script:BootstrapModules = @('Logging', 'Helper', 'System', 'AI', 'Application', 'Git', 'Window', 'Workflow', 'Configuration', 'Bootstrap')
-
-# Files that touch state shared across processes and therefore may not run concurrently with
-# each other: Set-WorkspaceWindowLayout's tests write real User-scope WORKSPACE_* variables and
-# Reset-KeyboardModifiers' tests inject real keystrokes. Everything else was checked to be
-# per-process (Process-scope env vars, $TestDrive, mocked registry writes). They are pinned into
-# the same bucket, which keeps them serialized relative to one another.
-$script:SerializedFiles = @('Set-WorkspaceWindowLayout.Tests.ps1', 'Reset-KeyboardModifiers.Tests.ps1')
 
 # Repository layout. This script has to resolve its own repo with zero WinuX modules loaded
 # (that is exactly the state CI runs it in), so it inlines the upward walk that
@@ -795,10 +790,9 @@ $weighted = foreach ($file in $testFiles) {
 		-FileBytes (Get-Item -LiteralPath $file).Length `
 		-MedianMsPerTest $medianMsPerTest
 	[pscustomobject]@{
-		FullName   = $file
-		Name       = Split-Path -Path $file -Leaf
-		Weight     = $weight
-		Serialized = $script:SerializedFiles -contains (Split-Path -Path $file -Leaf)
+		FullName = $file
+		Name     = Split-Path -Path $file -Leaf
+		Weight   = $weight
 	}
 }
 $weighted = @($weighted)
@@ -837,13 +831,7 @@ $buckets = @(for ($i = 0; $i -lt $workerCount; $i++) { [pscustomobject]@{ Index 
 
 # Longest-processing-time first: the heaviest file lands first and every later file goes to
 # whichever bucket is currently lightest. Cheap, and within a few percent of optimal here.
-# The serialized files are seeded into bucket 0 up front so they can never land in two
-# different workers and race on the machine state they touch.
-foreach ($item in ($weighted | Where-Object { $_.Serialized } | Sort-Object Weight -Descending)) {
-	$buckets[0].Files.Add($item.FullName)
-	$buckets[0].Load += $item.Weight
-}
-foreach ($item in ($weighted | Where-Object { -not $_.Serialized } | Sort-Object Weight -Descending)) {
+foreach ($item in ($weighted | Sort-Object Weight -Descending)) {
 	$target = $buckets | Sort-Object Load | Select-Object -First 1
 	$target.Files.Add($item.FullName)
 	$target.Load += $item.Weight
@@ -888,6 +876,24 @@ if ($env:WINUX_TEST_TEMP) {
 	catch {
 		Write-Host -ForegroundColor Yellow "`n WINUX_TEST_TEMP [$env:WINUX_TEST_TEMP] is not usable ($($_.Exception.Message)) - workers use the default temp folder."
 		$testTempRoot = $null
+	}
+}
+
+# Local workers get a desktop of their own (TestDesktop.cs). Keys, mouse input, focus and window
+# lists end at the border of a desktop, so no test can type into, focus or move a window of whoever
+# is working on this machine. Nobody sits at a CI runner, and there the tests that press a real key
+# can run.
+$testDesktop = $null
+if (-not $CI) {
+	try {
+		if (-not ('WinuXTests.TestDesktop' -as [type])) {
+			Add-Type -Path (Join-Path $PSScriptRoot 'TestDesktop.cs') -ErrorAction Stop
+		}
+		$testDesktop = [WinuXTests.TestDesktop]::new("WinuXTests_$($script:RunId)")
+	}
+	catch {
+		Write-Host -ForegroundColor Red "`n=> No test was run: the workers could not get a desktop of their own => $($_.Exception.Message)"
+		exit 2
 	}
 }
 
@@ -1022,9 +1028,14 @@ try {
 		try {
 			if ($testTempRoot) { $env:TEMP = $testTempRoot; $env:TMP = $testTempRoot }
 			$state.SpawnedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-			$state.Process = Start-Process -FilePath $pwshPath -ArgumentList $arguments -PassThru -WindowStyle Hidden `
-				-WorkingDirectory $script:PowerShellRoot `
-				-RedirectStandardOutput $state.OutLog -RedirectStandardError $state.ErrLog
+			$state.Process = if ($testDesktop) {
+				$testDesktop.Start($pwshPath, ($arguments -join ' '), $script:PowerShellRoot, $state.OutLog, $state.ErrLog)
+			}
+			else {
+				Start-Process -FilePath $pwshPath -ArgumentList $arguments -PassThru -WindowStyle Hidden `
+					-WorkingDirectory $script:PowerShellRoot `
+					-RedirectStandardOutput $state.OutLog -RedirectStandardError $state.ErrLog
+			}
 		}
 		finally {
 			$env:TEMP = $savedTemp
@@ -1101,6 +1112,8 @@ finally {
 			try { $state.Process.Dispose() } catch { }
 		}
 	}
+
+	if ($testDesktop) { $testDesktop.Dispose() }
 
 	$conditionSamples = @()
 	if ($sampler) { try { $conditionSamples = @(Stop-RunConditionSampler -Sampler $sampler) } catch { $conditionSamples = @() } }

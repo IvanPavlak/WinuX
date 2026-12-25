@@ -1119,9 +1119,6 @@
 		# the early move and every layout pass read their rules from it.
 		$claims = New-WindowClaimSet -Existing $existingWindowHandles -SkipExisting:$Alongside -Protected $ProtectedWindowHandles -PinnedMap $pinnedHandleMap
 
-		# Use consolidated native types from WindowNative.cs (loaded in Window.psm1)
-		# WindowModule.Native provides: SetForegroundWindow(), etc.
-
 		$windowStates = @{}
 
 		# --- Per-desktop pipelining: position and snap a desktop as soon as its windows are stable ---
@@ -1321,9 +1318,6 @@
 				Write-LogDebug "[Skipping Browser First-Tab Normalization - no title-sensitive browser entries]"
 			}
 			else {
-				# Add SendKeys support for browser tab switching only when needed.
-				Ensure-WindowsFormsLoaded
-
 				Write-LogDebug "[Focusing Browser Windows on First Tab]"
 
 				# Fetch all windows once and filter per browser process (avoids one Get-WindowHandle call per process)
@@ -1410,12 +1404,9 @@
 								Write-LogDebug "  Processing browser window => [$($window.Title)]" -Style Step
 
 								try {
-									# Focus the window
-									[void][WindowModule.Native]::SetForegroundWindow($window.Handle)
-									Start-Sleep -Milliseconds $script:WindowModuleDelays.FocusSettleMs
-
-									# Switch to first tab (Ctrl+1)
-									[System.Windows.Forms.SendKeys]::SendWait("^1")
+									# Switch to first tab (Ctrl+1), only with the browser in front: in a terminal
+									# the same keys type a 1.
+									if (-not (Send-KeyStroke -KeySequence '^1' -WindowHandle $window.Handle)) { continue }
 									Start-Sleep -Milliseconds $script:WindowModuleDelays.KeyboardShortcutMs
 
 									if (Test-LogVerbose) {

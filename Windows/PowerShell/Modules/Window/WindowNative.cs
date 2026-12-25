@@ -71,6 +71,29 @@ namespace WindowModule
 		public IntPtr dwExtraInfo;
 	}
 
+	// What Windows knows about a sign-in session (WTSINFOW). Only LogonTime is read; the fields
+	// before it are there for its offset.
+	[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+	internal struct WTSINFO
+	{
+		public int State;
+		public int SessionId;
+		public int IncomingBytes;
+		public int OutgoingBytes;
+		public int IncomingFrames;
+		public int OutgoingFrames;
+		public int IncomingCompressedBytes;
+		public int OutgoingCompressedBytes;
+		[MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string WinStationName;
+		[MarshalAs(UnmanagedType.ByValTStr, SizeConst = 17)] public string Domain;
+		[MarshalAs(UnmanagedType.ByValTStr, SizeConst = 21)] public string UserName;
+		public long ConnectTime;
+		public long DisconnectTime;
+		public long LastInputTime;
+		public long LogonTime;
+		public long CurrentTime;
+	}
+
 	public class WindowInfo
 	{
 		public IntPtr Handle { get; set; }
@@ -261,10 +284,24 @@ namespace WindowModule
 
 		#endregion
 
+		#region Wtsapi32 Imports
+
+		[DllImport("wtsapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+		private static extern bool WTSQuerySessionInformationW(IntPtr server, int sessionId, int infoClass, out IntPtr buffer, out int bytesReturned);
+
+		[DllImport("wtsapi32.dll")]
+		private static extern void WTSFreeMemory(IntPtr memory);
+
+		#endregion
+
 		#region Constants
 
 		// Window Messages
 		public const uint WM_CLOSE = 0x0010;
+
+		// WTSQuerySessionInformation: this process's own session, and the class that returns a WTSINFO
+		private const int WTS_CURRENT_SESSION = -1;
+		private const int WTS_SESSION_INFO = 24;
 
 		// Virtual Key Codes
 		public const byte VK_LWIN = 0x5B;
@@ -724,6 +761,31 @@ namespace WindowModule
 		public static bool IsLiveVisibleWindow(IntPtr hWnd)
 		{
 			return hWnd != IntPtr.Zero && IsWindow(hWnd) && IsWindowVisible(hWnd);
+		}
+
+		/// <summary>
+		/// When the user signed in to the session this process runs in, or null when Windows does
+		/// not say. It stays the same through a screen lock and a remote reconnect.
+		/// </summary>
+		public static DateTime? GetSessionLogonTimeUtc()
+		{
+			IntPtr buffer;
+			int bytes;
+			if (!WTSQuerySessionInformationW(IntPtr.Zero, WTS_CURRENT_SESSION, WTS_SESSION_INFO, out buffer, out bytes))
+			{
+				return null;
+			}
+
+			try
+			{
+				if (bytes < Marshal.SizeOf(typeof(WTSINFO))) { return null; }
+				long logonTime = ((WTSINFO)Marshal.PtrToStructure(buffer, typeof(WTSINFO))).LogonTime;
+				return logonTime > 0 ? DateTime.FromFileTimeUtc(logonTime) : (DateTime?)null;
+			}
+			finally
+			{
+				WTSFreeMemory(buffer);
+			}
 		}
 
 		/// <summary>

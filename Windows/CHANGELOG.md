@@ -8,6 +8,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.38.0] - 2026-12-25
+
+### Added
+
+- **`Lock-Windows` keeps chosen windows open through `Kill-All` and `Close-Workspace` for a while.** `Lock-Windows "YouTube"` locks every window that matches, now or later, by the matching of `Kill-All -Exclude`. Without a name it shows the open windows and locks the picked ones, which stay locked when their titles change. A lock holds until you sign out, or with `-Until Session` until the shell it was typed in closes. `Kill-All` names the windows a lock kept. An app that is stopped as a whole, such as VS Code, keeps all of its windows when one is locked, and Windows Terminal windows cannot be locked. Documented on the Window page.
+- `Unlock-Windows` releases locks by name, from a menu or all at once with `-All`.
+- Window module: `Get-LockableWindow`, `Get-LockedWindow`, `Get-WindowLock`, `Save-WindowLock`, `Get-WindowLockPath`, `Test-WindowExists`, `Test-WindowLockMatch` and `Get-SignInTime`, the parts the two commands are made of. The locks are in `Window/State/WindowLocks.json`, which is git-ignored and safe to delete.
+- System module: `Get-ProcessLineage` returns a process and every process above it. `Get-VisibleWindowProcess` also returns the handle and title of each window as `Windows`.
+- Helper module: `Get-UniqueLabel` numbers repeated menu labels, which `Close-Workspace` did inline.
+
+### Changed
+
+- `Terminate-AllBrowserProcesses`, `Terminate-AllProcessesWithVisibleWindows`, `Terminate-AllProcessesByName` and `Report-KillAllSurvivors` leave locked windows alone, also when they are run on their own.
+
+### Fixed
+
+- **`Kill-All -Exclude` with the title of a VS Code window no longer stops the processes behind it.** The `NamedProcesses` step compared the pattern with each process alone, and only the one that owns the window has a title, so the others were killed under the window that was to stay. An app is now spared as a whole when any of its windows matches, while a separate instance of the same program is still stopped.
+- **A running `Run-Tests` no longer types a `1` into other windows, or touches anything else on your desktop.** Two tests of `Set-WorkspaceWindowLayout` sent a real Ctrl+1 to whatever window had focus, one test repositioned a window you had open, and one file cleared the user-scope `WORKSPACE_*` variables of a workspace that was opening. The tests now use a stand-in for the keys, windows of their own and process variables. The workers of a local run also get a Windows desktop of their own, so a test that slips through cannot reach yours. Documented under "The workers' desktop" on the Tests page.
+- `Set-WorkspaceWindowLayout` sends the Ctrl+1 that selects a browser's first tab only when that browser window is in front. If another window kept the focus, the keys went there, and a terminal typed a `1`.
+
 ## [3.37.0] - 2026-12-25
 
 ### Added
@@ -2516,7 +2536,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.37.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.38.0...HEAD
+[3.38.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.37.0...winux/v3.38.0
 [3.37.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.36.0...winux/v3.37.0
 [3.36.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.1...winux/v3.36.0
 [3.35.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.0...winux/v3.35.1

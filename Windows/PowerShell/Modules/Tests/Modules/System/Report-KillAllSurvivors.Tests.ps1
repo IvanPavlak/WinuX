@@ -11,6 +11,19 @@ BeforeAll {
 	. "$FunctionsPath\Test-WindowTitleMatch.ps1"
 	. "$FunctionsPath\Resolve-VisibleWindowExclusions.ps1"
 
+	# The locks of the machine running the suite must not decide a test.
+	function Get-LockedWindow { param([object[]]$Lock) }
+
+	# Windows as Get-VisibleWindowProcess returns them, one per title, handles counted from 1.
+	function New-TestWindow {
+		param([string[]]$Title)
+		$handle = 0
+		foreach ($text in $Title) {
+			$handle++
+			[PSCustomObject]@{ Handle = $handle; Title = $text }
+		}
+	}
+
 	$script:OriginalConfiguration = $global:Configuration
 }
 
@@ -24,6 +37,7 @@ Describe "Report-KillAllSurvivors" {
 		Mock Write-LogWarning { }
 		Mock Write-LogList { }
 		Mock Get-VisibleWindowProcess { @() }
+		Mock Get-LockedWindow { }
 
 		$global:Configuration = @{
 			Universal = @{
@@ -43,8 +57,8 @@ Describe "Report-KillAllSurvivors" {
 	It "does not count the configured exclusions as survivors" {
 		Mock Get-VisibleWindowProcess {
 			@(
-				[PSCustomObject]@{ ProcessName = "WindowsTerminal"; Id = 1; WindowTitles = @("pwsh"); MainWindowTitle = "pwsh" },
-				[PSCustomObject]@{ ProcessName = "MyWidgetApp"; Id = 2; WindowTitles = @("MyWidgetApp"); MainWindowTitle = "MyWidgetApp" }
+				[PSCustomObject]@{ ProcessName = "WindowsTerminal"; Id = 1; Windows = @(New-TestWindow "pwsh") },
+				[PSCustomObject]@{ ProcessName = "MyWidgetApp"; Id = 2; Windows = @(New-TestWindow "MyWidgetApp") }
 			)
 		}
 
@@ -55,8 +69,8 @@ Describe "Report-KillAllSurvivors" {
 	It "reports every remaining window, one line each, and returns them" {
 		Mock Get-VisibleWindowProcess {
 			@(
-				[PSCustomObject]@{ ProcessName = "firefox"; Id = 10; WindowTitles = @("Close all tabs?", "Mail - Mozilla Firefox"); MainWindowTitle = "Close all tabs?" },
-				[PSCustomObject]@{ ProcessName = "Code"; Id = 11; WindowTitles = @("Save changes?"); MainWindowTitle = "Save changes?" }
+				[PSCustomObject]@{ ProcessName = "firefox"; Id = 10; Windows = @(New-TestWindow "Close all tabs?", "Mail - Mozilla Firefox") },
+				[PSCustomObject]@{ ProcessName = "Code"; Id = 11; Windows = @(New-TestWindow "Save changes?") }
 			)
 		}
 
@@ -73,7 +87,7 @@ Describe "Report-KillAllSurvivors" {
 
 	It "does not count windows the run was told to keep" {
 		Mock Get-VisibleWindowProcess {
-			@([PSCustomObject]@{ ProcessName = "chrome"; Id = 20; WindowTitles = @("YouTube - Google Chrome", "Docs - Google Chrome"); MainWindowTitle = "YouTube - Google Chrome" })
+			@([PSCustomObject]@{ ProcessName = "chrome"; Id = 20; Windows = @(New-TestWindow "YouTube - Google Chrome", "Docs - Google Chrome") })
 		}
 
 		$result = @(Report-KillAllSurvivors -Exclude "*YouTube*")
@@ -83,9 +97,21 @@ Describe "Report-KillAllSurvivors" {
 		$result[0].Title | Should -Be "Docs - Google Chrome"
 	}
 
+	It "does not count a locked window, but does count its siblings" {
+		Mock Get-VisibleWindowProcess {
+			@([PSCustomObject]@{ ProcessName = "chrome"; Id = 20; Windows = @(New-TestWindow "YouTube - Google Chrome", "Docs - Google Chrome") })
+		}
+		Mock Get-LockedWindow { [PSCustomObject]@{ Handle = 1; ProcessId = 20; ProcessName = "chrome"; Title = "YouTube - Google Chrome" } }
+
+		$result = @(Report-KillAllSurvivors)
+
+		$result.Count | Should -Be 1
+		$result[0].Title | Should -Be "Docs - Google Chrome"
+	}
+
 	It "matches exclusion patterns against the process name as well as the title" {
 		Mock Get-VisibleWindowProcess {
-			@([PSCustomObject]@{ ProcessName = "obsidian"; Id = 30; WindowTitles = @("Notes"); MainWindowTitle = "Notes" })
+			@([PSCustomObject]@{ ProcessName = "obsidian"; Id = 30; Windows = @(New-TestWindow "Notes") })
 		}
 
 		@(Report-KillAllSurvivors -Exclude "obsidian").Count | Should -Be 0

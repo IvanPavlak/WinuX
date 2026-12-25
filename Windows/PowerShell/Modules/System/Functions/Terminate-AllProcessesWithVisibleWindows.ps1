@@ -14,7 +14,8 @@ function Terminate-AllProcessesWithVisibleWindows {
 
 		Candidates are found from the window side (Get-VisibleWindowProcess: every visible,
 		titled top-level window grouped by owning process), not from MainWindowTitle. A process
-		with ANY window matching -Exclude is spared whole, since a force-kill is per process.
+		with ANY window matching -Exclude, or locked with Lock-Windows, is spared whole, since a
+		force-kill is per process.
 		After Stop-Process -Force it waits (Wait-Process, 5 s) for the targets to exit and
 		reports any still alive as a warning instead of printing the success line.
 
@@ -86,15 +87,18 @@ function Terminate-AllProcessesWithVisibleWindows {
 			-not $defaultExcludedProcessNames.Contains($_.ProcessName)
 		})
 
+	$lockedProcessIds = [System.Collections.Generic.HashSet[int]]::new()
+	foreach ($lockedWindow in @(Get-LockedWindow)) { [void]$lockedProcessIds.Add($lockedWindow.ProcessId) }
+
 	# Separate processes into those to terminate and those to exclude. A force-kill is per
-	# process, so ONE excluded window spares the whole process - the other windows cannot be
-	# taken down without also taking the kept one.
+	# process, so ONE excluded or locked window spares the whole process - the other windows cannot
+	# be taken down without also taking the kept one.
 	$processesToTerminate = @()
 	$excludedProcesses = @()
 
 	foreach ($process in $allProcesses) {
-		$isExcluded = $false
-		if ($Exclude) {
+		$isExcluded = $lockedProcessIds.Contains([int]$process.Id)
+		if ($Exclude -and -not $isExcluded) {
 			foreach ($title in @($process.WindowTitles)) {
 				if (Test-WindowTitleMatch -ProcessName $process.ProcessName -WindowTitle $title -Patterns $Exclude) {
 					$isExcluded = $true

@@ -14,8 +14,15 @@ BeforeAll {
 		Add-Type -TypeDefinition $nativeCode -Language CSharp -ErrorAction Stop
 	}
 
-	# The sanity cap the function applies; asserted against live readings below.
+	# The sanity cap the function applies; asserted against a live reading below.
 	$script:SanityCapPx = 50
+
+	. (Join-Path $ModuleRoot "Tests\Modules\Support\TestWindow.ps1")
+	$script:TestWindow = New-TestWindow
+}
+
+AfterAll {
+	if ($script:TestWindow) { $script:TestWindow.Dispose() }
 }
 
 Describe "Get-WindowFrameMargin" {
@@ -60,22 +67,12 @@ Describe "Get-WindowFrameMargin" {
 		{ Get-WindowFrameMargin -WindowHandle ([IntPtr]0x7FFFFFFF) } | Should -Not -Throw
 	}
 
-	It "reports plausible, non-negative margins for real windows" {
-		$windows = @([WindowModule.Native]::GetAllWindows())
+	It "reports plausible, non-negative margins for a real window" {
+		$margin = Get-WindowFrameMargin -WindowHandle $script:TestWindow.Handle
 
-		if ($windows.Count -eq 0) {
-			# CI runners have no interactive desktop, so there is no window to measure.
-			Set-ItResult -Skipped -Because "this session has no visible windows to measure"
-			return
-		}
-
-		foreach ($window in $windows) {
-			$margin = Get-WindowFrameMargin -WindowHandle $window.Handle
-
-			foreach ($edge in @($margin.Left, $margin.Top, $margin.Right, $margin.Bottom)) {
-				$edge | Should -BeGreaterOrEqual 0
-				$edge | Should -BeLessOrEqual $script:SanityCapPx
-			}
+		foreach ($edge in @($margin.Left, $margin.Top, $margin.Right, $margin.Bottom)) {
+			$edge | Should -BeGreaterOrEqual 0
+			$edge | Should -BeLessOrEqual $script:SanityCapPx
 		}
 	}
 }
