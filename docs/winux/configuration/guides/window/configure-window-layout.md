@@ -28,7 +28,7 @@ This guide explains how to create and configure window layouts for the WinuX "ti
 │     └─→ Positions windows in zones using shared inset resize                │
 │     └─→ Reapplies shared pre-snap resize to tracked windows                 │
 │     └─→ Snaps windows using FancyZones                                      │
-│     └─→ Verifies, retries in-process, then reruns                           │
+│     └─→ Verifies, retries once, then reruns (stops if a snap fails)         │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```

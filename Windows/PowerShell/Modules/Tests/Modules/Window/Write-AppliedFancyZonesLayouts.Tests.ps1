@@ -3,6 +3,7 @@
 BeforeAll {
 	$FunctionsPath = Join-Path (Get-RepositoryPath).Modules "Window\Functions"
 	. "$FunctionsPath\Get-CachedFancyZonesLayouts.ps1"
+	. "$FunctionsPath\Save-AppliedFancyZonesLayouts.ps1"
 	. "$FunctionsPath\Write-AppliedFancyZonesLayouts.ps1"
 
 	# FancyZones-shaped fixtures. Monitor TESTMON (instance written lower-case, as FancyZones does)

@@ -27,8 +27,9 @@ function Invoke-ReadyDesktopPass {
 		PipelinedResults, PipelinedEntryKeys and Claims.Excluded; a Not Found row is dropped so
 		the pass after the wait places that entry, exactly as before pipelining, and the
 		shortfall tally is not counted twice. Any failure leaves the tallies untouched and the
-		tail positions the desktop with the others. The phase clock books this pass's own time
-		under Position and Snap, not Wait, and a running spinner is paused around it.
+		tail positions the desktop with the others. Once a window of an earlier pass did not
+		snap, later desktops are left to the tail as well. The phase clock books this pass's
+		own time under Position and Snap, not Wait, and a running spinner is paused around it.
 
 	.PARAMETER Pipeline
 		The layout pipeline state (New-WorkspaceLayoutPipelineState).
@@ -78,6 +79,14 @@ function Invoke-ReadyDesktopPass {
 	)
 
 	$displayDesktop = [int]$ReadyDesktopNumber + $Pipeline.DesktopOffset
+
+	# Snapping holds the keyboard and mouse. After a pass that ended on a window that does not
+	# snap, whether anything more is snapped is the caller's decision, made after the wait.
+	if ($Pipeline.PipelinedSnapFailures.Count -gt 0) {
+		Write-LogDebug " Desktop [$displayDesktop] is ready, but a window of an earlier desktop did not snap - left to the pass after the wait" -Style Warning
+		return
+	}
+
 	try {
 		# Wait time so far belongs to Wait; the work below to Position and Snap.
 		& $Pipeline.RecordPhase 'Wait'

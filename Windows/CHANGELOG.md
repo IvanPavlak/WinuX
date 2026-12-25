@@ -8,6 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.36.0] - 2026-12-25
+
+### Added
+
+- Window module: `Repair-FancyZonesMonitorIdentity` corrects the entries FancyZones saved for monitors of the same model, so that each one matches its own monitor only.
+- Window module: `Save-AppliedFancyZonesLayouts`, the atomic write of `applied-layouts.json` that `Write-AppliedFancyZonesLayouts` did itself.
+
+### Changed
+
+- **Opening a workspace stops when a window does not snap, instead of trying again and again.** FancyZones is reset once and the same window tried once more. If it still does not snap, `Set-WorkspaceWindowLayout` names it, releases the keyboard and mouse and ends with the outcome `Stopped`. It used to go through the whole layout up to three times and then rerun the workspace in a fresh shell up to twice, with the keyboard and mouse taken the whole time.
+- A layout that fails its final check is retried once instead of twice before the workspace is rerun in a fresh shell.
+- `Snap-AllWindows` ends its pass on a window that fails after the zone reset and resets once per pass instead of twice. A `-ZoneReset` scriptblock that returns `$false` has no reset left to give.
+
+### Fixed
+
+- **Two monitors of the same model no longer end up with the same zone layout.** When Windows swapped their display numbers, FancyZones used one saved entry for both, so a layout applied to either showed on both and windows for the other grid could not be snapped. Every layout apply corrects those entries first, also when a monitor of that model is unplugged.
+
 ## [3.35.1] - 2026-12-24
 
 ### Fixed
@@ -2480,7 +2497,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.1...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.36.0...HEAD
+[3.36.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.1...winux/v3.36.0
 [3.35.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.0...winux/v3.35.1
 [3.35.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.34.0...winux/v3.35.0
 [3.34.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.33.1...winux/v3.34.0

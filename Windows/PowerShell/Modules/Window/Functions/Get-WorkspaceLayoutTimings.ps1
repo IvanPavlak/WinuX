@@ -28,9 +28,9 @@ function Get-WorkspaceLayoutTimings {
 
 	.OUTPUTS
 		[pscustomobject] with Workspace, LayoutFile, Alongside, DesktopOffset, Attempts, Outcome
-		(Applied, Prepared, Escalated, Error or Aborted - Prepared is a -PrepareOnly run that stopped
-		after the FancyZones phase), TotalSeconds, Phases (ordered phase => seconds) and
-		RecordedAt; or $null.
+		(Applied, Prepared, Stopped, Escalated, Error or Aborted - Prepared is a -PrepareOnly run
+		that ended after the FancyZones phase, Stopped an open that gave up on a window that did
+		not snap), TotalSeconds, Phases (ordered phase => seconds) and RecordedAt; or $null.
 
 	.EXAMPLE
 		Set-WorkspaceWindowLayout -WorkspaceName MyWorkspace

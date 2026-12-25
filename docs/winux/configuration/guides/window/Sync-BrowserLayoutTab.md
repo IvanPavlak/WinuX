@@ -19,4 +19,4 @@ Sync-BrowserLayoutTab -LayoutEntries $config.Layout -Browsers (Get-ConfigSetting
 
 - [`Sync-BrowserLayoutTab` in the Window module reference](../../../modules/window.md#sync-browserlayouttab) - parameters, usage and behaviour
 - [Window configuration guides](README.md) - every guide for this module
-- [`Set-WorkspaceWindowLayout`](Set-WorkspaceWindowLayout.md) - reads the tab-aware configuration and runs this after the wait and before each in-process retry
+- [`Set-WorkspaceWindowLayout`](Set-WorkspaceWindowLayout.md) - reads the tab-aware configuration and runs this after the wait and before the in-process retry

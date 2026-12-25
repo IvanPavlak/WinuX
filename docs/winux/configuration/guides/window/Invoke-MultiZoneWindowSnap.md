@@ -1,6 +1,6 @@
 # Invoke-MultiZoneWindowSnap
 
-Snaps a pre-positioned window into its FancyZones zone - `Win+Up`, shift-drag fallback, three attempts - and reports the outcome instead of deciding what happens when the attempts are exhausted. `Snap-AllWindows` owns that decision (a zone-grid reset and a second round for the same window).
+Snaps a pre-positioned window into its FancyZones zone - `Win+Up`, shift-drag fallback, three attempts - and reports the outcome instead of deciding what happens when the attempts are exhausted. `Snap-AllWindows` owns that decision (one zone-grid reset and a second round for the same window, then it stops the pass).
 
 ## Configuration Keys
 

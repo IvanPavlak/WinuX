@@ -6,7 +6,7 @@ function Set-WorkspaceRerunCommand {
 	.DESCRIPTION
 		Open-Workspace resolves its workspace names (the user may have picked them from the
 		interactive menu) and records the exact invocation here, so that when
-		Set-WorkspaceWindowLayout exhausts its in-process retries and escalates to
+		Set-WorkspaceWindowLayout exhausts its in-process retry and escalates to
 		ReRun-LastCommand, the fresh shell reruns precisely this command instead of scraping the
 		shared PSReadLine history, where any other session may have written a newer line.
 

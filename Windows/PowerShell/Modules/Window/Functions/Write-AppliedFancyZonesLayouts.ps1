@@ -24,12 +24,9 @@ function Write-AppliedFancyZonesLayouts {
 		A target whose entry already holds the wanted layout is reported AlreadyApplied and leaves the
 		file alone unless -Force is given, in which case the file is rewritten anyway so that
 		FancyZones reloads it. Every other entry in the file is preserved in place. The write is
-		atomic - the content goes to a temporary file in the same directory that then replaces
-		applied-layouts.json (retried once after 50 ms; only when both attempts fail is the file
-		written in place as a last resort) - and the file's last-write time is bumped afterwards, because the
-		FancyZones watcher only wakes on last-write-time changes and a rename alone would go
-		unnoticed. A file that cannot be parsed is never overwritten: FancyZones treats a malformed
-		file as empty, so a broken write would wipe every layout it knows about.
+		atomic and FancyZones notices it (Save-AppliedFancyZonesLayouts). A file that cannot be parsed
+		is never overwritten: FancyZones treats a malformed file as empty, so a broken write would wipe
+		every layout it knows about.
 
 		The function does not confirm that FancyZones picked the change up. Apply-FancyZones does
 		that with Test-AppliedFancyZonesLayouts after a probe shortcut, and falls back to the
@@ -298,57 +295,14 @@ function Write-AppliedFancyZonesLayouts {
 		return & $finish $false $null $null
 	}
 
-	# Same shape FancyZones writes: one compact line, the array under "applied-layouts".
-	$json = [PSCustomObject]@{ 'applied-layouts' = [object[]]$working.ToArray() } | ConvertTo-Json -Depth 10 -Compress
-	$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-	$tempPath = "$AppliedLayoutsPath.$PID.tmp"
-	$writtenAtUtc = $null
-
-	try {
-		[System.IO.File]::WriteAllText($tempPath, $json, $utf8NoBom)
-
-		# ReplaceFile is atomic: a reader sees either the old file or the new one, never a torn
-		# write. It fails while another process holds the file open; FancyZones holds it only for
-		# the length of a read, so one short retry covers that, then an in-place write is the
-		# last resort.
-		$replaced = $false
-		for ($attempt = 0; $attempt -lt 2 -and -not $replaced; $attempt++) {
-			try {
-				[System.IO.File]::Replace($tempPath, $AppliedLayoutsPath, $null)
-				$replaced = $true
-			}
-			catch {
-				Start-Sleep -Milliseconds 50
-			}
-		}
-		if (-not $replaced) {
-			[System.IO.File]::WriteAllText($AppliedLayoutsPath, $json, $utf8NoBom)
-			Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
-		}
-
-		# The FancyZones file watcher (a WIL folder change reader on LastWriteTime) compares the
-		# file's last-write time with the one it saw last; a rename does not change that time,
-		# so stamp it explicitly. This is also the mark Test-AppliedFancyZonesLayouts waits past.
-		$writtenAtUtc = [datetime]::UtcNow
-		[System.IO.File]::SetLastWriteTimeUtc($AppliedLayoutsPath, $writtenAtUtc)
-	}
-	catch {
-		if (Test-Path -LiteralPath $tempPath) {
-			Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
-		}
-		Write-LogDebug "  Could not write applied-layouts.json: $($_.Exception.Message)" -Style Warning
-		return & $finish $false $null $_.Exception.Message
-	}
-
-	# The module cache now describes a stale file.
-	if ($script:AppliedLayoutsCache) {
-		$script:AppliedLayoutsCache.Data = $null
-		$script:AppliedLayoutsCache.Timestamp = [datetime]::MinValue
+	$saved = Save-AppliedFancyZonesLayouts -Entries $working.ToArray() -AppliedLayoutsPath $AppliedLayoutsPath
+	if (-not $saved.Written) {
+		return & $finish $false $null $saved.Error
 	}
 
 	if (Test-LogVerbose) {
 		Write-LogDebug "  applied-layouts.json written: $changedCount entr$(if ($changedCount -eq 1) { 'y' } else { 'ies' }) for $($Targets.Count) target(s)" -Style Success
 	}
 
-	return & $finish $true $writtenAtUtc $null
+	return & $finish $true $saved.WrittenAtUtc $null
 }

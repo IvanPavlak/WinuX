@@ -56,7 +56,7 @@
 		A browser window's title shows only its active tab. For a browser whose
 		Universal.Browsers.<Name>.TabAware is $true, Sync-BrowserLayoutTab selects the tab a titled
 		browser entry names (through UI Automation, no keystroke) after the wait, in every mode, and
-		again before each in-process retry, never in a protected window, a window a per-desktop
+		again before the in-process retry, never in a protected window, a window a per-desktop
 		pass already placed or, with -Alongside, a window that existed before the open; a titled entry that no window and no tab matches is
 		reported as "No tab matching [...]" instead of "Window not found". Other browsers keep the
 		Ctrl+1 first-tab step.
@@ -81,21 +81,26 @@
 		Inside the snap pass a window that exhausts keyboard and shift-drag snapping triggers a
 		FancyZones reset (the same force-restart plus forced zone re-apply the retry below uses,
 		handed to Snap-AllWindows as -ZoneReset) and a second round for that same window before
-		anything is recorded as failed.
+		anything is recorded as failed. An open gives that reset out once, across all its passes.
 
-		On snap failure or final layout verification failure, the position -> snap -> verify
-		pipeline is retried IN-PROCESS up to two times first (refreshing the existing-window
-		snapshot so already-correct windows are skipped, and verifying against the FULL
-		layout config so windows an aborted snap pass never reached are covered).
+		A window that still does not snap after it STOPS the open: snapping holds the keyboard
+		and mouse, and another round against the same zone grid ends the same way. The window is
+		named, the remaining windows are positioned at most, modifiers and the mouse button are
+		released, and nothing is retried or rerun in a fresh shell. The outcome is Stopped.
 
-		Every retry begins by resetting FancyZones, because a window that will not land in
+		On final layout verification failure (or a snap failure that spent no reset), the
+		position -> snap -> verify pipeline is retried IN-PROCESS once (refreshing the
+		existing-window snapshot so already-correct windows are skipped, and verifying against
+		the FULL layout config).
+
+		That retry begins by resetting FancyZones, because a window that will not land in
 		its zone usually means the zone grid itself is wrong rather than the window being
 		stubborn: PowerToys/FancyZones is force-restarted, and the workspace's zone layouts
 		are re-applied with Apply-FancyZones -Force so the re-send is not skipped by the
 		applied-layouts idempotency check (that state claims the layout is applied even when
 		the live grid is stale, which is the condition being recovered from).
 
-		Only when the in-process retries are exhausted does it escalate to a workspace rerun
+		Only when verification still fails after that retry does it escalate to a workspace rerun
 		in a fresh shell (window-only retry mode) that:
 		- Keeps the virtual desktops that exist and creates the ones the layout still needs,
 		  never removing any (a Kill-All or Reset-Windows between the escalation and the rerun
@@ -327,7 +332,7 @@
 	# respawned shell, and that shell force-re-applies the zone layouts as its first FancyZones
 	# action (see the -Force:$windowOnlyRetryActive apply below). Re-applying here as well would
 	# pay for a second desktop-switching layout pass that the respawn immediately redoes. The
-	# in-process retries do both halves themselves - see $resetFancyZonesState.
+	# in-process retry does both halves itself - see $resetFancyZonesState.
 	$ensureFancyZonesBeforeRerun = {
 		try {
 			$null = Start-FancyZones -ForceRestart -ErrorAction Stop
@@ -521,10 +526,9 @@
 			Write-LogDebug "Window-Only Retry Mode: preserving virtual desktops, reapplying FancyZones"
 		}
 
-		# Window-only retry applies the FULL layout config: a snap pass records EVERY window
-		# that exhausted its attempts (and its circuit breaker can still abort a systemically
-		# failing pass mid-way), so filtering the retry to a single recorded failure would
-		# strand the other failures at their inset size and verify only the filtered subset.
+		# Window-only retry applies the FULL layout config: verification can fail for several
+		# windows, so filtering the retry to a single recorded failure would strand the others
+		# and verify only the filtered subset.
 		# Idempotent skips keep the full pass cheap (already-correct windows are
 		# position-checked and left alone). The recorded markers are diagnostics.
 		if ($windowOnlyRetryActive -and ($windowOnlyRetryTitle -or $windowOnlyRetryProcess)) {
@@ -1018,7 +1022,7 @@
 		# Reconfiguration sub-steps have finished printing their output - bring the spinner back.
 		if ($spinner) { Loading-Spinner -Resume }
 
-		# Recovery action run before EVERY retry. A snap/verification failure almost never
+		# Recovery action run before the retry. A snap/verification failure almost never
 		# means "the window refused to move" - it means the zone grid the snap targeted was
 		# wrong: FancyZones dead, crash-looping, or holding a stale in-memory grid. Re-running
 		# position -> snap -> verify against that same grid can never succeed, which is why
@@ -1052,10 +1056,12 @@
 			MonitorInfo   = $cachedMonitorInfo
 			DesktopOffset = $DesktopOffset
 			DesktopCount  = $requiredVirtualDesktops
+			ResetCount    = 0
 		}
 		$resetFancyZonesState = {
 			param([string]$Reason)
 
+			$resetFancyZonesContext.ResetCount++
 			Write-LogWarning "   Resetting FancyZones ($Reason)..." -NoLeadingNewline
 
 			try {
@@ -1077,6 +1083,16 @@
 			catch {
 				Write-LogWarning "   Failed to re-apply FancyZones zone layouts: $($_.Exception.Message)" -NoLeadingNewline
 			}
+		}
+
+		# What the snap passes get as -ZoneReset: the reset above, once per open. Every per-desktop
+		# pass and the main one share it, and a pass that is told $false records its window and stops.
+		$resetFancyZonesOnce = {
+			param([string]$Reason)
+
+			if ($resetFancyZonesContext.ResetCount -gt 0) { return $false }
+			[void](& $resetFancyZonesState $Reason)
+			return $true
 		}
 
 		# Use pre-captured existing windows if provided (from Open-Workspace)
@@ -1122,7 +1138,7 @@
 		# finishes every ENTRY the per-desktop passes did not place - not every desktop they did
 		# not reach: an entry can come back Not Found in its desktop's pass (its window not yet
 		# stable, or matched to another entry) and is then simply placed after the wait, as it
-		# always was. Verification stays global and the in-process retries run the full layout.
+		# always was. Verification stays global and the in-process retry runs the full layout.
 		# The phase clock books the callback's own time under Position and Snap, not Wait.
 		$workspaceLayoutPipelining = Get-ConfigSetting -Path 'WorkspaceLayoutPipelining'
 		$pipeliningEnabled = ($null -eq $workspaceLayoutPipelining -or [bool]$workspaceLayoutPipelining)
@@ -1138,7 +1154,7 @@
 		# layout to apply, the monitor cache, the desktop count, the FancyZones reset and the
 		# phase clock were all resolved before the pre-open capture above.
 		$pipeline = New-WorkspaceLayoutPipelineState -LayoutConfig $layoutConfigToApply -Claims $claims -MonitorInfo $cachedMonitorInfo -MonitorConfig $config.Monitors `
-			-DesktopOffset $DesktopOffset -DesktopCount $requiredVirtualDesktops -Alongside:$Alongside -ZoneReset $resetFancyZonesState -RecordPhase $recordPhase -SpinnerActive:([bool]$spinner)
+			-DesktopOffset $DesktopOffset -DesktopCount $requiredVirtualDesktops -Alongside:$Alongside -ZoneReset $resetFancyZonesOnce -RecordPhase $recordPhase -SpinnerActive:([bool]$spinner)
 
 		# One open, one tracking set. Every layout pass of this open appends to it
 		# (-KeepPositionedWindows) - the per-desktop passes fire from inside the wait, at a moment
@@ -1232,7 +1248,7 @@
 
 		# Tab-aware browsers (Universal.Browsers.<Name>.TabAware): select the tab each titled
 		# browser entry names, so its window title shows it. Runs in every mode, the window-only
-		# retry and -DisableAutoWait included, and again before each in-process retry below. With
+		# retry and -DisableAutoWait included, and again before the in-process retry below. With
 		# no tab-aware browser it reads nothing and returns at once.
 		$browserTabSync = $null
 		$browserTabSyncParams = $null
@@ -1472,7 +1488,7 @@
 
 		& $recordPhase 'Normalize'
 
-		# The full pass and every in-process retry claim with the open's ownership rules but
+		# The full pass and the in-process retry claim with the open's ownership rules but
 		# WITHOUT the per-desktop exclusions: a retry re-runs the whole layout and must be free to
 		# reposition a window a per-desktop pass placed. Only the pass that finishes the remaining
 		# entries after a pipelined wait (below) takes $claims itself, exclusions included.
@@ -1487,7 +1503,7 @@
 		if ($waitAbandonedEntries.Count -gt 0) {
 			$setLayoutParams["AbandonedEntries"] = $waitAbandonedEntries
 		}
-		# --- Position -> snap -> verify, with bounded IN-PROCESS retries ---
+		# --- Position -> snap -> verify, with one IN-PROCESS retry ---
 		# A failed snap/verification used to escalate straight to a full terminal-respawn rerun
 		# (15-45s: other tabs killed, fresh shell + full module load, whole action list re-run).
 		# The stale-COM state that once justified a fresh shell is self-healed in-process by the
@@ -1495,16 +1511,18 @@
 		# existing-window snapshot (already-correct windows then skip via the position check),
 		# re-position, re-snap, re-verify. Verification runs against the FULL layout config,
 		# which also covers windows an aborted snap pass never reached. The terminal respawn
-		# remains as the last resort only.
-		$maxInProcessAttempts = 3   # 1 initial pass + 2 in-process retries
+		# remains as the last resort only, and never for a window that does not snap: once the
+		# FancyZones reset is spent that ends the open ($snapStopped).
+		$maxInProcessAttempts = 2   # 1 initial pass + 1 in-process retry
 		$layoutApplied = $false
+		$snapStopped = $false
 		$verificationResult = $null
 		$snapFailures = @()
 		$results = $null
 		$retryTrigger = $null
 
-		# The FancyZones reset every retry begins with is $resetFancyZonesState, defined before
-		# the wait phase (the per-desktop passes and Snap-AllWindows' -ZoneReset share it).
+		# The FancyZones reset the retry begins with is $resetFancyZonesState, defined before the
+		# wait phase (the per-desktop passes and Snap-AllWindows' -ZoneReset share it).
 
 		for ($layoutAttempt = 1; $layoutAttempt -le $maxInProcessAttempts; $layoutAttempt++) {
 			if ($layoutAttempt -gt 1) {
@@ -1685,7 +1703,11 @@
 			# Default (20px) tolerance: with 0, apps that self-adjust by a pixel (terminal cell
 			# rounding, min-size constraints, DPI rounding) were re-positioned on EVERY open
 			# forever and never converged.
-			$nothingLeftToSnap = ($attemptDesktopFilter -is [array] -and $attemptDesktopFilter.Count -eq 0)
+			# A per-desktop pass whose window did not snap after the reset already ended the
+			# snapping of this open: the remaining windows were positioned above, which needs no
+			# keyboard or mouse, and stay that way.
+			$pipelineStoppedSnapping = ($layoutAttempt -eq 1 -and $pipeline.PipelinedSnapFailures.Count -gt 0 -and $resetFancyZonesContext.ResetCount -gt 0)
+			$nothingLeftToSnap = $pipelineStoppedSnapping -or ($attemptDesktopFilter -is [array] -and $attemptDesktopFilter.Count -eq 0)
 			$resizeResult = if ($nothingLeftToSnap) {
 				[PSCustomObject]@{ ResizedCount = 0; SkippedCount = 0; FailedWindows = @() }
 			}
@@ -1710,11 +1732,11 @@
 			#
 			# -ZoneReset: a window that exhausts keyboard and shift-drag snapping resets the zone
 			# grid (this function's own FancyZones reset) and gets a second round in-pass, before
-			# the pass moves on or anything is recorded.
+			# the pass moves on or anything is recorded - once per open.
 			$snapParams = @{
 				DesktopOffset = 0
 				DesktopCount  = $requiredVirtualDesktops
-				ZoneReset     = $resetFancyZonesState
+				ZoneReset     = $resetFancyZonesOnce
 			}
 			if (-not $nothingLeftToSnap) {
 				$null = Snap-AllWindows @snapParams
@@ -1739,7 +1761,7 @@
 
 			if ($snapFailures.Count -gt 0) {
 				$retryTrigger = "snap failed for $($snapFailures.Count) window(s)"
-				Write-LogWarning "Snap-AllWindows failed after retry logic - $($snapFailures.Count) window(s) did not snap:"
+				Write-LogWarning "$($snapFailures.Count) window(s) did not snap:"
 
 				foreach ($failure in $snapFailures) {
 					Write-Host -ForegroundColor DarkCyan "`n   [$($failure.WindowTitle)]"
@@ -1754,7 +1776,14 @@
 					}
 				}
 
-				# Next in-process attempt (or escalation after the loop).
+				# The reset was given and the window still does not snap: another round holds the
+				# keyboard and mouse only to fail the same way.
+				if ($resetFancyZonesContext.ResetCount -gt 0) {
+					$snapStopped = $true
+					break
+				}
+
+				# No reset yet (FancyZones died, a window left its desktop): the retry begins with one.
 				continue
 			}
 
@@ -1847,6 +1876,25 @@
 			}
 		}
 
+		if ($snapStopped) {
+			$phaseState.Outcome = 'Stopped'
+			if (-not (Test-LogVerbose)) {
+				Loading-Spinner -Stop -Spinner $spinner
+			}
+
+			[void](& $resetKeyboardStateBeforeRerun)
+			if ($Alongside) {
+				Remove-VirtualDesktops -EmptyOnly
+			}
+			# This open may itself be a rerun: its count must not carry over to the next one.
+			& $writeRerunState 'WORKSPACE_RERUN_COUNT' $null
+
+			$stoppedTitles = @($snapFailures | ForEach-Object { "[$($_.WindowTitle)]" } | Select-Object -Unique) -join ', '
+			Write-LogError "Stopped: $stoppedTitles did not snap although FancyZones was reset!"
+			Write-LogWarning "   Nothing more is retried. Windows after it may be positioned but not snapped - open the workspace again to finish them." -NoLeadingNewline
+			return
+		}
+
 		if (-not $layoutApplied) {
 			$phaseState.Outcome = 'Escalated'
 			if (-not (Test-LogVerbose)) {
@@ -1859,7 +1907,7 @@
 				Remove-VirtualDesktops -EmptyOnly
 			}
 
-			# Escalation: in-process retries exhausted. Track the terminal-respawn count across
+			# Escalation: in-process retry exhausted. Track the terminal-respawn count across
 			# spawns (process env with a one-shot User-scope mirror - see $readRerunState above).
 			$maxReruns = 2
 			$rerunCount = [int](& $readRerunState 'WORKSPACE_RERUN_COUNT')
@@ -1872,10 +1920,7 @@
 
 			& $writeRerunState 'WORKSPACE_RERUN_COUNT' ([string]($rerunCount + 1))
 			if (-not $Alongside) {
-				$escalationFailures = if ($snapFailures.Count -gt 0) {
-					$snapFailures
-				}
-				elseif ($verificationResult -and $verificationResult.Failures) {
+				$escalationFailures = if ($verificationResult -and $verificationResult.Failures) {
 					@($verificationResult.Failures)
 				}
 				else {
@@ -1904,7 +1949,7 @@
 
 				$rerunParams = @{
 					AutoAccept   = $true
-					ErrorMessage = " Rerunning workspace setup in a fresh shell (in-process retries exhausted)! (attempt $($rerunCount + 1)/$maxReruns)"
+					ErrorMessage = " Rerunning workspace setup in a fresh shell (in-process retry exhausted)! (attempt $($rerunCount + 1)/$maxReruns)"
 				}
 				# Prefer the exact recorded invocation over PSReadLine history scraping - the
 				# shared history file may contain a newer command typed in another session. The
@@ -1929,7 +1974,7 @@
 				}
 			}
 			else {
-				Write-LogWarning "   In-process retries exhausted for alongside mode - please rerun manually if needed." -NoLeadingNewline
+				Write-LogWarning "   In-process retry exhausted for alongside mode - please rerun manually if needed." -NoLeadingNewline
 			}
 			return
 		}

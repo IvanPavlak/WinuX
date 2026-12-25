@@ -1,5 +1,5 @@
 {
-  "Version": "3.35.1",
+  "Version": "3.36.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -5333,6 +5333,23 @@
         }
       }
     },
+    "Repair-FancyZonesMonitorIdentity": {
+      "Module": "Window",
+      "Parameters": {
+        "AppliedLayoutsPath": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "DisplayToEdidMap": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "DisplayToInstanceMap": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Repair-RpcServer": {
       "Module": "System",
       "Parameters": {
@@ -6427,6 +6444,19 @@
         },
         "Row": {
           "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Save-AppliedFancyZonesLayouts": {
+      "Module": "Window",
+      "Parameters": {
+        "AppliedLayoutsPath": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Entries": {
+          "Mandatory": true,
           "Aliases": []
         }
       }
