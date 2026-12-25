@@ -12,6 +12,12 @@ A comprehensive PowerShell-based dotfiles system that turns a fresh Windows 11 i
 
 ---
 
+<!-- The WinuX video. GitHub shows a player only for an attachment link alone on its own line. -->
+
+https://github.com/user-attachments/assets/0b275f87-4786-4512-833f-b9aed9133917
+
+---
+
 <table align="center">
   <tr>
     <td align="center" valign="middle" width="50%">
