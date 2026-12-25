@@ -10,7 +10,7 @@ Expands one `WorkspaceActions` entry into the plain action list `Open-Workspace`
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`WorkspaceTemplates`](../../configuration-reference.md#workspace-templates) | hashtable of template name to `@{ Variables; Actions }` | `@{ Project = ... }` (one generic template) | The action lists templated workspaces stamp out. `Variables` hold defaults (`{Workspace}` and other variables may be referenced); each action may carry an optional `Id` for overrides and anchors. |
-| [`WorkspaceActions`](../../configuration-reference.md#workspace-actions) | ordered list of single-key hashtables | 5 entries (`Default`, `Example`, `Fullscreen`, `Empty`, `WinuX` - the last one templated) | A templated entry is `@{ <Name> = @{ Template = "<template>"; Variables = @{...}; Overrides = @{...}; Add = @(...) } }`. A plain entry (an action list) only gets `{Workspace}` substituted. |
+| [`WorkspaceActions`](../../configuration-reference.md#workspace-actions) | ordered list of single-key hashtables, optionally in [groups](../../configuration-reference.md#menu-groups) | 5 entries (`Default`, `Example`, `Fullscreen`, `Empty`, `WinuX` - the last one templated) | A templated entry is `@{ <Name> = @{ Template = "<template>"; Variables = @{...}; Overrides = @{...}; Add = @(...) } }`. A plain entry (an action list) only gets `{Workspace}` substituted. |
 
 ## Decisions
 

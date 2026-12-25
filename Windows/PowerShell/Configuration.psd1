@@ -47,12 +47,34 @@
 #   )
 #
 # The menu follows the order they are written here, and an entry is defined exactly once -
-# there is no separate name list to keep in sync with the definitions. A plain hashtable
-# cannot carry the order: Import-PowerShellDataFile returns a System.Collections.Hashtable,
+# there is no separate name list to keep in sync with the definitions. A plain hashtable cannot
+# carry the order: Import-PowerShellDataFile returns a System.Collections.Hashtable,
 # and key order is lost at load time. Sections shaped this way: BrowserGroups,
 # RepositoryGroups, ProjectActions, WorkspaceActions, AcrobatPdfGroups,
 # WakeOnLanConfig, Locales, KeyboardLayoutSets and NerdFonts. RunnableProjectMappings is
 # an ordered record list (each record carries its own Name) and reads the same way.
+#
+# GROUPS (optional):
+# The entries of a menu section can be put inside named groups, to any depth, next to entries
+# without one:
+#
+#   WorkspaceActions = @(
+#       @{ Default = @( <actions> ) }
+#       @{ Work    = @(
+#               @{ MyProject = @{ Template = "Project" } }
+#               @{ MyOrg     = @( <actions> ) }
+#           )
+#       }
+#   )
+#
+# An entry is a group when everything in its list is itself an entry, @{ Name = <entry> }. The
+# menu shows a group closed (MenuOpenLevels) and Right or Enter opens it. In a menu that takes
+# several picks a group stands for everything in it, by its name as well (Open-Workspace Work).
+# Every entry keeps its own name, and a name is used once in a section, group names included.
+# Works in every ordered section above but BrowserGroups and RepositoryGroups, which have groups
+# of their own, and in the lists of records with a Name: VSCodeProjects, VisualStudioSolutions,
+# ProjectTerminals, RunnableProjectMappings, DockerCleanupActions.
+# → Flattened at load by Expand-MenuGroups; the menus read the groups from MenuGroups
 #
 # Plain hashtables stay plain where order means nothing - a lookup table keyed by machine
 # type (Themes, PowerPlans) or by name (KeyboardLayouts, DisplayLanguages).
@@ -2969,6 +2991,9 @@
 	#   logged at load and by Test-ConfigurationSchema; the workspace stays in the menu and opening
 	#   it opens nothing. Add-Workspace -Name MyProject -Template Project writes the one-line form.
 	#
+	# GROUPS (optional): @{ Work = @( <workspaces> ) } - see the top of this file. "Open-Workspace Work"
+	#   opens every workspace in it, one after another.
+	#
 	# Example:
 	#   "MyWorkspace" = @(
 	#       @{ Action = "Open-Obsidian" }
@@ -2988,22 +3013,26 @@
 			)
 		}
 
-		@{ Example = @(
-				@{ Action = "Open-Browser"; Parameters = @{ NoMenu = $true ; Instances = 33 } }
-				@{ Action = "Set-WorkspaceWindowLayout"; Parameters = @{ WorkspaceName = "Example" } }
-				@{ Action = "Focus-VirtualDesktop"; Parameters = @{ DesktopNumber = 1 } }
-			)
-		}
+		# A group: the menu shows Samples (3), and the three workspaces inside it once it is open
+		@{ Samples = @(
+				@{ Example = @(
+						@{ Action = "Open-Browser"; Parameters = @{ NoMenu = $true ; Instances = 33 } }
+						@{ Action = "Set-WorkspaceWindowLayout"; Parameters = @{ WorkspaceName = "Example" } }
+						@{ Action = "Focus-VirtualDesktop"; Parameters = @{ DesktopNumber = 1 } }
+					)
+				}
 
-		@{ Fullscreen = @(
-				@{ Action = "Set-WorkspaceWindowLayout"; Parameters = @{ WorkspaceName = "Fullscreen" } }
-				@{ Action = "Focus-VirtualDesktop"; Parameters = @{ DesktopNumber = 1 } }
-			)
-		}
+				@{ Fullscreen = @(
+						@{ Action = "Set-WorkspaceWindowLayout"; Parameters = @{ WorkspaceName = "Fullscreen" } }
+						@{ Action = "Focus-VirtualDesktop"; Parameters = @{ DesktopNumber = 1 } }
+					)
+				}
 
-		@{ Empty = @(
-				@{ Action = "Set-WorkspaceWindowLayout"; Parameters = @{ WorkspaceName = "Empty" } }
-				@{ Action = "Focus-VirtualDesktop"; Parameters = @{ DesktopNumber = 1 } }
+				@{ Empty = @(
+						@{ Action = "Set-WorkspaceWindowLayout"; Parameters = @{ WorkspaceName = "Empty" } }
+						@{ Action = "Focus-VirtualDesktop"; Parameters = @{ DesktopNumber = 1 } }
+					)
+				}
 			)
 		}
 
@@ -3780,8 +3809,9 @@
 	# ==========================================================================
 	# How many options a menu shows at a time. A longer list ends with "... N more" and scrolls
 	# with the arrow keys; a hidden option can still be typed. 0 shows every option.
-	# MenuOpenLevels is how many levels of a nested menu (Open-Browser) are open at the start: 1
-	# shows the top groups only, 0 every level. Right opens a group, Left closes it, Tab does all.
+	# MenuOpenLevels is how many levels of a nested menu (Open-Browser, or Open-Workspace with
+	# groups) are open at the start: 1 shows the top groups only, 0 every level. Right opens a
+	# group, Left closes it, Tab does all.
 	# Where a menu cannot be driven with keys the whole list is always shown.
 	# → Consumer: Resolve-Selection
 	#

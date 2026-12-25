@@ -7,6 +7,19 @@ function Open-Workspace {
 		Opens a workspace by executing a sequence of configured actions such as opening projects,
 		browsers, applications, and applying window layouts across virtual desktops.
 
+		Without -Workspace a menu lists the workspaces, inside their groups when WorkspaceActions has
+		any (Expand-MenuGroups). A group stands for every workspace in it, ticked in the menu or named
+		on the command line; a workspace is always named by its own name.
+
+		Several workspaces open one after another, in the order given and each only once. Every one
+		gets a shell of its own: this one opens the first, and as soon as that is recorded it starts
+		the next ones with -Alongside in a new terminal window (Start-AlongsideWorkspace), which
+		opens the second and so on. So the later ones stand on desktops to the right, and
+		Close-Workspace closes each of them alone. A workspace with nothing to open leaves its place
+		to the next one. When the layout of the first one fails, the rerun covers it and the ones
+		after it; a later one is retried in place, like every -Alongside open, and the next one
+		opens either way. A later workspace that is still open alongside from before stays as it is.
+
 		A workspace is either a plain action list or a TEMPLATED entry
 		(@{ Template = "<name>"; Variables = @{ ... }; Overrides = @{ ... }; Add = @( ... ) }) that
 		stamps out a WorkspaceTemplates entry under its own name - see Resolve-WorkspaceTemplate.
@@ -55,7 +68,8 @@ function Open-Workspace {
 		open alongside therefore resets A without destroying B.
 
 	.PARAMETER Workspace
-		The name of the workspace(s) to open. Can be specified by name or selected from a menu.
+		The name of the workspace(s) to open, or of a group of them. Can be specified by name or
+		selected from a menu.
 		Omit it for the interactive menu; pressing [Enter] there with no input opens the workspace
 		named by $Configuration.DefaultWorkspace. When no usable default is configured the prompt
 		offers to cancel instead, and [Enter] exits without opening anything.
@@ -113,6 +127,14 @@ function Open-Workspace {
 		Open-Workspace Server -Alongside
 		# Relaunches in a new shell window and opens Server workspace on virtual desktops
 		# to the right of existing ones; Server's terminal tabs open in that new window
+
+	.EXAMPLE
+		Open-Workspace MyProject, Server
+		# Opens MyProject, then Server on virtual desktops to the right of it, in its own terminal window
+
+	.EXAMPLE
+		Open-Workspace Work
+		# Work is a group in WorkspaceActions: opens every workspace in it, in configuration order
 
 	#>
 	[CmdletBinding()]
@@ -175,65 +197,21 @@ function Open-Workspace {
 		}
 	}
 
+	# What the next shell is handed as the start, so that its duration includes this one's
+	$startUtc = $currentInvocationStartUtc - $carryOverElapsed
+
 	$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 	$summaryPrinted = $false
 	try {
-		# -Alongside always runs in a completely new shell: replay this exact invocation
-		# in a fresh Windows Terminal window and hand the calling shell its prompt back.
-		# The new window is created under a GUID chosen HERE and handed to the child as
-		# WT_WINDOW_ID, so every InSameShell tab the child opens targets this exact
-		# window - "wt -w 0" resolves to the most recently used window, which with the
-		# caller's window still open is not necessarily the new one. The bootstrap
-		# command also marks the new shell via $alongsideShellEnvVar (so it executes
-		# the flow instead of relaunching again), carries the timer start across so the
-		# reported duration includes the relaunch, and clears WT_PROJECT_TAB because
-		# the new window's WT process can inherit it from a project-tab caller and the
-		# bootstrap tab must not pass for a project tab. Inside the new shell,
-		# terminal-opening actions are forced to -InSameShell (see the action loop) so
-		# their tabs join the new window, and a configured
-		# Terminate-WindowsTerminalTabs -OnlyCurrent closes the redundant bootstrap tab
-		# as its final step.
+		# -Alongside always runs in a completely new shell: replay this exact invocation in a
+		# fresh Windows Terminal window and hand the calling shell its prompt back. Inside the new
+		# shell, terminal-opening actions are forced to -InSameShell (see the action loop) so
+		# their tabs join the new window, and a configured Terminate-WindowsTerminalTabs
+		# -OnlyCurrent closes the redundant bootstrap tab as its final step.
 		if ($Alongside -and -not $isAlongsideShell) {
-			$quote = { param($value) "'" + ([string]$value -replace "'", "''") + "'" }
-
-			$invocationTokens = @('Open-Workspace')
-			if ($Workspace) {
-				$invocationTokens += '-Workspace'
-				$invocationTokens += (@($Workspace) | ForEach-Object { & $quote $_ }) -join ', '
-			}
-			if ($Project) {
-				$invocationTokens += '-Project'
-				$invocationTokens += (@($Project) | ForEach-Object { & $quote $_ }) -join ', '
-			}
-			$invocationTokens += '-Alongside'
-			foreach ($extraArg in $ExtraArgs) {
-				if ($extraArg -is [string] -and $extraArg.StartsWith('-')) {
-					$invocationTokens += $extraArg
-				}
-				elseif ($extraArg -is [bool]) {
-					$invocationTokens += '$' + $extraArg.ToString().ToLower()
-				}
-				elseif ($extraArg -is [array]) {
-					$invocationTokens += (@($extraArg) | ForEach-Object { & $quote $_ }) -join ', '
-				}
-				else {
-					$invocationTokens += & $quote $extraArg
-				}
-			}
-
-			$alongsideWindowId = [guid]::NewGuid().ToString()
-			$effectiveStartUtc = $currentInvocationStartUtc - $carryOverElapsed
-			$bootstrapCommand = "`$env:WT_PROJECT_TAB = `$null; " +
-			"`$env:WT_WINDOW_ID = '$alongsideWindowId'; " +
-			"`$env:$workspaceTimerEnvVar = '$($effectiveStartUtc.ToString('o'))'; " +
-			"`$env:$alongsideShellEnvVar = '1'; " +
-			($invocationTokens -join ' ')
-
 			$workspaceLabel = if ($Workspace) { " $($Workspace -join ', ')" } else { "" }
 			Write-LogTitle "Relaunching [Open-Workspace$workspaceLabel -Alongside] in a new shell window"
-			Write-LogDebug " [Open-Workspace] Alongside relaunch command => [$($invocationTokens -join ' ')]" -Style Success
-			Write-LogDebug " [Open-Workspace] Alongside shell window ID => [$alongsideWindowId]" -Style Success
-			Open-Terminal -Command $bootstrapCommand -WindowId $alongsideWindowId
+			$null = Start-AlongsideWorkspace -Workspace $Workspace -Project $Project -ExtraArgs $ExtraArgs -StartUtc $startUtc
 			return
 		}
 
@@ -324,6 +302,10 @@ function Open-Workspace {
 			AllowMultipleSelections  = $true
 		}
 
+		# Workspaces written inside groups are shown inside them. Everything else here sees the flat list.
+		$workspaceGroups = @(Get-ConfigSetting -Path 'MenuGroups.WorkspaceActions' -Default @())
+		if ($workspaceGroups.Count -gt 0) { $resolveParams.OptionGroups = $workspaceGroups }
+
 		# Parse ExtraArgs into a hashtable for forwarding to actions
 		# Supports: -ParamName Value, -SwitchParam, -ParamName "Value With Spaces"
 		$extraParams = @{}
@@ -359,57 +341,6 @@ function Open-Workspace {
 			return
 		}
 
-		# Record this exact invocation (with RESOLVED workspace names - the user may have picked
-		# them from the interactive menu) so a failure-path respawn reruns precisely this command
-		# instead of scraping the shared PSReadLine history, where any other session may have
-		# written a newer line meanwhile. Kept as Window-module state
-		# (Set-WorkspaceRerunCommand), never in the environment: an environment variable would be
-		# inherited by every terminal tab this open spawns, and a standalone
-		# Set-WorkspaceWindowLayout escalation typed into such a tab later would respawn the whole
-		# inherited workspace open. Cleared in the finally block; consumed by
-		# Set-WorkspaceWindowLayout when it escalates to ReRun-LastCommand. Guarded like the other
-		# Window-module calls here - the module may be absent.
-		$quoteRerunToken = { param($value) "'" + ([string]$value -replace "'", "''") + "'" }
-		$rerunTokens = @('Open-Workspace')
-		$rerunTokens += '-Workspace'
-		$rerunTokens += (@($workspaces) | ForEach-Object { & $quoteRerunToken $_ }) -join ', '
-		if ($Project) {
-			$rerunTokens += '-Project'
-			$rerunTokens += (@($Project) | ForEach-Object { & $quoteRerunToken $_ }) -join ', '
-		}
-		if ($Alongside) {
-			$rerunTokens += '-Alongside'
-		}
-		foreach ($extraArg in $ExtraArgs) {
-			if ($extraArg -is [string] -and $extraArg.StartsWith('-')) {
-				$rerunTokens += $extraArg
-			}
-			elseif ($extraArg -is [bool]) {
-				$rerunTokens += '$' + $extraArg.ToString().ToLower()
-			}
-			elseif ($extraArg -is [array]) {
-				$rerunTokens += (@($extraArg) | ForEach-Object { & $quoteRerunToken $_ }) -join ', '
-			}
-			else {
-				$rerunTokens += & $quoteRerunToken $extraArg
-			}
-		}
-		if (Get-Command Set-WorkspaceRerunCommand -ErrorAction SilentlyContinue) {
-			Set-WorkspaceRerunCommand -Command ($rerunTokens -join ' ')
-		}
-
-		# What this plain open must leave alone: alongside workspaces that are still standing.
-		# Resolved ONCE, before any action can spawn a process - a window created mid-run must
-		# never be mistaken for a protected one. The handle set is threaded to every action
-		# below and the entries seed the tracker write, so a plain rerun of workspace A no
-		# longer removes B's desktops, steals B's windows, or wipes B's records. Alongside
-		# opens already add without destroying and need no protection of their own.
-		$openProtection = if (-not $Alongside) { Get-WorkspaceOpenProtection -Opening $workspaces } else { $null }
-		if ($openProtection) {
-			$protectedNames = @($openProtection.Entries | ForEach-Object { [string]$_.Workspace } | Select-Object -Unique)
-			Write-LogDebug " [Open-Workspace] Preserving live alongside workspace(s) => [$($protectedNames -join ', ')] ($($openProtection.WindowHandles.Count) protected window(s))" -Style Success
-		}
-
 		# The terminal window this command was typed in. A plain open puts the workspace's tabs next to
 		# this shell, and the diff below never records a window that was already there, so the tracker
 		# has to name it for Close-Workspace to take the window down. Resolved before any action runs,
@@ -417,8 +348,7 @@ function Open-Workspace {
 		# open needs none of this: it creates its window, which the diff records whole.
 		$shellWindowHandle = [int64]0
 		$shellTabTitle = $null
-		# What the tracker holds before this open replaces it. Read once, up front: the save of the
-		# first workspace of "Open-Workspace a, b" already drops the entry of the second.
+		# What the tracker holds before this open replaces it.
 		$previousEntries = @()
 		if (-not $Alongside) {
 			$previousState = Get-WorkspaceState
@@ -431,11 +361,16 @@ function Open-Workspace {
 			}
 		}
 
-		# How many workspaces of THIS invocation have been recorded so far. Only the first one of a
-		# plain run defines the session (and so adopts what is on screen); the rest append to it.
-		$workspacesRecorded = 0
+		# This shell opens one workspace, the first of the list that has something to open, and
+		# leaves the ones after it to the next shell. The loop only gets past a workspace that opened
+		# nothing.
+		$workspaces = @($workspaces | Select-Object -Unique)
+		$followingWorkspaces = @()
+		$isHandedOver = $false
 
-		foreach ($workspaceName in $workspaces) {
+		for ($workspaceIndex = 0; $workspaceIndex -lt $workspaces.Count; $workspaceIndex++) {
+			$workspaceName = $workspaces[$workspaceIndex]
+
 			# Benchmark clocks for this workspace: one for the whole open, one per action. The
 			# layout action's own phase breakdown is read back from Get-WorkspaceLayoutTimings
 			# when the row is written - see $recordWorkspaceBenchmark below.
@@ -525,6 +460,7 @@ function Open-Workspace {
 				$projectMenuParams = @{
 					InputObject              = $null
 					OptionList               = @(Get-OrderedNames (Get-ConfigSetting -Path 'ProjectActions' -Default @()))
+					OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.ProjectActions' -Default @())
 					MenuTitle                = "[Available projects]"
 					PromptMessage            = "Enter project(s) or press Enter to skip"
 					AllowMultipleSelections  = $true
@@ -536,12 +472,6 @@ function Open-Workspace {
 				}
 				else {
 					Write-LogDebug " [Open-Workspace] Project(s) selected up front => [$($workspaceProjects -join ', ')]" -Style Success
-					# A failure-path rerun of this open replays the recorded command; with the pick
-					# recorded as -Project it reopens the same project instead of asking again.
-					if (@($workspaces).Count -eq 1 -and (Get-Command Set-WorkspaceRerunCommand -ErrorAction SilentlyContinue)) {
-						$projectRerunTokens = @($rerunTokens) + '-Project' + ((@($workspaceProjects) | ForEach-Object { & $quoteRerunToken $_ }) -join ', ')
-						Set-WorkspaceRerunCommand -Command ($projectRerunTokens -join ' ')
-					}
 				}
 			}
 			else {
@@ -561,6 +491,45 @@ function Open-Workspace {
 			$workspaceActions = @(Resolve-WorkspaceActions -Actions $workspaceActions -Workspace $workspaceName -Project $workspaceProjects -Configuration $Configuration)
 			if ($workspaceActions.Count -eq 0) {
 				continue
+			}
+
+			# From here on this workspace is the one this shell opens.
+			$followingWorkspaces = @($workspaces | Select-Object -Skip ($workspaceIndex + 1))
+
+			# What this plain open must leave alone: alongside workspaces that are still standing.
+			# Resolved ONCE, before any action can spawn a process - a window created mid-run must
+			# never be mistaken for a protected one. The handle set is threaded to every action
+			# below and the entries seed the tracker write, so a plain rerun of workspace A no
+			# longer removes B's desktops, steals B's windows, or wipes B's records. Alongside
+			# opens already add without destroying and need no protection of their own.
+			$openProtection = if (-not $Alongside) { Get-WorkspaceOpenProtection -Opening $workspaceName } else { $null }
+			if ($openProtection) {
+				$protectedNames = @($openProtection.Entries | ForEach-Object { [string]$_.Workspace } | Select-Object -Unique)
+				Write-LogDebug " [Open-Workspace] Preserving live alongside workspace(s) => [$($protectedNames -join ', ')] ($($openProtection.WindowHandles.Count) protected window(s))" -Style Success
+
+				# Opening one of them again would put a second copy next to the one that stands there
+				$standingWorkspaces = @($followingWorkspaces | Where-Object { $protectedNames -contains $_ })
+				if ($standingWorkspaces.Count -gt 0) {
+					Write-LogWarning "Still open alongside and left as it is => [$($standingWorkspaces -join ', ')]"
+					$followingWorkspaces = @($followingWorkspaces | Where-Object { $protectedNames -notcontains $_ })
+				}
+			}
+
+			# Record this exact invocation (with RESOLVED workspace names - the user may have picked
+			# them from the interactive menu) so a failure-path respawn reruns precisely this command
+			# instead of scraping the shared PSReadLine history, where any other session may have
+			# written a newer line meanwhile. It names this workspace and the ones that follow, which
+			# have not been opened yet. Kept as Window-module state (Set-WorkspaceRerunCommand), never
+			# in the environment: an environment variable would be inherited by every terminal tab this
+			# open spawns, and a standalone Set-WorkspaceWindowLayout escalation typed into such a tab
+			# later would respawn the whole inherited workspace open. Cleared in the finally block;
+			# consumed by Set-WorkspaceWindowLayout when it escalates to ReRun-LastCommand. Guarded like
+			# the other Window-module calls here - the module may be absent.
+			if (Get-Command Set-WorkspaceRerunCommand -ErrorAction SilentlyContinue) {
+				# With the project picked in the menu recorded as -Project the rerun does not ask again.
+				# Not when others follow: it would become their project too.
+				$rerunProject = if ($projectMenuShown -and $workspaceProjects.Count -gt 0 -and $followingWorkspaces.Count -eq 0) { $workspaceProjects } else { $Project }
+				Set-WorkspaceRerunCommand -Command (Format-WorkspaceInvocation -Workspace (@($workspaceName) + $followingWorkspaces) -Project $rerunProject -Alongside:$Alongside -ExtraArgs $ExtraArgs)
 			}
 
 			# Resolve the VS Code workspace override for THIS workspace, if any. Precedence:
@@ -640,14 +609,13 @@ function Open-Workspace {
 			# on the visible desktop - right before the layout action parks it on one of this
 			# workspace's own desktops. Leaving it to the recorder means reading a terminal that is by
 			# then off screen, which costs a desktop round trip the user sees as the view jumping to
-			# the terminal and back AFTER this workspace's final Focus-VirtualDesktop landing. Reset
-			# per workspace: a later workspace of a multi-workspace run captures its own.
+			# the terminal and back AFTER this workspace's final Focus-VirtualDesktop landing.
 			$terminalTabsAfterOpen = $null
 
 			$workspaceStateRecorded = $false
 			$recordWorkspaceState = {
-				# The FIRST workspace of a plain run also claims what was already on screen, not
-				# only what it created. A plain open resets the desktops, so when it finishes the
+				# A plain open also claims what was already on screen, not only what it created. A
+				# plain open resets the desktops, so when it finishes the
 				# screen IS this workspace - including any app that was already running and
 				# therefore produced no new window to diff (Open-ClaudeDesktop reporting "already
 				# running"). Without that, such an app escapes one teardown, is already running at
@@ -657,10 +625,7 @@ function Open-Workspace {
 				# names it, for Close-Workspace to close this shell's tab when nothing else is left there.
 				#
 				# -Alongside must not adopt: it adds to a screen other workspaces are using, and
-				# claiming their windows would let closing this one take theirs. Later workspaces of
-				# a multi-workspace plain run likewise only claim what they created, and append so
-				# they do not replace the entry of the workspace that defined the session.
-				$isFirstOfPlainRun = (-not $Alongside) -and ($workspacesRecorded -eq 0)
+				# claiming their windows would let closing this one take theirs.
 
 				# Typed in one of the tabs this workspace opened earlier: that tab is recorded as such,
 				# so it is not the extra shell tab, and whatever else is in the window is not either.
@@ -676,8 +641,7 @@ function Open-Workspace {
 					PreCapturedTerminalTabs = $terminalTabsAfterOpen
 					DesktopOffset           = $desktopOffset
 					Alongside               = [bool]$Alongside
-					AdoptUnclaimed          = [bool]$isFirstOfPlainRun
-					Append                  = ($workspacesRecorded -gt 0)
+					AdoptUnclaimed          = -not $Alongside
 					ShellWindowHandle       = if ($typedInOwnTab) { [int64]0 } else { $shellWindowHandle }
 					PreviousEntry           = $previousEntry
 				}
@@ -1004,9 +968,8 @@ function Open-Workspace {
 					# Open-Terminal) has already run by now, so this snapshot is the same one the
 					# recorder would take at the end of the open - minus the desktop round trip.
 					#
-					# -EnsureVisible only bites for a later workspace of a multi-workspace run, whose
-					# terminal an earlier layout may already have parked elsewhere; it is a no-op while
-					# the terminal is on the visible desktop, which is the normal case here.
+					# -EnsureVisible is a no-op while the terminal is on the visible desktop, which is
+					# the normal case here.
 					if ($null -eq $terminalTabsAfterOpen) {
 						$terminalTabsAfterOpen = Get-TerminalTabSnapshot -EnsureVisible
 					}
@@ -1052,7 +1015,6 @@ function Open-Workspace {
 						$workspaceStateRecorded = $true
 						& $recordWorkspaceState
 						& $recordWorkspaceBenchmark
-						$workspacesRecorded++
 					}
 
 					$stopwatch.Stop()
@@ -1064,6 +1026,29 @@ function Open-Workspace {
 					}
 					if (Get-Command Reset-KeyboardModifiers -ErrorAction SilentlyContinue) {
 						$null = Reset-KeyboardModifiers
+					}
+
+					if ($followingWorkspaces.Count -gt 0) {
+						# -IncludeCurrent closes every terminal window and stops Windows Terminal
+						# itself, the window of the next workspace included. So the others are closed
+						# first, and only this shell's tab after the hand-over.
+						if ($actionParams["IncludeCurrent"] -and -not $actionParams["OnlyCurrent"]) {
+							try {
+								Terminate-WindowsTerminalTabs
+							}
+							catch {
+								Write-LogError "Error closing the other terminals for workspace [$workspaceName]: $_" -NoLeadingNewline
+							}
+							$actionParams.Remove("IncludeCurrent")
+							$actionParams["OnlyCurrent"] = $true
+						}
+
+						$isHandedOver = $true
+						Write-LogTitle "Opening [$($followingWorkspaces -join ', ')] next, in a new shell window"
+						if (-not (Start-AlongsideWorkspace -Workspace $followingWorkspaces -Project $Project -ExtraArgs $ExtraArgs -StartUtc $startUtc -TimeoutSeconds 10)) {
+							# This tab holds the error and the command to type, so it stays
+							continue
+						}
 					}
 				}
 
@@ -1096,8 +1081,8 @@ function Open-Workspace {
 				$workspaceStateRecorded = $true
 				& $recordWorkspaceState
 				& $recordWorkspaceBenchmark
-				$workspacesRecorded++
 			}
+			break
 		}
 
 		$stopwatch.Stop()
@@ -1118,5 +1103,11 @@ function Open-Workspace {
 		if (Get-Command Reset-KeyboardModifiers -ErrorAction SilentlyContinue) {
 			$null = Reset-KeyboardModifiers
 		}
+	}
+
+	# Last of all, once the modifier keys are released: the next shell may soon be sending keys
+	if ($followingWorkspaces.Count -gt 0 -and -not $isHandedOver) {
+		Write-LogTitle "Opening [$($followingWorkspaces -join ', ')] next, in a new shell window"
+		$null = Start-AlongsideWorkspace -Workspace $followingWorkspaces -Project $Project -ExtraArgs $ExtraArgs -StartUtc $startUtc -TimeoutSeconds 10
 	}
 }

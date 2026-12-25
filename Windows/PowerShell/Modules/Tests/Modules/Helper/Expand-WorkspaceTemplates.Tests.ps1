@@ -85,6 +85,24 @@ Describe "Expand-WorkspaceTemplates" {
 		Should -Invoke Write-LogError -Times 1 -Exactly
 	}
 
+	It "keeps the definition of the first of two workspaces with the same name" {
+		$first = @{ Template = 'Project'; Variables = @{ Repository = 'First' } }
+		$configuration = @{
+			WorkspaceTemplates = $script:Templates
+			WorkspaceActions   = @(
+				@{ MyProject = $first }
+				@{ myproject = @{ Template = 'Project' } }
+				@{ Plain = @(@{ Action = 'Open-Rider' }) }
+				@{ Plain = @{ Template = 'Project' } }
+			)
+		}
+
+		$null = Expand-WorkspaceTemplates -Configuration $configuration
+
+		[object]::ReferenceEquals($configuration.WorkspaceTemplateEntries.MyProject, $first) | Should -BeTrue
+		$configuration.WorkspaceTemplateEntries.Contains('Plain') | Should -BeFalse
+	}
+
 	It "records the problems under WorkspaceTemplateErrors for Test-ConfigurationSchema" {
 		$summary = Expand-WorkspaceTemplates -Configuration $script:Configuration -Quiet
 

@@ -10,7 +10,7 @@ Installs and configures a Nerd Font.
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`DefaultNerdFont`](../../configuration-reference.md#more-sections-quick-reference) | string | empty string | Which entry from `NerdFonts` Bootstrap installs and `Configure-NerdFont` applies. Ships empty, so the function no-ops. |
-| [`NerdFonts`](../../configuration-reference.md#more-sections-quick-reference) | [ordered section](../../configuration-reference.md#ordered-sections): `@( @{ <FontName> = @{ FolderName; SearchPattern } } )` | `@()` (empty) | The repository-bundled Nerd Fonts `Configure-NerdFont` can install by name, in menu order. `FolderName` is the font folder relative to the repository root; `SearchPattern` is a file base-name wildcard (`.ttf`/`.otf` is appended) used to detect an existing install. Empty means the function warns and does nothing. |
+| [`NerdFonts`](../../configuration-reference.md#more-sections-quick-reference) | [ordered section](../../configuration-reference.md#ordered-sections): `@( @{ <FontName> = @{ FolderName; SearchPattern } } )`, optionally in [groups](../../configuration-reference.md#menu-groups) | `@()` (empty) | The repository-bundled Nerd Fonts `Configure-NerdFont` can install by name, in menu order. `FolderName` is the font folder relative to the repository root; `SearchPattern` is a file base-name wildcard (`.ttf`/`.otf` is appended) used to detect an existing install. Empty means the function warns and does nothing. |
 | [`Universal.Fonts`](../../configuration-reference.md#universal-paths) | string (path) | `"C:\Windows\Fonts"` | The fonts directory the files are copied into and checked against. |
 
 ## Decisions

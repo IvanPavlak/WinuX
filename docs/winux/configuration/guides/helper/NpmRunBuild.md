@@ -21,7 +21,7 @@ Builds an npm UI into its deployment package - `Publish-Project -Part Ui`. Alias
 | [`PublishProject.Defaults.UiProfiles`, `UiExclude`](../../configuration-reference.md#publish-project) | arrays | `@("env\.env.*", ".env.*")`, `@("e2e", "docs")` | The env files that name profiles, and the folders discovery skips. |
 | [`PublishProject.Steps`](../../configuration-reference.md#publish-project) | hashtable | `InstallDependencies = $true; UiRequire = $true; VerifyMarkers = $true; OpenFolder = "Ask"` | The optional steps. |
 | [`PathTemplates.Projects`](../../configuration-reference.md#path-templates--placeholder-system) | hashtable | `Self` and `ExampleProject` | The `Ui` folder of a named project. |
-| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array | array of 3 | Fallback to find a project's paths node by `Name`. |
+| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 3 | Fallback to find a project's paths node by `Name`. |
 | [`Universal.Desktop`](../../configuration-reference.md#universal-paths) | path or `$null` | `$null` | The value of `{Desktop}`. |
 
 ## Decisions

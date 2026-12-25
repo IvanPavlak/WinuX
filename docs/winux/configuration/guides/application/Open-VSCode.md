@@ -9,7 +9,7 @@ Opens one or more VS Code project folders defined in `VSCodeProjects` in `Config
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`VSCodeProjects`](../../configuration-reference.md#vs-code-projects) | array of `@{ Name; Path }` | array of 2 (`WinuX`, `ExampleProject`) | The folders `Open-VSCode` offers by name. `Path` is not a literal path but a dot-notation reference into the expanded `PathTemplates` (`$global:MachineSpecificPaths`), e.g. `"Projects.Self.Root"`. |
+| [`VSCodeProjects`](../../configuration-reference.md#vs-code-projects) | array of `@{ Name; Path }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 2 (`WinuX`, `ExampleProject`) | The folders `Open-VSCode` offers by name. `Path` is not a literal path but a dot-notation reference into the expanded `PathTemplates` (`$global:MachineSpecificPaths`), e.g. `"Projects.Self.Root"`. |
 | [`PathTemplates.Projects`](../../configuration-reference.md#path-templates--placeholder-system) | hashtable of project to path fields | `Self`, `ExampleProject` | Where each `Path` reference resolves to. A project's folder is normally its `Root`; placeholders such as `{Dev}` belong here. |
 
 ## Decisions

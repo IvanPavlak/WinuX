@@ -8,6 +8,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.37.0] - 2026-12-25
+
+### Added
+
+- **The entries of a menu can be put inside named groups, to any depth, and the menu shows them that way.** A group is an entry whose list holds entries: `@{ Work = @( @{ MyProject = @{ Template = "Project" } } ) }`. The menu starts with its groups closed (`MenuOpenLevels`), and Enter or Right opens one. In a menu that takes several picks a group stands for everything in it: tick it with Space, type its number or name, or name it on the command line (`Open-Workspace Work`). Groups are optional and only the menus know them, so an entry is still used by its own name. They work in `WorkspaceActions`, `ProjectActions`, `AcrobatPdfGroups`, `WakeOnLanConfig`, `Locales`, `KeyboardLayoutSets`, `NerdFonts`, `VSCodeProjects`, `VisualStudioSolutions`, `ProjectTerminals`, `RunnableProjectMappings` and `DockerCleanupActions`. Documented under "Menu Groups" in the configuration reference.
+- Helper module: `Expand-MenuGroups` takes the entries of a section out of their groups at load and keeps the groups for the menus under the runtime key `MenuGroups`. `Split-MenuSection` is the rule that tells a group from an entry.
+- `Resolve-Selection -OptionGroups` shows a flat option list inside groups and still returns the picked names. `Read-MenuSelection -EnterOpensGroup` is the switch behind it: Enter on a group opens or closes it.
+- Workflow module: `Start-AlongsideWorkspace` opens workspaces in a new terminal window, and `Format-WorkspaceInvocation` writes an `Open-Workspace` call as the command line that repeats it. Both hold what `Open-Workspace` did inline.
+- `Test-ConfigurationSchema` reports a name used more than once in a menu section, group names included, and an entry that looks like a group with a mistake in it.
+
+### Changed
+
+- **`Open-Workspace MyProject, Server` gives every workspace a shell and desktops of its own.** They used to open one after another in the same shell, on the same desktops. Now this shell opens the first, and each later one opens alongside, on desktops to the right, in a new terminal window that starts once the one before is done. So `Close-Workspace` closes each of them alone, and a workspace that ends by closing its terminal tab no longer stops the ones after it. A workspace named twice opens once. Described under "Opening several workspaces" on the Workflow page.
+- The shipped `Example`, `Fullscreen` and `Empty` workspaces are in the group `Samples`. Menu numbers change with it: `WinuX` is number 3 instead of 5, and the three are `2.1` to `2.3`. A script or shortcut that opens a workspace by number should use its name.
+
+### Fixed
+
+- Of two workspaces with the same name the first one opens, as in every other section. It used to be the last one built from a template.
+
 ## [3.36.0] - 2026-12-25
 
 ### Added
@@ -2497,7 +2516,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.36.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.37.0...HEAD
+[3.37.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.36.0...winux/v3.37.0
 [3.36.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.1...winux/v3.36.0
 [3.35.1]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.0...winux/v3.35.1
 [3.35.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.34.0...winux/v3.35.0

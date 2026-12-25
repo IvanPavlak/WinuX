@@ -1,5 +1,5 @@
 {
-  "Version": "3.36.0",
+  "Version": "3.37.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -1267,6 +1267,15 @@
         }
       }
     },
+    "Expand-MenuGroups": {
+      "Module": "Helper",
+      "Parameters": {
+        "Configuration": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
     "Expand-PublishName": {
       "Module": "Helper",
       "Parameters": {
@@ -1593,6 +1602,27 @@
       "Parameters": {
         "Result": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Format-WorkspaceInvocation": {
+      "Module": "Workflow",
+      "Parameters": {
+        "Alongside": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "ExtraArgs": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Workspace": {
+          "Mandatory": false,
           "Aliases": []
         }
       }
@@ -5158,6 +5188,10 @@
           "Mandatory": false,
           "Aliases": []
         },
+        "EnterOpensGroup": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "ForegroundColor": {
           "Mandatory": false,
           "Aliases": []
@@ -6063,6 +6097,10 @@
           "Aliases": []
         },
         "MenuTitle": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "OptionGroups": {
           "Mandatory": false,
           "Aliases": []
         },
@@ -7427,6 +7465,44 @@
         },
         "Width": {
           "Mandatory": true,
+          "Aliases": []
+        }
+      }
+    },
+    "Split-MenuSection": {
+      "Module": "Helper",
+      "Parameters": {
+        "Record": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Section": {
+          "Mandatory": false,
+          "Aliases": []
+        }
+      }
+    },
+    "Start-AlongsideWorkspace": {
+      "Module": "Workflow",
+      "Parameters": {
+        "ExtraArgs": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Project": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "StartUtc": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "TimeoutSeconds": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "Workspace": {
+          "Mandatory": false,
           "Aliases": []
         }
       }

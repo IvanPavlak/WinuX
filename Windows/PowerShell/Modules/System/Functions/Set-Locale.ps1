@@ -62,6 +62,7 @@ function Set-Locale {
 	else {
 		$resolveParams = @{
 			OptionList               = $localeOptions
+			OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.Locales' -Default @())
 			MenuTitle                = "[Available Locales]"
 			PromptMessage            = "Select a locale (or press Enter for default [$defaultLocaleName])"
 			AllowEmptyPromptResponse = $true

@@ -127,8 +127,9 @@ Every time you open PowerShell, the profile (`Microsoft.PowerShell_profile.ps1`)
 │     ├─→ Locate Configuration.psd1, resolve the repo root        │
 │     ├─→ Build modules path, add to $env:PSModulePath            │
 │     └─→ Dot-source the stage guards + Get-ConfigSetting,        │
-│         Test-ConfigValue, Resolve-WorkspaceTemplate,            │
-│         Expand-WorkspaceTemplates (no Helper module import)     │
+│         Test-ConfigValue, Expand-MenuGroups,                    │
+│         Resolve-WorkspaceTemplate, Expand-WorkspaceTemplates    │
+│         (no Helper module import)                               │
 │                                                                 │
 │  2. Stage Core (always runs)                                    │
 │     ├─→ Import Configuration.psd1                               │
@@ -136,6 +137,7 @@ Every time you open PowerShell, the profile (`Microsoft.PowerShell_profile.ps1`)
 │     └─→ Load-PathConfiguration -Configuration $global:Config... │
 │         ├─→ Merges Configuration.local.psd1 over the base       │
 │         ├─→ Registers Modules/ in PSModulePath for autoload     │
+│         ├─→ Takes the workspaces out of their menu groups       │
 │         ├─→ Expands templated WorkspaceActions entries          │
 │         ├─→ Expands placeholders → $global:MachineSpecificPaths │
 │         └─→ Sets $global:MachineType                            │
@@ -210,6 +212,9 @@ Open-Project
 
 # Open a workspace (project + tools + browser tabs + layout)
 Open-Workspace
+
+# Open two, one after another, each on its own desktops (mind the comma)
+Open-Workspace MyProject, Server
 
 # Run the current project
 Run-Project

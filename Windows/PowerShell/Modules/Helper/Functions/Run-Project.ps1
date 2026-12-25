@@ -76,6 +76,7 @@ function Run-Project {
 	$resolveParams = @{
 		InputObject             = $Project
 		OptionList              = @($runnableProjectMappings | ForEach-Object { $_.Name })
+		OptionGroups            = @(Get-ConfigSetting -Path 'MenuGroups.RunnableProjectMappings' -Default @())
 		MenuTitle               = "[Available projects]"
 		AllowMultipleSelections = $true
 		DefaultOptionIndex      = 1

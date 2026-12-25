@@ -10,7 +10,7 @@ The canonical interactive menu selector used throughout the system. Two settings
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`MenuPageSize`](../../configuration-reference.md#menu-page-size) | int | `15` | How many options a menu shows at a time. A longer list ends with ` ... N more` and scrolls with the arrow keys. `0` shows every option. |
-| [`MenuOpenLevels`](../../configuration-reference.md#menu-open-levels) | int | `1` | How many levels of a nested menu are open at the start. `1` shows the top groups only, `0` every level. |
+| [`MenuOpenLevels`](../../configuration-reference.md#menu-open-levels) | int | `1` | How many levels of a nested menu are open at the start, also of a flat list shown inside groups (`-OptionGroups`, the `Open-Workspace` menu). `1` shows the top groups only, `0` every level. |
 
 ## Decisions
 

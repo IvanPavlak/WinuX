@@ -513,7 +513,7 @@ if (-not $load.Loaded) { $load.Refusal }
 
 ## [Open-Acrobat](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Open-Acrobat.ps1)
 
-- **Description:** Opens Adobe Acrobat with one or more PDF groups defined in `AcrobatPdfGroups` in `Configuration.psd1`. When a PDF key (or keys) is given it opens the corresponding file(s) directly; called with no arguments it just launches Acrobat (or reports it is already running), and with an empty `-Pdf` it shows an interactive menu of configured groups plus up to 10 recently opened PDFs.
+- **Description:** Opens Adobe Acrobat with one or more PDF groups defined in `AcrobatPdfGroups` in `Configuration.psd1`. When a PDF key (or keys) is given it opens the corresponding file(s) directly; called with no arguments it just launches Acrobat (or reports it is already running), and with an empty `-Pdf` it shows an interactive menu of configured groups plus up to 10 recently opened PDFs. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu, and a group stands for everything in it.
 - **Parameters:** -Pdf
 - **Usage:** `Open-Acrobat`, `Open-Acrobat -Pdf ""`, `Open-Acrobat -Pdf "MyDocs"`, `Open-Acrobat -Pdf "MyDocs","OtherDocs"`
 - **PDFs:** Configured groups from `AcrobatPdfGroups` (+ up to 10 recent PDFs in the interactive menu)
@@ -741,7 +741,7 @@ Open-Terminal -Command "echo hello" -WindowId "my-window-id"
 
 ## [Open-VisualStudio](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Open-VisualStudio.ps1)
 
-- **Description:** Opens one or more Visual Studio solutions configured in `VisualStudioSolutions` in `Configuration.psd1`, where each entry maps a name to a `.sln` file path. Omit `-Solution` to show an interactive selection menu. With no menu selection, or with `-Default` (which skips the menu), it launches Visual Studio bare unless `devenv` is already running. Solutions already open (detected by matching window title) are skipped.
+- **Description:** Opens one or more Visual Studio solutions configured in `VisualStudioSolutions` in `Configuration.psd1`, where each entry maps a name to a `.sln` file path. Omit `-Solution` to show an interactive selection menu. With no menu selection, or with `-Default` (which skips the menu), it launches Visual Studio bare unless `devenv` is already running. Solutions already open (detected by matching window title) are skipped. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu, and a group stands for everything in it.
 - **Parameters:** -Default, -Solution
 - **Usage:** `Open-VisualStudio`, `Open-VisualStudio -Solution MySolution`, `Open-VisualStudio -Default`
 
@@ -765,7 +765,7 @@ Open-VisualStudio -Default
 
 ## [Open-VSCode](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Application/Functions/Open-VSCode.ps1)
 
-- **Description:** Opens one or more VS Code project folders defined in `VSCodeProjects` in `Configuration.psd1`. Each entry maps a name to a directory path. Omit `-Folder` to show an interactive selection menu. With no menu selection, or with `-Default` (which skips the menu), VS Code is launched without a folder unless `Code` is already running. Folders already open (detected by matching window title) are skipped.
+- **Description:** Opens one or more VS Code project folders defined in `VSCodeProjects` in `Configuration.psd1`. Each entry maps a name to a directory path. Omit `-Folder` to show an interactive selection menu. With no menu selection, or with `-Default` (which skips the menu), VS Code is launched without a folder unless `Code` is already running. Folders already open (detected by matching window title) are skipped. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu, and a group stands for everything in it.
 - **Parameters:** -Default, -Folder
 - **Usage:** `Open-VSCode`, `Open-VSCode MyProject`, `Open-VSCode MyProject, OtherProject`, `Open-VSCode -Folder MyProject`, `Open-VSCode -Default`
 

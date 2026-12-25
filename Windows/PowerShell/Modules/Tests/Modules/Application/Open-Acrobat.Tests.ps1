@@ -112,4 +112,12 @@ Describe "Open-Acrobat" {
 			$FilePath -eq 'C:\Docs\RecentFromRegistry.pdf'
 		}
 	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration.MenuGroups = @{ AcrobatPdfGroups = @(, @{ Work = @(, @{ ExampleCharacter = "ExampleCharacter" }) }) }
+
+		$null = Open-Acrobat -Pdf 'ExampleCharacter'
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
+	}
 }

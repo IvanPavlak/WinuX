@@ -13,7 +13,8 @@ function Expand-WorkspaceTemplates {
 		nothing about templates.
 
 		The raw templated definitions are kept under the runtime key WorkspaceTemplateEntries
-		(an ordered map of workspace name => definition), and the problems found under
+		(an ordered map of workspace name => definition; of two workspaces with the same name only
+		the first counts, as everywhere else), and the problems found under
 		WorkspaceTemplateErrors. Open-Workspace expands from WorkspaceTemplateEntries again when the
 		command line sets a template variable (w MyProject -Repository OtherGroup), and
 		Test-ConfigurationSchema reports WorkspaceTemplateErrors instead of expanding everything a
@@ -61,6 +62,7 @@ function Expand-WorkspaceTemplates {
 	$templates = $Configuration['WorkspaceTemplates']
 	$section = $Configuration['WorkspaceActions']
 	$sources = [ordered]@{}
+	$seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 	$expanded = [System.Collections.Generic.List[string]]::new()
 	$errors = [System.Collections.Generic.List[string]]::new()
 
@@ -69,9 +71,10 @@ function Expand-WorkspaceTemplates {
 		param([System.Collections.IDictionary]$Holder, $Key)
 		$definition = $Holder[$Key]
 		$workspaceName = [string]$Key
+		$isFirst = $seen.Add($workspaceName)
 		$resolution = Resolve-WorkspaceTemplate -Name $workspaceName -Definition $definition -Templates $templates
 		if ($resolution.IsTemplated) {
-			$sources[$workspaceName] = $definition
+			if ($isFirst) { $sources[$workspaceName] = $definition }
 			if ($resolution.Errors.Count -gt 0) {
 				foreach ($message in $resolution.Errors) { $errors.Add($message) }
 			}

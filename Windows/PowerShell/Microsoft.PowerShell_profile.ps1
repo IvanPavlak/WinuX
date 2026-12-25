@@ -46,8 +46,10 @@ if (-not (Test-Path $ModulesPath)) {
 # first Helper command typed afterwards autoloads the module as before, and the module's copies
 # simply replace these. Resolve-WorkspaceTemplate and Expand-WorkspaceTemplates ride along for the
 # same reason: Load-PathConfiguration expands the workspace templates (and the Schema stage reads
-# the result) before the first prompt. Restore-ShellPrompt rides along so the work queued for after
-# the prompt (below) can draw the prompt again without importing Helper from idle time: the
+# the result) before the first prompt. So do Expand-MenuGroups and the two functions it calls,
+# Split-MenuSection and Get-OrderedNames: the groups of a menu are flattened in the same place.
+# Restore-ShellPrompt rides along so the work queued for after the prompt (below) can draw the
+# prompt again without importing Helper from idle time: the
 # startup tasks' -RedrawPrompt and the deferred-failure report call it. Get-WinuXCachePath rides
 # along: it names the cache files.
 #
@@ -59,7 +61,7 @@ if (-not (Test-Path $ModulesPath)) {
 # stage's cost in its own stage, and a skipped stage loads nothing. The loader is read once, as a
 # script block: dot-sourcing its file again in every stage would cost a file load each time.
 $ImportFunctionFiles = (Get-Command -Name (Join-Path $ModulesPath "Helper\Import-FunctionFiles.ps1")).ScriptBlock
-. $ImportFunctionFiles -Bundle "ProfileCore" -From "Helper" -Function "Test-StartupStage", "Complete-StartupStage", "Get-ConfigSetting", "Test-ConfigValue", "Resolve-WorkspaceTemplate", "Expand-WorkspaceTemplates", "Restore-ShellPrompt", "Get-WinuXCachePath"
+. $ImportFunctionFiles -Bundle "ProfileCore" -From "Helper" -Function "Test-StartupStage", "Complete-StartupStage", "Get-ConfigSetting", "Test-ConfigValue", "Get-OrderedNames", "Split-MenuSection", "Expand-MenuGroups", "Resolve-WorkspaceTemplate", "Expand-WorkspaceTemplates", "Restore-ShellPrompt", "Get-WinuXCachePath"
 $null = Test-StartupStage -Name "Core" -Required
 
 try {

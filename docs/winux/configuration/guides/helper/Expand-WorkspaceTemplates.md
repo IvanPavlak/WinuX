@@ -1,6 +1,6 @@
 # Expand-WorkspaceTemplates
 
-Expands every templated `WorkspaceActions` entry of the loaded configuration once, right after `Configuration.local.psd1` is merged, so every reader of `WorkspaceActions` sees plain action lists.
+Expands every templated `WorkspaceActions` entry of the loaded configuration once, right after `Configuration.local.psd1` is merged, so every reader of `WorkspaceActions` sees plain action lists. Workspaces written inside [groups](../../configuration-reference.md#menu-groups) are already out of them by then ([`Expand-MenuGroups`](Expand-MenuGroups.md)).
 
 > [!NOTE]
 > Every value on this page belongs in `Configuration.local.psd1`, never in the base `Configuration.psd1`. The base file is upstream's, it ships empty-by-default, and it is deep-merged with your local file at load time by `Load-PathConfiguration`. See [Fork Model](../../../contributing/fork-model.md).
@@ -9,7 +9,7 @@ Expands every templated `WorkspaceActions` entry of the loaded configuration onc
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`WorkspaceActions`](../../configuration-reference.md#workspace-actions) | ordered list of single-key hashtables | 5 entries, `WinuX` templated | Every templated entry is replaced in place by its expanded action list; every plain entry gets its `{Workspace}` token substituted. |
+| [`WorkspaceActions`](../../configuration-reference.md#workspace-actions) | ordered list of single-key hashtables, optionally in [groups](../../configuration-reference.md#menu-groups) | 5 entries, `WinuX` templated | Every templated entry is replaced in place by its expanded action list; every plain entry gets its `{Workspace}` token substituted. |
 | [`WorkspaceTemplates`](../../configuration-reference.md#workspace-templates) | hashtable of template name to `@{ Variables; Actions }` | `@{ Project = ... }` | The templates the entries stamp out (through `Resolve-WorkspaceTemplate`). |
 
 The function also writes two runtime keys that are not configuration settings and never belong in a configuration file: `WorkspaceTemplateEntries` (the raw templated definitions, which `Open-Workspace` expands again when the command line sets a variable) and `WorkspaceTemplateErrors` (the problems found, which `Test-ConfigurationSchema` reports).

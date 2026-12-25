@@ -27,6 +27,11 @@ function Test-ConfigurationSchema {
 		hashtable holding only ShortDate, LongDate, ShortTime and LongTime, and
 		SystemLanguageSettings a hashtable of the booleans WelcomeScreen and NewUser.
 
+		It reports what Expand-MenuGroups found while taking the entries of a section out of their
+		groups: a name used twice in one section, group names included, and an entry that looks
+		like a group with a mistake in it. A configuration that was never loaded still has its
+		groups; it is flattened in a copy first, so every check below sees all entries.
+
 		It also validates workspace templates: WorkspaceTemplates must be a hashtable of templates
 		that each carry Actions, and every templated WorkspaceActions entry must expand cleanly
 		through Resolve-WorkspaceTemplate - an unknown template, a variable without a value, an
@@ -106,6 +111,16 @@ function Test-ConfigurationSchema {
 		if ($Strict) { throw $msg } else { Write-Warning $msg ; return }
 	}
 
+	# Load-PathConfiguration takes the entries of a section out of their groups and records that
+	# under MenuGroups. A configuration without the key was never loaded: a copy is flattened here,
+	# and the caller's own table stays as it is. Like at load, a failure is reported and stops nothing.
+	$groupFailure = $null
+	if (-not $Configuration.Contains('MenuGroups') -and (Get-Command Expand-MenuGroups -ErrorAction SilentlyContinue)) {
+		$Configuration = $Configuration.Clone()
+		try { Expand-MenuGroups -Configuration $Configuration }
+		catch { $groupFailure = "Menu groups could not be flattened: $($_.Exception.Message)" }
+	}
+
 	# Required top-level keys and nested paths: [description, key-path-array]
 	#
 	# Only FRAMEWORK keys belong here - the ones the engine cannot resolve paths or
@@ -174,6 +189,10 @@ function Test-ConfigurationSchema {
 		if ($badEntries.Count -gt 0) {
 			$failures.Add("$section has $($badEntries.Count) entr(y/ies) that are not single-key hashtables - each entry is @{ Name = <entry> }")
 		}
+	}
+
+	foreach ($message in @($Configuration['MenuGroupErrors']) + $groupFailure) {
+		if (-not [string]::IsNullOrWhiteSpace([string]$message)) { $failures.Add([string]$message) }
 	}
 
 	# Locale formats: an optional Formats hashtable per Locales entry, holding only the four

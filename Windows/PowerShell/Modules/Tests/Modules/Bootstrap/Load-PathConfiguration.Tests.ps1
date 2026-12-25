@@ -11,6 +11,7 @@ BeforeAll {
 	function Expand-Hashtable { param($Source, $DevPath, $UserPath, $MachineTypeName, $RepoRoot) $Source }
 	function Expand-ConfigPaths { param($Configuration, $MachineType, $RepoRoot) @{} }
 	function Expand-WorkspaceTemplates { param($Configuration, [switch]$Quiet) }
+	function Expand-MenuGroups { param($Configuration) }
 }
 
 Describe "Load-PathConfiguration" {
@@ -193,6 +194,29 @@ Describe "Load-PathConfiguration" {
 			$script:expandCalls.Count | Should -Be 2
 			$script:expandCalls[0].Quiet | Should -BeTrue
 			$script:expandCalls[1].Quiet | Should -BeFalse
+		}
+
+		It "flattens the menu groups after the local merge and before the templates expand" {
+			$script:steps = @()
+			Mock Expand-MenuGroups {
+				$script:steps += "groups $([object]::ReferenceEquals($Configuration, $global:Configuration)) $(@($Configuration.WorkspaceTemplates.Keys | Sort-Object) -join ',')"
+			}
+			Mock Expand-WorkspaceTemplates { $script:steps += 'templates' }
+
+			Load-PathConfiguration -RepoRoot $TemplateRepoRoot -Quiet | Out-Null
+
+			$script:steps | Should -Be @('groups True Local,Project,Server', 'templates')
+		}
+
+		It "still loads and expands the templates when flattening the groups throws, and warns unless quiet" {
+			Mock Expand-MenuGroups { throw 'flattening failed' }
+
+			Load-PathConfiguration -RepoRoot $TemplateRepoRoot | Should -BeTrue
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -like '*flattening failed*' }
+			$script:expandCalls.Count | Should -Be 1
+
+			Load-PathConfiguration -RepoRoot $TemplateRepoRoot -Quiet | Should -BeTrue
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -like '*flattening failed*' }
 		}
 
 		It "still loads when the expansion throws, and warns unless quiet" {

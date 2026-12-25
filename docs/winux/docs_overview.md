@@ -96,6 +96,7 @@ decisions behind them, and where the values go. Each module's `README.md` indexe
 | `WorkspaceActions` entry scopes (`Machine`, `LayoutMachine`, `Project`) and tables (`MachineParameters`, `LayoutMachineParameters`, `ProjectParameters`) | `Resolve-WorkspaceActions` (for `Open-Workspace`, `Measure-WorkspaceOpen`) |
 | `WorkspaceTemplates`, templated `WorkspaceActions` entries, `{Workspace}` | `Resolve-WorkspaceTemplate` (expanded at load by `Expand-WorkspaceTemplates`, again by `Open-Workspace` for command-line variables), `Test-ConfigurationSchema`, `Add-Workspace -Template` |
 | Layout file `ProjectOverrides` (checked against `ProjectActions`, `ZoneNameMappings`) | `Merge-LayoutProjectOverrides` (for `Set-WorkspaceWindowLayout -Project`, `Validate-Layout`, `Visualize-Layouts`) |
+| Groups inside a menu section (`WorkspaceActions`, `ProjectActions`, `AcrobatPdfGroups`, `WakeOnLanConfig`, `Locales`, `KeyboardLayoutSets`, `NerdFonts`, `VSCodeProjects`, `VisualStudioSolutions`, `ProjectTerminals`, `RunnableProjectMappings`, `DockerCleanupActions`) | `Expand-MenuGroups` (at load, through `Split-MenuSection`), the menu of each section (through `Resolve-Selection -OptionGroups`), `Test-ConfigurationSchema` |
 | `Themes`                                           | `Set-SystemTheme`                                  |
 | `SystemTheme.Steps`                                | `Set-SystemTheme`, `Resolve-SystemThemeSteps`      |
 | `WallpaperDarkSettings`, `WallpaperLightSettings`, `WallpaperStyles` | `Set-Wallpaper`, `Set-LockScreenWallpaper`       |
@@ -141,10 +142,11 @@ Every group of function files the profile dot-sources (and every module loader's
 ```
 1. Locate Configuration.psd1, resolve the repo from its real path (Get-RepositoryPath), add Modules/ to $env:PSModulePath
 2. Dot-source Helper\Functions\Get-FunctionFileBundle.ps1, then (bundle ProfileCore) Helper\Functions\{Test-StartupStage,
-   Complete-StartupStage, Get-ConfigSetting, Test-ConfigValue, Resolve-WorkspaceTemplate, Expand-WorkspaceTemplates,
-   Restore-ShellPrompt, Get-WinuXCachePath}.ps1
+   Complete-StartupStage, Get-ConfigSetting, Test-ConfigValue, Get-OrderedNames, Split-MenuSection, Expand-MenuGroups,
+   Resolve-WorkspaceTemplate, Expand-WorkspaceTemplates, Restore-ShellPrompt, Get-WinuXCachePath}.ps1
    (the only Helper functions used before the prompt - dot-sourced so the 80+-file Helper module is NOT autoloaded at startup;
-   the two workspace-template functions run inside Load-PathConfiguration's template expansion, Restore-ShellPrompt lets
+   the two workspace-template functions run inside Load-PathConfiguration's template expansion, Expand-MenuGroups and the
+   two functions it calls take the menu groups apart right before it, Restore-ShellPrompt lets
    the deferred work below draw the prompt again without importing Helper from idle time, and Get-WinuXCachePath names
    the cache files)
 3. Stage Core (Required - always runs, always timed)

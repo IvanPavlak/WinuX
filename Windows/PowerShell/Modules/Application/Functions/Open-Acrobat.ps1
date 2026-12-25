@@ -195,6 +195,7 @@ function Open-Acrobat {
 
 		$resolveParams = @{
 			OptionList               = $pdfOptions
+			OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.AcrobatPdfGroups' -Default @())
 			MenuTitle                = "[Available PDF Groups and Recent PDFs]"
 			PromptMessage            = "Select one or more PDF groups/recent PDFs to open"
 			AllowEmptyPromptResponse = $true

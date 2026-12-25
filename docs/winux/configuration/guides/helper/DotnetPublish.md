@@ -18,7 +18,7 @@ Publishes a .NET API into its deployment package - `Publish-Project -Part Api`. 
 | [`PublishProject.Defaults.ApiKeep`, `ApiPrune`, `ApiMarker`](../../configuration-reference.md#publish-project) | globs; file name | `@("appsettings.json", "appsettings.{Environment}.json")`, `@("appsettings*.json")`, `"web.config"` | What is pruned from and required in the published output. |
 | [`PublishProject.Steps`](../../configuration-reference.md#publish-project) | hashtable | `PruneAppSettings = $true; VerifyMarkers = $true; OpenFolder = "Ask"` | The optional steps. |
 | [`PathTemplates.Projects`](../../configuration-reference.md#path-templates--placeholder-system) | hashtable | `Self` and `ExampleProject` | The `Api` (else `Backend`) folder of a named project. |
-| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array | array of 3 | Fallback to find a project's paths node by `Name`. |
+| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 3 | Fallback to find a project's paths node by `Name`. |
 | [`Universal.Desktop`](../../configuration-reference.md#universal-paths) | path or `$null` | `$null` | The value of `{Desktop}`. |
 
 ## Decisions

@@ -9,7 +9,7 @@ Resolves a keyboard layout set into the Windows language list it stands for, wit
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`KeyboardLayoutSets`](../../configuration-reference.md#keyboard-layouts) | ordered list of sets (one single-key hashtable each, set name to array of layout names) | `@()` (empty) | The set named by `-LayoutSet`. Its layouts, in order, decide the languages of the list, their order and the default keyboard. |
+| [`KeyboardLayoutSets`](../../configuration-reference.md#keyboard-layouts) | ordered list of sets (one single-key hashtable each, set name to array of layout names), optionally in [groups](../../configuration-reference.md#menu-groups) | `@()` (empty) | The set named by `-LayoutSet`. Its layouts, in order, decide the languages of the list, their order and the default keyboard. |
 | [`KeyboardLayouts`](../../configuration-reference.md#keyboard-layouts) | hashtable of friendly name to 8-digit keyboard layout id (KLID) | `@{}` (empty) | The id of each layout of the set. The language is the id's low word, its last four digits. |
 
 ## Decisions

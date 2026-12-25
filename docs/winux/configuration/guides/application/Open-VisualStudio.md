@@ -10,7 +10,7 @@ Opens one or more Visual Studio solutions configured in `VisualStudioSolutions` 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`Universal.VisualStudio2026Exe`](../../configuration-reference.md#application-executables) | string (path) | `""` (empty) | The `devenv.exe` to launch. Required: empty or missing, the function reports an error and opens nothing. |
-| [`VisualStudioSolutions`](../../configuration-reference.md#visual-studio-solutions) | array of `@{ Name; Solution }` | array of 1 (`ExampleProject`) | The solutions `Open-VisualStudio` offers, and what `Close-Project` closes. `Solution` is not a literal path but a dot-notation reference into the expanded `PathTemplates` (`$global:MachineSpecificPaths`), e.g. `"Projects.ExampleProject.Solution"`. |
+| [`VisualStudioSolutions`](../../configuration-reference.md#visual-studio-solutions) | array of `@{ Name; Solution }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 1 (`ExampleProject`) | The solutions `Open-VisualStudio` offers, and what `Close-Project` closes. `Solution` is not a literal path but a dot-notation reference into the expanded `PathTemplates` (`$global:MachineSpecificPaths`), e.g. `"Projects.ExampleProject.Solution"`. |
 | [`PathTemplates.Projects`](../../configuration-reference.md#path-templates--placeholder-system) | hashtable of project to path fields | `Self`, `ExampleProject` | Where each `Solution` reference resolves to - normally the project's `Solution` field, a `.sln` path. Placeholders such as `{Dev}` belong here. |
 
 ## Decisions

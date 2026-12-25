@@ -9,7 +9,7 @@ Opens Adobe Acrobat with one or more PDF groups defined in `AcrobatPdfGroups` in
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`AcrobatPdfGroups`](../../configuration-reference.md#acrobat-configuration) | ordered list of groups (one single-key hashtable each) | list of 1 (`ExampleManuals`) | Every PDF group `Open-Acrobat` offers: the group name is the key, its PDF references are the value. The menu follows the order you write them in. Each reference is not a file path but a dot-notation path into the expanded `PathTemplates` (`$global:MachineSpecificPaths`), e.g. `"Manuals.ExampleManual"`. |
+| [`AcrobatPdfGroups`](../../configuration-reference.md#acrobat-configuration) | ordered list of groups (one single-key hashtable each), optionally in [groups](../../configuration-reference.md#menu-groups) | list of 1 (`ExampleManuals`) | Every PDF group `Open-Acrobat` offers: the group name is the key, its PDF references are the value. The menu follows the order you write them in. Each reference is not a file path but a dot-notation path into the expanded `PathTemplates` (`$global:MachineSpecificPaths`), e.g. `"Manuals.ExampleManual"`. |
 | [`PathTemplates`](../../configuration-reference.md#path-templates--placeholder-system) | hashtable of path templates | the shipped templates; none for the example (`Manuals` is only a commented example) | Where each reference resolves to - the PDF file itself. Placeholders such as `{User}` and `{Dev}` belong here. |
 
 ## Decisions

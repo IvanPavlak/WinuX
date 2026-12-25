@@ -162,5 +162,26 @@ Describe "Import-FunctionFiles" {
 			@([regex]::Matches($profileText, '(?m)^\s*\. \$ImportFunctionFiles -Bundle "[^"]+" -From "[^"]+" -Function ')).Count | Should -BeGreaterThan 5
 			$profileText | Should -Not -Match 'foreach \(\$\w+ in [^\r\n]*\) \{\s*\. ' -Because "no stage dot-sources its function files in a loop of its own"
 		}
+
+		It "brings every Helper function that loading and checking the configuration calls" {
+			# One that is missing is found by autoload instead, which imports the whole Helper module
+			# before the first prompt
+			$paths = Get-RepositoryPath
+			$profileText = Get-Content -LiteralPath (Join-Path $paths.PowerShell "Microsoft.PowerShell_profile.ps1") -Raw
+			$list = [regex]::Match($profileText, '(?m)^\. \$ImportFunctionFiles -Bundle "ProfileCore" -From "Helper" -Function (.+)$').Groups[1].Value
+			$bundled = @([regex]::Matches($list, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+			$bundled.Count | Should -BeGreaterThan 5
+			$exports = @((Import-PowerShellDataFile (Join-Path $paths.Modules "Helper\Helper.psd1")).FunctionsToExport)
+
+			$files = @($bundled | ForEach-Object { "Helper\Functions\$_.ps1" }) + "Bootstrap\Functions\Load-PathConfiguration.ps1" + "Configuration\Functions\Test-ConfigurationSchema.ps1"
+			$missing = @(foreach ($file in $files) {
+					$ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $paths.Modules $file), [ref]$null, [ref]$null)
+					$calls = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() } | Where-Object { $_ } | Sort-Object -Unique)
+					# Get-RepositoryPath is dot-sourced on its own, before the bundle
+					$calls | Where-Object { $exports -contains $_ -and $bundled -notcontains $_ -and $_ -ne 'Get-RepositoryPath' } | ForEach-Object { "$file calls $_" }
+				})
+
+			$missing | Should -BeNullOrEmpty
+		}
 	}
 }

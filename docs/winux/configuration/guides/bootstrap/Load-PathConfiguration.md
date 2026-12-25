@@ -147,9 +147,11 @@ $global:Configuration.Keys.Count
 $global:MachineSpecificPaths.Projects.Self.Root
 $global:Configuration.WorkspaceTemplateEntries.Keys
 $global:Configuration.WorkspaceTemplateErrors
+$global:Configuration.MenuGroups.WorkspaceActions
+$global:Configuration.MenuGroupErrors
 ```
 
-The last two lines show which workspaces were expanded from a template at load and any template problem found (both are runtime keys written by `Expand-WorkspaceTemplates`, not settings).
+The last four lines show which workspaces were expanded from a template at load and any template problem found, then the workspace groups the menu shows and any problem with them. All four are runtime keys written by `Expand-WorkspaceTemplates` and `Expand-MenuGroups`, not settings.
 
 If a value reads back as empty, the two usual causes are a parse error in `Configuration.local.psd1` (run `Test-ConfigurationSchema`) and a key placed at the wrong nesting level.
 
@@ -200,6 +202,7 @@ A `Configuration.local.psd1` that configures everything on this page. Values are
 - [`Set-EnvironmentVariables`](../system/Set-EnvironmentVariables.md) - reads the same configuration
 - [`Set-SpecialFolders`](../system/Set-SpecialFolders.md) - reads the same configuration
 - [`Bootstrap`](Bootstrap.md) - reads the same configuration
-- [`Expand-WorkspaceTemplates`](../helper/Expand-WorkspaceTemplates.md) - expands the templated workspaces right after the merge
+- [`Expand-MenuGroups`](../helper/Expand-MenuGroups.md) - takes the workspaces out of their menu groups right after the merge
+- [`Expand-WorkspaceTemplates`](../helper/Expand-WorkspaceTemplates.md) - expands the templated workspaces after that
 - [WinuXConfigurator](../../winux-configurator.md) - have an AI assistant walk these decisions with you
 - [Configuration reference](../../configuration-reference.md) - every key, section by section

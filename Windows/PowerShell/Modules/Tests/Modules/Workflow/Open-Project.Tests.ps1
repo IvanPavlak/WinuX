@@ -62,4 +62,12 @@ Describe "Open-Project" {
 
 		Should -Invoke Open-ProjectTerminals -Times 1 -ParameterFilter { $null -eq $InSameShell }
 	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration.MenuGroups = @{ ProjectActions = @(, @{ Work = @(, @{ Demo = "Demo" }) }) }
+
+		$null = Open-Project -Project "Demo"
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
+	}
 }

@@ -55,4 +55,12 @@ Describe "Open-VisualStudio" {
 			$FilePath -eq 'C:\Program Files\VS\devenv.exe' -and $ArgumentList -eq 'C:\Repos\WinuX\WinuX.sln'
 		}
 	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration.MenuGroups = @{ VisualStudioSolutions = @(, @{ Work = @(, @{ WinuX = "WinuX" }) }) }
+
+		$null = Open-VisualStudio -Solution WinuX
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
+	}
 }

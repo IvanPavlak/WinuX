@@ -233,4 +233,14 @@ Describe "Run-Project" {
 		Should -Invoke DockerWizard -Times 0
 		Should -Invoke Open-Terminal -Times 1
 	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration | Add-Member -NotePropertyName MenuGroups -NotePropertyValue @{ RunnableProjectMappings = @(, @{ Work = @(, @{ Demo = "Demo" }) }) }
+
+		Mock Resolve-Selection { }
+
+		$null = Run-Project
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
+	}
 }

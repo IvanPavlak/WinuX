@@ -55,9 +55,9 @@ function Save-WorkspaceState {
 		see that function's help.
 
 	.PARAMETER Append
-		Add to the tracker instead of replacing it, without implying -Alongside. Used for the second
-		and later workspaces of a single plain "Open-Workspace a, b" run, which would otherwise each
-		replace the previous one's entry.
+		Add to the tracker instead of replacing it, without implying -Alongside. For a caller that
+		records several workspaces of one plain open, which would otherwise each replace the
+		previous one's entry. Open-Workspace opens one workspace per shell and does not need it.
 
 	.PARAMETER PreserveEntry
 		Tracker entries to carry forward through a plain (replacing) save - the live alongside
@@ -173,9 +173,9 @@ function Save-WorkspaceState {
 
 			# A plain open reset the desktops, so nothing that was tracked before it is still on
 			# screen - start clean. -Alongside added to what was already there, so keep it all.
-			# -Append covers the remaining case: the second and later workspaces of a single plain
-			# "Open-Workspace a, b" run, which must add to the session the first one defined instead
-			# of replacing its entry and leaving it untracked.
+			# -Append covers the remaining case: a further workspace of the same plain open, which must
+			# add to the session the first one defined instead of replacing its entry and leaving it
+			# untracked.
 			#
 			# -PreserveEntry seeds the clean plain path with the alongside entries a protecting
 			# open resolved as still live, so they stay closable after the replace. Only the

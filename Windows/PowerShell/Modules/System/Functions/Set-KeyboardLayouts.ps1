@@ -71,6 +71,7 @@ function Set-KeyboardLayouts {
 	else {
 		$resolveParams = @{
 			OptionList               = $layoutSetOptions
+			OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.KeyboardLayoutSets' -Default @())
 			MenuTitle                = "[Available Keyboard Layout Sets]"
 			PromptMessage            = "Select a layout set (or press Enter for default [$defaultSetName])"
 			AllowEmptyPromptResponse = $true

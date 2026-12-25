@@ -8,10 +8,10 @@ BeforeAll {
 
 	# Presses keys on a menu of five options. A key is a ConsoleKey name; "'text" types text.
 	function Invoke-MenuKeys {
-		param([string[]]$Keys, [switch]$Multiple, [int]$Default = -1, [int]$Count = 5, [int[]]$Depth, [int[]]$Open)
+		param([string[]]$Keys, [switch]$Multiple, [int]$Default = -1, [int]$Count = 5, [int[]]$Depth, [int[]]$Open, [switch]$EnterOpensGroup)
 
 		$state = [PSCustomObject]@{
-			Count = $Count; Multiple = [bool]$Multiple; Default = $Default; Highlight = $Default; Ticked = @(); Text = ''; Done = $false; Depth = $Depth; Open = $Open; StartOpen = $Open
+			Count = $Count; Multiple = [bool]$Multiple; Default = $Default; Highlight = $Default; Ticked = @(); Text = ''; Done = $false; Depth = $Depth; Open = $Open; StartOpen = $Open; EnterOpensGroup = [bool]$EnterOpensGroup
 		}
 		foreach ($key in $Keys) {
 			$presses = if ($key.StartsWith("'")) {
@@ -107,6 +107,30 @@ Describe "Step-MenuState" {
 			$state = Invoke-MenuKeys -Multiple -Keys 'DownArrow', 'DownArrow', 'Spacebar', 'LeftArrow', 'LeftArrow' -Count 7 -Depth 0, 1, 2, 1, 0, 1, 0 -Open 0
 			@($state.Open).Count | Should -Be 0
 			@($state.Ticked) | Should -Be @(1)
+		}
+
+		It "<Name> where Enter opens a group" -ForEach @(
+			@{ Name = 'opens a group with Enter'; Keys = @('DownArrow', 'Enter'); Done = $false; Now = @(0); Ticked = @() }
+			@{ Name = 'closes it again with Enter'; Keys = @('DownArrow', 'Enter', 'Enter'); Done = $false; Now = @(); Ticked = @() }
+			@{ Name = 'opens a group inside a group with Enter'; Keys = @('DownArrow', 'Enter', 'DownArrow', 'Enter'); Done = $false; Now = @(0, 1); Ticked = @() }
+			@{ Name = 'takes an option with Enter'; Keys = @('End', 'Enter'); Done = $true; Now = @(); Ticked = @() }
+			@{ Name = 'ticks a group'; Keys = @('DownArrow', 'Spacebar'); Done = $false; Now = @(); Ticked = @(0) }
+			@{ Name = 'takes the ticked group with Enter on it'; Keys = @('DownArrow', 'Spacebar', 'Enter'); Done = $true; Now = @(); Ticked = @(0) }
+			@{ Name = 'opens the group again once it is not ticked'; Keys = @('DownArrow', 'Spacebar', 'Spacebar', 'Enter'); Done = $false; Now = @(0); Ticked = @() }
+			@{ Name = 'ticks an option'; Keys = @('End', 'Spacebar'); Done = $false; Now = @(); Ticked = @(6) }
+			@{ Name = 'takes the ticked options with Enter on a group'; Keys = @('End', 'Spacebar', 'Home', 'Enter'); Done = $true; Now = @(); Ticked = @(6) }
+			@{ Name = 'takes typed text with Enter'; Keys = @('DownArrow', "'C", 'Enter'); Done = $true; Now = @(); Ticked = @() }
+			@{ Name = 'is done on Enter without a highlight'; Keys = @('Enter'); Done = $true; Now = @(); Ticked = @() }
+		) {
+			$state = Invoke-MenuKeys -Multiple -EnterOpensGroup -Keys $Keys -Count 7 -Depth 0, 1, 2, 1, 0, 1, 0 -Open @()
+			$state.Done | Should -Be $Done
+			@($state.Open) | Should -Be $Now
+			@($state.Ticked) | Should -Be $Ticked
+		}
+
+		It "takes and ticks a group where Enter does not open it" {
+			(Invoke-MenuKeys -Keys 'DownArrow', 'Enter' -Count 7 -Depth 0, 1, 2, 1, 0, 1, 0 -Open @()).Done | Should -BeTrue
+			(Invoke-MenuKeys -Multiple -Keys 'DownArrow', 'Spacebar' -Count 7 -Depth 0, 1, 2, 1, 0, 1, 0 -Open @()).Ticked | Should -Be @(0)
 		}
 
 		It "keeps typed text while the groups open" {

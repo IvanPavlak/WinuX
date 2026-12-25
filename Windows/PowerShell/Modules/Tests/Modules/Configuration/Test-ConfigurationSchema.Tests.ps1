@@ -6,6 +6,9 @@ BeforeAll {
 	. "$ConfigFunctionsPath\Test-ConfigurationSchema.ps1"
 	. (Join-Path (Get-RepositoryPath).Modules "Helper\Functions\Test-ConfigValue.ps1")
 	. (Join-Path (Get-RepositoryPath).Modules "Helper\Functions\Resolve-WorkspaceTemplate.ps1")
+	. (Join-Path (Get-RepositoryPath).Modules "Helper\Functions\Get-OrderedNames.ps1")
+	. (Join-Path (Get-RepositoryPath).Modules "Helper\Functions\Split-MenuSection.ps1")
+	. (Join-Path (Get-RepositoryPath).Modules "Helper\Functions\Expand-MenuGroups.ps1")
 }
 
 Describe "Test-ConfigurationSchema" {
@@ -174,6 +177,45 @@ Describe "Test-ConfigurationSchema" {
 			Test-ConfigurationSchema -Configuration $script:TemplateConfig
 
 			Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -match 'WorkspaceActions\.Broken' }
+		}
+
+		It "checks the templated entries inside groups, and leaves the configuration it was given alone" {
+			$section = @(@{ Work = @(, @{ MyProject = @{ Template = 'Project' } }) }, @{ Other = @(, @{ Broken = @{ Template = 'Missing' } }) })
+			$script:TemplateConfig.WorkspaceActions = $section
+
+			Test-ConfigurationSchema -Configuration $script:TemplateConfig
+
+			Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -match '1 issue' -and $Message -match 'WorkspaceActions\.Broken' }
+			[object]::ReferenceEquals($script:TemplateConfig.WorkspaceActions, $section) | Should -BeTrue
+			$script:TemplateConfig.ContainsKey('MenuGroups') | Should -BeFalse
+		}
+
+		It "reports a name used twice, in a configuration that was never loaded" {
+			$script:TemplateConfig.WorkspaceActions += @{ Work = @(, @{ Default = @(@{ Action = 'Open-Browser' }) }) }
+
+			Test-ConfigurationSchema -Configuration $script:TemplateConfig
+
+			Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -match '1 issue' -and $Message -match 'the name \[Default\] 2 times' }
+		}
+
+		It "reports that flattening failed, and goes on with the other checks" {
+			$script:TemplateConfig.WorkspaceTemplates = @('Project')
+			Mock Expand-MenuGroups { throw 'flattening failed' }
+
+			{ Test-ConfigurationSchema -Configuration $script:TemplateConfig } | Should -Not -Throw
+
+			Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -match '2 issue' -and $Message -match 'could not be flattened: flattening failed' -and $Message -match 'WorkspaceTemplates' }
+		}
+
+		It "reports the problems recorded at load, without looking for groups again" {
+			$script:TemplateConfig.MenuGroups = @{}
+			$script:TemplateConfig.MenuGroupErrors = @('WorkspaceActions has the name [Work] 2 times', '')
+			Mock Expand-MenuGroups { }
+
+			Test-ConfigurationSchema -Configuration $script:TemplateConfig
+
+			Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -match '1 issue' -and $Message -match 'the name \[Work\] 2 times' }
+			Should -Invoke Expand-MenuGroups -Times 0
 		}
 
 		It "does not re-resolve entries already expanded at load" {

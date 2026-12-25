@@ -70,8 +70,8 @@ function Get-WorkspaceOpenDelta {
 
 		Never use adoption for an -Alongside open, which adds to a screen other workspaces are
 		already using: there it must claim only what it actually created, or it steals their
-		windows. For the same reason only the FIRST workspace of a multi-workspace plain run should
-		adopt; the rest are additions to the session it just defined.
+		windows. For the same reason only the first of several workspaces recorded for one plain
+		open should adopt; the rest are additions to the session it just defined.
 
 	.PARAMETER ProtectedWindowHandles
 		Live window handles belonging to alongside workspaces this plain open preserves (from

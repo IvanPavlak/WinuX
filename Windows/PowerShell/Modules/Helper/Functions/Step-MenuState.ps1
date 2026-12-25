@@ -18,15 +18,16 @@ function Step-MenuState {
 			- Backspace takes back a character. Without text left, and after Escape, the menu is
 			  back at its start: the highlight on the default option, if there is one. Escape
 			  also opens and closes the groups as they were at the start.
-			- Enter finishes.
+			- Enter finishes. In a menu where Enter opens groups, Enter on a highlighted group
+			  opens or closes it instead, unless something is ticked.
 
 		At most one of text and highlight is ever set, so what Enter returns is what is shown.
 
 	.PARAMETER State
 		The current state: Count (number of options), Multiple (several may be ticked), Default
 		and Highlight (0-based, -1 for none), Ticked (0-based positions), Text and Done; for a menu with
-		groups also Depth (the indent of every option) and Open and StartOpen (positions of
-		the groups open now and at the start).
+		groups also Depth (the indent of every option), Open and StartOpen (positions of
+		the groups open now and at the start) and EnterOpensGroup (Enter does not pick a group).
 		It is not modified.
 
 	.PARAMETER Key
@@ -62,6 +63,7 @@ function Step-MenuState {
 	$last = $rows.Count - 1
 	$current = [Array]::IndexOf($rows, $State.Highlight)
 	$target = $null
+	$groups = @(for ($i = 0; $i -lt $depth.Count - 1; $i++) { if ($depth[$i + 1] -gt $depth[$i]) { $i } })
 
 	switch ($Key.Key) {
 		'UpArrow' { $target = if ($current -le 0) { $last } else { $current - 1 } }
@@ -82,7 +84,6 @@ function Step-MenuState {
 
 	if ($null -ne $State.Open -and $Key.Key -in 'RightArrow', 'LeftArrow', 'Tab') {
 		$position = $State.Highlight
-		$groups = @(for ($i = 0; $i -lt $depth.Count - 1; $i++) { if ($depth[$i + 1] -gt $depth[$i]) { $i } })
 
 		if ($Key.Key -eq 'Tab') {
 			$isAnyClosed = @($groups | Where-Object { $State.Open -notcontains $_ }).Count -gt 0
@@ -105,6 +106,15 @@ function Step-MenuState {
 
 	# Pasted text can arrive with only the character set, so Enter is known by either.
 	if ($Key.Key -eq 'Enter' -or $Key.KeyChar -eq "`r" -or $Key.KeyChar -eq "`n") {
+		if ($State.EnterOpensGroup -and $groups -contains $State.Highlight -and $State.Ticked.Count -eq 0) {
+			$next.Open = @(if ($State.Open -contains $State.Highlight) {
+					$State.Open | Where-Object { $_ -ne $State.Highlight }
+				}
+				else {
+					@($State.Open) + $State.Highlight | Sort-Object -Unique
+				})
+			return $next
+		}
 		$next.Done = $true
 		return $next
 	}

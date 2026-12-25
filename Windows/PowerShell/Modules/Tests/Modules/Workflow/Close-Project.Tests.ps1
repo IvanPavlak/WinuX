@@ -13,7 +13,7 @@ BeforeAll {
 	. "$WorkflowFunctionsPath\Get-SwaggerCloseTitlePatterns.ps1"
 	. "$WorkflowFunctionsPath\Close-Project.ps1"
 
-	function Resolve-Selection { param($InputObject) $InputObject }
+	function Resolve-Selection { param($InputObject, $OptionGroups) $InputObject }
 	function Close-ProjectTerminals { param($ProjectName) 0 }
 	function Close-BrowserTabsByPattern { param($ProcessName, $TitlePatterns) 0 }
 	function Focus-TerminalTab { param($TargetTitle, [IntPtr]$WindowHandle) }
@@ -196,5 +196,16 @@ Describe "Close-Project" {
 
 			Should -Invoke Reset-KeyboardModifiers -Times 1 -Exactly
 		}
+	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration.MenuGroups = @{ ProjectActions = @(, @{ Work = @(, @{ ExampleProject = "ExampleProject" }) }) }
+
+		Mock Resolve-Selection { "ExampleProject" }
+		Mock Get-WindowHandle { @() }
+
+		$null = Close-Project -Project "ExampleProject"
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
 	}
 }

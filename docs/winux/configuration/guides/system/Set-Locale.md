@@ -10,7 +10,7 @@ Sets the user culture, home location and optional date and time formats (the sys
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`DefaultLocale`](../../configuration-reference.md#locale--language) | string | empty string | The `Locales` name that pressing Enter selects in the menu `Set-Locale` shows when called with no argument, and the one `Bootstrap` passes as `-Locale`. Ships empty, so Enter selects nothing usable - pick from the menu or pass `-Locale`. |
-| [`Locales`](../../configuration-reference.md#locale--language) | ordered list of locales (one single-key hashtable each, name to `@{ Code; GeoId; Formats }`) | `@()` (empty) | The locales `Set-Locale` can apply: `Code` is the culture name passed to `Set-Culture`, `GeoId` the home location passed to `Set-WinHomeLocation`. Empty makes `Set-Locale` warn and no-op. |
+| [`Locales`](../../configuration-reference.md#locale--language) | ordered list of locales (one single-key hashtable each, name to `@{ Code; GeoId; Formats }`), optionally in [groups](../../configuration-reference.md#menu-groups) | `@()` (empty) | The locales `Set-Locale` can apply: `Code` is the culture name passed to `Set-Culture`, `GeoId` the home location passed to `Set-WinHomeLocation`. Empty makes `Set-Locale` warn and no-op. |
 | [`Locales.<Name>.Formats`](../../configuration-reference.md#locale--language) | optional hashtable of `ShortDate`, `LongDate`, `ShortTime`, `LongTime` patterns | absent | Date and time patterns written over the culture's own, to `sShortDate`, `sLongDate`, `sShortTime` and `sTimeFormat` under `HKCU:\Control Panel\International`. A key left out keeps the culture's pattern. |
 
 ## Decisions

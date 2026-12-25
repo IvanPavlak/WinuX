@@ -48,7 +48,7 @@ Close-BrowserWindows -WindowsToClose $windows
 
 ## [Configure-NerdFont](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Configure-NerdFont.ps1)
 
-- **Description:** Installs and configures a Nerd Font. Reads the available fonts from `NerdFonts` in `Configuration.psd1`; when given a font name it installs that font, and when called without arguments it shows an interactive menu (Enter selects the `DefaultNerdFont`). Requires administrator privileges.
+- **Description:** Installs and configures a Nerd Font. Reads the available fonts from `NerdFonts` in `Configuration.psd1`; when given a font name it installs that font, and when called without arguments it shows an interactive menu (Enter selects the `DefaultNerdFont`). Requires administrator privileges. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu.
 - **Parameters:** -FontName
 - **Usage:** `Configure-NerdFont`, `Configure-NerdFont -FontName "JetBrainsMono"`
 
@@ -1305,7 +1305,7 @@ $after = Wait-ConsoleReflow -Before $before -TimeoutMilliseconds 10
 
 ## [Send-WakeOnLan](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Send-WakeOnLan.ps1)
 
-- **Description:** Sends Wake-on-LAN magic packets to one or more machines configured in `WakeOnLanConfig` in `Configuration.psd1`. Called with machine names it wakes those machines; called bare it shows an interactive selection menu. When a machine has an `Address` (IP or hostname) configured, it uses `Test-MachineOnline` to make waking reliable instead of fire-and-forget: it pings first and skips the machine if already online, then polls after sending until the machine responds or `-TimeoutSeconds` elapses, so the result reflects whether it actually woke. Machines without an `Address` fall back to fire-and-forget behaviour.
+- **Description:** Sends Wake-on-LAN magic packets to one or more machines configured in `WakeOnLanConfig` in `Configuration.psd1`. Called with machine names it wakes those machines; called bare it shows an interactive selection menu. When a machine has an `Address` (IP or hostname) configured, it uses `Test-MachineOnline` to make waking reliable instead of fire-and-forget: it pings first and skips the machine if already online, then polls after sending until the machine responds or `-TimeoutSeconds` elapses, so the result reflects whether it actually woke. Machines without an `Address` fall back to fire-and-forget behaviour. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu, and a group stands for everything in it.
 - **Parameters:** -Machine, -TimeoutSeconds, -NoWait
 - **Usage:** `Send-WakeOnLan`, `Send-WakeOnLan -Machine "MyMachine"`, `Send-WakeOnLan -Machine "MyMachine" -NoWait`
 
@@ -1451,7 +1451,7 @@ Set-ExplorerOptions
 
 ## [Set-KeyboardLayouts](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-KeyboardLayouts.ps1)
 
-- **Description:** Configures keyboard layouts from predefined layout sets read from `KeyboardLayoutSets` in `Configuration.psd1` (e.g. "Gaming", "Development"). Each set is a named, ordered list of layout names, each mapped to its keyboard layout id through `KeyboardLayouts`. Passing a set name applies it; calling it without arguments shows an interactive menu of available sets (Enter selects the configured default). Owns the user language list and the default keyboard. Idempotent: no drift from the set and no `-Override` means "already configured" and nothing is written.
+- **Description:** Configures keyboard layouts from predefined layout sets read from `KeyboardLayoutSets` in `Configuration.psd1` (e.g. "Gaming", "Development"). Each set is a named, ordered list of layout names, each mapped to its keyboard layout id through `KeyboardLayouts`. Passing a set name applies it; calling it without arguments shows an interactive menu of available sets (Enter selects the configured default). Owns the user language list and the default keyboard. Idempotent: no drift from the set and no `-Override` means "already configured" and nothing is written. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu.
 - **Parameters:** -LayoutSet, -Override
 - **Usage:** `Set-KeyboardLayouts`, `Set-KeyboardLayouts -LayoutSet "Gaming"`, `Set-KeyboardLayouts -LayoutSet "Development" -Override`
 
@@ -1475,7 +1475,7 @@ Set-KeyboardLayouts -LayoutSet "Development" -Override
 
 ## [Set-Locale](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/System/Functions/Set-Locale.ps1)
 
-- **Description:** Sets the user culture, home location and optional date and time formats from a configured locale (the system locale itself is not changed). Reads available locales from `Locales` in `Configuration.psd1` (an ordered list of `@{ <Name> = @{ Code; GeoId; Formats } }` entries). When given a locale name it sets that locale; called without arguments it shows an interactive menu of available locales. Needs no administrator privileges.
+- **Description:** Sets the user culture, home location and optional date and time formats from a configured locale (the system locale itself is not changed). Reads available locales from `Locales` in `Configuration.psd1` (an ordered list of `@{ <Name> = @{ Code; GeoId; Formats } }` entries). When given a locale name it sets that locale; called without arguments it shows an interactive menu of available locales. Needs no administrator privileges. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu.
 - **Parameters:** -Locale
 - **Usage:** `Set-Locale`, `Set-Locale -Locale "English (US)"`, `Set-Locale -Locale "German"`
 

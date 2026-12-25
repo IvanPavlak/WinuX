@@ -103,7 +103,7 @@ Hostname → Machine Type:
 | Config Section                    | Consumer                           | Purpose                                    |
 | --------------------------------- | ---------------------------------- | ------------------------------------------ |
 | `BrowserGroups`                   | `Open-Browser`, `Invoke-Browser`   | Hierarchical URL groups with nesting       |
-| `WorkspaceActions`                | `Open-Workspace`                   | Workspace definitions and action sequences (ordered - this is the menu) |
+| `WorkspaceActions`                | `Open-Workspace`                   | Workspace definitions and action sequences (ordered - this is the menu; optional groups) |
 | `ProjectActions`                  | `Open-Project`                     | Project definitions and launch sequences (ordered - this is the menu) |
 | `SymbolicLinks`                   | `SymbolicLinkMaker`                | Source→target symlink mappings (recursive) |
 | `WindowLayouts`                   | `Set-WorkspaceWindowLayout`        | Per-workspace window positioning rules     |
