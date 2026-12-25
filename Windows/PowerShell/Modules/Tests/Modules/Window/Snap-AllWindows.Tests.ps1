@@ -255,24 +255,68 @@ Describe "Snap-AllWindows" {
 			$script:LastSnapAllWindowsResult.SnappedCount | Should -Be 0
 		}
 
-		It "gives the third exhausted window in one pass no reset" {
+		It "stops the pass on a window that fails after the reset and leaves the windows after it alone" {
 			Add-TestTrackedWindow -Desktop 1
 			Add-TestTrackedWindow -Desktop 1
-			Add-TestTrackedWindow -Desktop 1
+			Add-TestTrackedWindow -Desktop 2
 			Mock Invoke-MultiZoneWindowSnap { [PSCustomObject]@{ Verified = $false; Method = 'None'; Attempts = 3; X = $null; Y = $null; Width = $null; Height = $null; Error = $null } }
 
 			Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
 
-			# Two windows get a reset and a second round (2 + 2 helper calls); the third exhausts
-			# once and records straight away (1 call), which also trips the circuit breaker.
-			$script:zoneResets | Should -Be 2
-			Should -Invoke Invoke-MultiZoneWindowSnap -Times 5 -Exactly
-			$failures = @($script:LastSnapAllWindowsResult.FailedWindows)
-			$failures.Count | Should -Be 3
-			$failures[2].Error | Should -BeLike '*after 3 attempts*'
-			$failures[2].Error | Should -Not -BeLike '*zone grid reset*'
+			# Two rounds for the first window, no input for the second one or for desktop 2.
+			$script:zoneResets | Should -Be 1
+			Should -Invoke Invoke-MultiZoneWindowSnap -Times 2 -Exactly
+			Should -Invoke Switch-VirtualDesktop -Times 0 -Exactly -ParameterFilter { $Index -eq 1 }
+			@($script:LastSnapAllWindowsResult.FailedWindows).Count | Should -Be 1
+			# Keyboard and mouse are released before the reset and again when the pass ends.
+			Should -Invoke Reset-KeyboardModifiers -Times 2 -Exactly -ParameterFilter { $IncludeMouseButton }
 		}
 
+		It "gives a later window no second reset and stops on it" {
+			Add-TestTrackedWindow -Desktop 1
+			Add-TestTrackedWindow -Desktop 1
+			Add-TestTrackedWindow -Desktop 1
+			$script:multiCalls = 0
+			# The first window recovers in its second round; the second one exhausts its attempts.
+			Mock Invoke-MultiZoneWindowSnap {
+				$script:multiCalls++
+				[PSCustomObject]@{ Verified = ($script:multiCalls -eq 2); Method = 'None'; Attempts = 3; X = $null; Y = $null; Width = $null; Height = $null; Error = $null }
+			}
+
+			Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
+
+			$script:zoneResets | Should -Be 1
+			Should -Invoke Invoke-MultiZoneWindowSnap -Times 3 -Exactly
+			$script:LastSnapAllWindowsResult.SnappedCount | Should -Be 1
+			$failures = @($script:LastSnapAllWindowsResult.FailedWindows)
+			$failures.Count | Should -Be 1
+			$failures[0].Error | Should -BeLike '*after 3 attempts*'
+			$failures[0].Error | Should -Not -BeLike '*zone grid reset*'
+		}
+
+		It "stops without a second round when the caller has no reset left to give" {
+			Add-TestTrackedWindow -Desktop 1
+			Add-TestTrackedWindow -Desktop 1
+			Mock Invoke-MultiZoneWindowSnap { [PSCustomObject]@{ Verified = $false; Method = 'None'; Attempts = 3; X = $null; Y = $null; Width = $null; Height = $null; Error = $null } }
+
+			Snap-AllWindows -DesktopOffset 0 -ZoneReset { param($Reason) $false }
+
+			Should -Invoke Invoke-MultiZoneWindowSnap -Times 1 -Exactly
+			Should -Invoke Start-FancyZones -Times 0 -Exactly -ParameterFilter { $ForceRestart }
+			@($script:LastSnapAllWindowsResult.FailedWindows).Count | Should -Be 1
+		}
+
+		It "stops the pass on a single-zone window that fails after the reset as well" {
+			Add-TestTrackedWindow -Desktop 1 -SingleZone
+			Add-TestTrackedWindow -Desktop 1 -SingleZone
+			Mock Invoke-SingleZoneWindowSnap { [PSCustomObject]@{ Verified = $false; Registered = $false; Method = 'None'; Attempts = 3; X = $null; Y = $null; Width = $null; Height = $null } }
+
+			Snap-AllWindows -DesktopOffset 0 -ZoneReset $script:zoneReset
+
+			$script:zoneResets | Should -Be 1
+			Should -Invoke Invoke-SingleZoneWindowSnap -Times 2 -Exactly
+			@($script:LastSnapAllWindowsResult.FailedWindows).Count | Should -Be 1
+		}
 		It "restarts FancyZones alone when the caller supplied no -ZoneReset" {
 			Add-TestTrackedWindow -Desktop 1
 			$script:multiCalls = 0

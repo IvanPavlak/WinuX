@@ -5,7 +5,7 @@ function Get-WorkspaceRerunCommand {
 
 	.DESCRIPTION
 		The read side of Set-WorkspaceRerunCommand. Set-WorkspaceWindowLayout calls it when the
-		in-process retries are exhausted and the workspace has to be rerun in a fresh shell: a
+		in-process retry is exhausted and the workspace has to be rerun in a fresh shell: a
 		recorded command is handed to ReRun-LastCommand -Command so the respawn reruns precisely
 		the open that is failing, and PSReadLine history is never consulted. $null (nothing
 		recorded - a standalone Set-WorkspaceWindowLayout call, or an open that already ended)

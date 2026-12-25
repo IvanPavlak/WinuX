@@ -76,6 +76,17 @@ Describe "Invoke-ReadyDesktopPass" {
 		Should -Invoke Loading-Spinner -Times 1 -Exactly -ParameterFilter { $Resume }
 	}
 
+	It "leaves a desktop to the pass after the wait once a window of an earlier desktop did not snap" {
+		$script:pipeline.PipelinedSnapFailures.Add([PSCustomObject]@{ Handle = [IntPtr]101; WindowTitle = 'Code' })
+
+		Invoke-ReadyDesktopPass -Pipeline $script:pipeline -ReadyDesktopNumber 2 -ReadyEntries $script:readyEntries -StableWindowHandles @([IntPtr]102)
+
+		Should -Invoke Set-WindowLayouts -Times 0 -Exactly
+		Should -Invoke Snap-AllWindows -Times 0 -Exactly
+		$script:pipeline.PipelinedDesktops.Count | Should -Be 0
+		$script:pipeline.PipelinedSnapFailures.Count | Should -Be 1
+	}
+
 	It "hands the whole layout to Set-WindowLayouts restricted to the ready desktop, appending to the shared tracking" {
 		Invoke-ReadyDesktopPass -Pipeline $script:pipeline -ReadyDesktopNumber 2 -ReadyEntries $script:readyEntries -StableWindowHandles @([IntPtr]102, [IntPtr]777)
 

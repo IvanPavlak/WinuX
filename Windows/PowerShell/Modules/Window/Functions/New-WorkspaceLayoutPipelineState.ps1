@@ -43,7 +43,8 @@ function New-WorkspaceLayoutPipelineState {
 		Whether this is an alongside open.
 
 	.PARAMETER ZoneReset
-		Scriptblock (one string argument, the reason) that resets FancyZones and re-applies the zone grids.
+		Scriptblock (one string argument, the reason) that resets FancyZones and re-applies the zone
+		grids, and returns $false when this open has no reset left to give.
 
 	.PARAMETER RecordPhase
 		Scriptblock (one string argument, the phase name) that books elapsed time to that phase.

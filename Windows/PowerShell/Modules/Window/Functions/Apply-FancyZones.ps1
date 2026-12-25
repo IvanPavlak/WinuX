@@ -15,6 +15,11 @@ function Apply-FancyZones {
 		the desktop, position the cursor on each monitor and send Win+Ctrl+Alt+[Number]
 		(Send-FancyZonesLayoutShortcut).
 
+		Whatever the method, the entries FancyZones saved for monitors of the same model are corrected
+		first (Repair-FancyZonesMonitorIdentity): after a boot that swapped the display numbers two
+		such monitors otherwise share one entry, and every layout applied to one of them shows on
+		both. When something was corrected, the entries are checked once more at the end.
+
 	.PARAMETER MonitorConfig
 		A hashtable containing monitor configurations with Layout property.
 		Example (simple): @{ Primary = @{ Layout = "One" }; Secondary = @{ Layout = "Zero" } }
@@ -205,8 +210,27 @@ function Apply-FancyZones {
 	$desktopGuidLookup = @{}
 	$displayToEdidMap = @{}
 	$displayToInstanceMap = @{}
+	$identityRepair = $null
 
 	try {
+		# Display name → EDID code / PnP instance via EnumDisplayDevices. FancyZones keys
+		# applied-layouts.json by EDID code (e.g., "LEN8ABC") and instance, not by "\\.\DISPLAY2".
+		# The repair, the idempotency check and the file pass all need the mapping; empty maps
+		# (native type not loaded yet) fall back to DeviceName matching.
+		$deviceIdentity = Get-MonitorDeviceIdentityMap
+		$displayToEdidMap = if ($deviceIdentity -and $deviceIdentity.Edid) { $deviceIdentity.Edid } else { @{} }
+		$displayToInstanceMap = if ($deviceIdentity -and $deviceIdentity.Instance) { $deviceIdentity.Instance } else { @{} }
+
+		# Before anything reads or writes an entry: monitors of one model may share one, and then
+		# the state below describes neither of them. Runs under -Force too - restarting FancyZones
+		# reloads the same entries, so a reset without this ends on the same wrong grid.
+		$identityRepair = Repair-FancyZonesMonitorIdentity -DisplayToEdidMap $displayToEdidMap -DisplayToInstanceMap $displayToInstanceMap
+		if ($identityRepair.Repaired) {
+			Write-LogDebug " Tied FancyZones' entries for monitors of the same model to their own monitor: [$($identityRepair.CorrectedCount)] changed, [$($identityRepair.MergedCount)] merged" -Style Success
+			# FancyZones has to reload the file before a layout shortcut makes it save its own copy.
+			Start-Sleep -Milliseconds $script:WindowModuleDelays.AppliedLayoutsReloadMs
+		}
+
 		# -Force skips the applied-layouts read entirely. Idempotency is driven by
 		# applied-layouts.json, which is precisely the thing that lies when FancyZones'
 		# LIVE zone grid is stale - reading it would mark every monitor "Already Applied"
@@ -242,14 +266,6 @@ function Apply-FancyZones {
 			$desktopGuidLookup[$registryDesktopIndex] = $registryGuid
 			$registryDesktopIndex++
 		}
-
-		# Display name → EDID code / PnP instance via EnumDisplayDevices. FancyZones keys
-		# applied-layouts.json by EDID code (e.g., "LEN8ABC") and instance, not by "\\.\DISPLAY2".
-		# The idempotency check and the file pass both need the mapping; empty maps (native type
-		# not loaded yet) fall back to DeviceName matching.
-		$deviceIdentity = Get-MonitorDeviceIdentityMap
-		$displayToEdidMap = if ($deviceIdentity -and $deviceIdentity.Edid) { $deviceIdentity.Edid } else { @{} }
-		$displayToInstanceMap = if ($deviceIdentity -and $deviceIdentity.Instance) { $deviceIdentity.Instance } else { @{} }
 
 		# Guard against ambiguous monitor identity: FancyZones' applied-layouts.json keys each
 		# entry by EDID code + virtual desktop only. Two identical monitors (same model) share
@@ -1058,6 +1074,16 @@ function Apply-FancyZones {
 	}
  else {
 		& $applyLayouts -currentDesktopNumber $DesktopNumber -resultsArray $results
+	}
+
+	# A FancyZones that had not reloaded the corrected file yet answers a layout shortcut by saving
+	# its old entries over it, which would bring the shared one back.
+	if ($identityRepair -and $identityRepair.Repaired) {
+		$recheck = Repair-FancyZonesMonitorIdentity -DisplayToEdidMap $displayToEdidMap -DisplayToInstanceMap $displayToInstanceMap
+		if ($recheck.Repaired) {
+			Write-LogDebug " FancyZones had saved its old entries again - changed them once more" -Style Warning
+			Start-Sleep -Milliseconds $script:WindowModuleDelays.AppliedLayoutsReloadMs
+		}
 	}
 
 	# Invalidate applied-layouts cache if any layouts were actually sent (the file writer

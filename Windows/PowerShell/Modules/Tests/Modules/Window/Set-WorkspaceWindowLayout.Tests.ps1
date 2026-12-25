@@ -513,12 +513,12 @@ Describe "Set-WorkspaceWindowLayout" {
 
 		Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
 
-		# One initial pass + two in-process retries verify against the full config before
+		# One initial pass + one in-process retry verify against the full config before
 		# the terminal respawn is considered.
-		Should -Invoke Confirm-WorkspaceWindowPositions -Times 3 -Exactly
-		# Each in-process retry force-restarts FancyZones (2) and the escalation path
-		# force-restarts it once more before the respawn (3 total).
-		Should -Invoke Start-FancyZones -Times 3 -Exactly -ParameterFilter { $ForceRestart }
+		Should -Invoke Confirm-WorkspaceWindowPositions -Times 2 -Exactly
+		# The in-process retry force-restarts FancyZones and the escalation path
+		# force-restarts it once more before the respawn (2 total).
+		Should -Invoke Start-FancyZones -Times 2 -Exactly -ParameterFilter { $ForceRestart }
 		Should -Invoke Initialize-WorkspaceWindowLayoutRerun -Times 1 -Exactly -ParameterFilter { $WindowOnlyRetry }
 		Should -Invoke ReRun-LastCommand -Times 1 -Exactly
 		# The mocked ReRun-LastCommand RETURNS (a real respawn ends the process via
@@ -527,7 +527,7 @@ Describe "Set-WorkspaceWindowLayout" {
 		[Environment]::GetEnvironmentVariable('WORKSPACE_WINDOW_ONLY_RETRY', 'Process') | Should -BeNullOrEmpty
 	}
 
-	It "retries snap in-process, then escalates to auto-rerun when snap keeps failing" {
+	It "retries a snap failure once after a FancyZones reset, then stops without a rerun" {
 		Mock Test-Path { $true }
 		Mock Import-PowerShellDataFile {
 			@{
@@ -565,21 +565,54 @@ Describe "Set-WorkspaceWindowLayout" {
 			}
 		}
 
+		Mock Write-LogError { }
+		# This run is itself a rerun: stopping must not leave its count for the next open.
+		[Environment]::SetEnvironmentVariable('WORKSPACE_RERUN_COUNT', '1', 'Process')
+
 		Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
 
-		# Snap failures never reach verification, and the pipeline is retried in-process
-		# (1 initial + 2 retries) before escalating.
+		# The snap pass here spent no reset, so one retry follows, and it begins with the reset.
 		Should -Invoke Confirm-WorkspaceWindowPositions -Times 0
-		Should -Invoke Snap-AllWindows -Times 3 -Exactly
-		Should -Invoke Start-FancyZones -Times 3 -Exactly -ParameterFilter { $ForceRestart }
-		Should -Invoke Initialize-WorkspaceWindowLayoutRerun -Times 1 -Exactly -ParameterFilter { $WindowOnlyRetry }
-		Should -Invoke Resize-Windows -Times 1 -ParameterFilter { $WindowHandle -eq [IntPtr]99 }
-		Should -Invoke ReRun-LastCommand -Times 1 -Exactly
-		# Mocked ReRun-LastCommand returned instead of ending the process, so the one-shot
-		# markers written for the respawn must have been cleared again (stale-mode guard).
+		Should -Invoke Snap-AllWindows -Times 2 -Exactly
+		Should -Invoke Start-FancyZones -Times 1 -Exactly -ParameterFilter { $ForceRestart }
+		# Then it is over: the window is named, no shell is respawned and no marker is left.
+		Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like 'Stopped: `[Code`]*' }
+		Should -Invoke Initialize-WorkspaceWindowLayoutRerun -Times 0 -Exactly
+		Should -Invoke ReRun-LastCommand -Times 0 -Exactly
+		Should -Invoke Save-CurrentLayout -Times 0 -Exactly
+		[Environment]::GetEnvironmentVariable('WORKSPACE_RERUN_COUNT', 'Process') | Should -BeNullOrEmpty
 		[Environment]::GetEnvironmentVariable('WORKSPACE_WINDOW_ONLY_RETRY', 'Process') | Should -BeNullOrEmpty
-		[Environment]::GetEnvironmentVariable('WORKSPACE_WINDOW_ONLY_RETRY_TITLE', 'Process') | Should -BeNullOrEmpty
-		[Environment]::GetEnvironmentVariable('WORKSPACE_WINDOW_ONLY_RETRY_PROCESS', 'Process') | Should -BeNullOrEmpty
+		$script:LastWorkspaceLayoutTimings.Outcome | Should -Be 'Stopped'
+	}
+
+	It "stops right away when the snap pass already spent the FancyZones reset" {
+		Mock Test-Path { $true }
+		Mock Import-PowerShellDataFile {
+			@{
+				Layout   = @(@{ ProcessName = 'Code'; WindowTitle = '*Code*'; DesktopNumber = 1 })
+				Monitors = @{ MonitorA = @{ VirtualDesktopLayouts = @{ 1 = 'One' } } }
+			}
+		}
+		Mock Get-VirtualDesktopCount { 1 }
+		Mock Set-WindowLayouts { @([PSCustomObject]@{ Status = 'Configured' }) }
+		$script:resetAnswers = @()
+		Mock Snap-AllWindows {
+			# Asks twice, as two windows would: the open gives its reset out once.
+			$script:resetAnswers += & $ZoneReset 'snap exhausted for [Code]'
+			$script:resetAnswers += & $ZoneReset 'snap exhausted for [Terminal]'
+			$script:LastSnapAllWindowsResult = [PSCustomObject]@{
+				SnappedCount  = 0
+				FailedWindows = @([PSCustomObject]@{ Handle = [IntPtr]99; WindowTitle = 'Code'; ProcessName = 'Code'; Expected = '(0,0) 100x100'; Actual = '(10,10) 90x90'; Error = 'Snap FAILED' })
+			}
+		}
+
+		Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+		$script:resetAnswers | Should -Be @($true, $false)
+		Should -Invoke Snap-AllWindows -Times 1 -Exactly
+		Should -Invoke Start-FancyZones -Times 1 -Exactly -ParameterFilter { $ForceRestart }
+		Should -Invoke Apply-FancyZones -Times 1 -Exactly -ParameterFilter { $Force }
+		Should -Invoke ReRun-LastCommand -Times 0 -Exactly
 	}
 
 	It "does not auto-rerun on error in alongside mode" {
@@ -639,8 +672,8 @@ Describe "Set-WorkspaceWindowLayout" {
 				)
 			}
 			Mock Write-LogError { }
-			# The same unverifiable window every time: one initial pass plus two in-process
-			# retries, then the escalation that reads the counter.
+			# The same unverifiable window every time: one initial pass plus one in-process
+			# retry, then the escalation that reads the counter.
 			$script:FailedVerification = @{
 				Success  = $false
 				Total    = 1
@@ -788,14 +821,14 @@ Describe "Set-WorkspaceWindowLayout" {
 			Should -Invoke Sync-BrowserLayoutTab -Times 1 -Exactly
 		}
 
-		It "selects the entries' tabs again before each in-process retry" {
+		It "selects the entries' tabs again before the in-process retry" {
 			Mock Confirm-WorkspaceWindowPositions { $script:MissingTabVerification }
 
 			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
 
-			# One initial pass + two in-process retries.
-			Should -Invoke Confirm-WorkspaceWindowPositions -Times 3 -Exactly
-			Should -Invoke Sync-BrowserLayoutTab -Times 3 -Exactly
+			# One initial pass + one in-process retry.
+			Should -Invoke Confirm-WorkspaceWindowPositions -Times 2 -Exactly
+			Should -Invoke Sync-BrowserLayoutTab -Times 2 -Exactly
 		}
 
 		It "names the tab that is open nowhere instead of reporting the window not found" {
@@ -1525,19 +1558,18 @@ Describe "Set-WorkspaceWindowLayout" {
 			Should -Invoke Save-CurrentLayout -Times 1 -Exactly
 		}
 
-		It "force-restarts FancyZones and re-applies the zone layout on every in-process retry" {
-			# Unrecoverable: the re-apply never takes effect, so all retries are spent and the
-			# run still escalates - but each retry must have attempted the full reset.
+		It "force-restarts FancyZones and re-applies the zone layout once, then stops" {
+			# Unrecoverable: the re-apply never takes effect, so the one retry fails too - but it
+			# must have attempted the full reset.
 			$script:FancyZonesSim.ZonesApplied = $false
 			Mock Apply-FancyZones { }
 
 			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
 
-			# One reset per in-process retry (2) + the pre-respawn force-start (1).
-			Should -Invoke Start-FancyZones -Times 3 -Exactly -ParameterFilter { $ForceRestart }
-			# The initial pass stays idempotent; only the retries force the re-send.
-			Should -Invoke Apply-FancyZones -Times 2 -Exactly -ParameterFilter { $Force }
-			Should -Invoke ReRun-LastCommand -Times 1 -Exactly
+			Should -Invoke Start-FancyZones -Times 1 -Exactly -ParameterFilter { $ForceRestart }
+			# The initial pass stays idempotent; only the retry forces the re-send.
+			Should -Invoke Apply-FancyZones -Times 1 -Exactly -ParameterFilter { $Force }
+			Should -Invoke ReRun-LastCommand -Times 0 -Exactly
 		}
 
 		It "forces the zone re-apply when running in window-only retry mode" {
@@ -1786,6 +1818,26 @@ Describe "Set-WorkspaceWindowLayout" {
 			Should -Invoke ReRun-LastCommand -Times 0 -Exactly
 		}
 
+		It "positions but never snaps the rest when a per-desktop pass already spent the reset on a window" {
+			Mock Snap-AllWindows {
+				$script:snapCalls += [PSCustomObject]@{ Desktops = $DesktopNumbers; HasReset = ($null -ne $ZoneReset) }
+				$null = & $ZoneReset 'snap exhausted for [Terminal]'
+				$script:LastSnapAllWindowsResult = [PSCustomObject]@{
+					SnappedCount  = 0
+					FailedWindows = @([PSCustomObject]@{ Handle = [IntPtr]102; WindowTitle = 'Terminal'; ProcessName = 'WindowsTerminal'; Expected = '(0,0) 1x1'; Actual = '(5,5) 1x1'; Error = 'Snap FAILED' })
+				}
+			}
+
+			Set-WorkspaceWindowLayout -WorkspaceName 'MyWorkspace'
+
+			# The per-desktop half and the remaining half are both placed; only the first was snapped.
+			$script:layoutCalls.Count | Should -Be 2
+			$script:snapCalls.Count | Should -Be 1
+			Should -Invoke Start-FancyZones -Times 1 -Exactly -ParameterFilter { $ForceRestart }
+			Should -Invoke Confirm-WorkspaceWindowPositions -Times 0 -Exactly
+			Should -Invoke ReRun-LastCommand -Times 0 -Exactly
+		}
+
 		It "skips windows a per-desktop pass placed during first-open normalization" {
 			$existing = New-Object 'System.Collections.Generic.HashSet[IntPtr]'
 			[void]$existing.Add([IntPtr]5)
@@ -1957,10 +2009,11 @@ Describe "Set-WorkspaceWindowLayout" {
 			}
 			Mock Get-VirtualDesktopCount { 1 }
 			Mock Set-WindowLayouts { @([PSCustomObject]@{ Status = 'Configured' }) }
-			Mock Snap-AllWindows {
-				$script:LastSnapAllWindowsResult = [PSCustomObject]@{
-					SnappedCount  = 0
-					FailedWindows = @([PSCustomObject]@{ Handle = [IntPtr]99; WindowTitle = 'Code'; ProcessName = 'Code'; Expected = '(0,0) 100x100'; Actual = '(10,10) 90x90'; Error = 'Snap failed after retries' })
+			Mock Confirm-WorkspaceWindowPositions {
+				@{
+					Success  = $false
+					Total    = 1
+					Failures = @([PSCustomObject]@{ Handle = [IntPtr]99; WindowTitle = 'Code'; ProcessName = 'Code'; Expected = '(0,0) 100x100'; Actual = '(10,10) 90x90' })
 				}
 			}
 		}

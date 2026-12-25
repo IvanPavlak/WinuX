@@ -24,15 +24,14 @@ function Snap-AllWindows {
 
 		A window that exhausts its attempts (keyboard snap and shift-drag, three times) is
 		not treated as a stubborn window but as the signal that the zone grid it was snapped
-		against is wrong: the pass resets FancyZones ONCE for it (-ZoneReset, or a plain
-		FancyZones restart when the caller supplied none), re-confirms the window's desktop,
-		re-insets the window and runs the whole attempt budget a second time for the SAME
-		window before touching the next one. Only a window that fails that second round is
-		recorded as failed, and the pass then continues with the remaining windows. Two resets
-		per pass at most - two resets that did not help are systemic, and the third exhausted
-		window records without one - and a circuit breaker still aborts the pass once several
-		windows have failed, handing it back to the caller's retry. After the
-		desktop loop, a verification sweep re-checks that every tracked window is still on
+		against is wrong: the pass resets FancyZones ONCE (-ZoneReset, or a plain FancyZones
+		restart when the caller supplied none), re-confirms the window's desktop, re-insets the
+		window and runs the whole attempt budget a second time for the SAME window before
+		touching the next one. One reset per pass, and one retry: a window that fails its second
+		round, or exhausts its attempts after the reset is spent, is recorded as failed and ENDS
+		the pass. The windows after it are left where they were positioned - snapping them holds
+		the keyboard and mouse for seconds each, against a grid that just proved wrong twice.
+		After the desktop loop, a verification sweep re-checks that every tracked window is still on
 		its assigned desktop and retries stragglers once: the upstream Move-Window falls
 		back to moving a process's MAIN window when the requested view cannot be moved, so
 		positioning a later sibling of a multi-window process can silently displace an
@@ -41,8 +40,8 @@ function Snap-AllWindows {
 		When using -All switch, snaps all visible windows without requiring prior positioning:
 		each window is forced foreground and sent Win+Up once, with no verification and no
 		shift-drag fallback.
-		In workspace mode, failed keyboard/shift-drag snap retries are returned to
-		Set-WorkspaceWindowLayout so the workspace command can be rerun.
+		In workspace mode, the failed windows are returned to Set-WorkspaceWindowLayout, which
+		names them and stops.
 
 		After processing all desktops, the active desktop is left on the last one snapped.
 		This function no longer switches back to the first desktop - returning the user there
@@ -81,8 +80,10 @@ function Snap-AllWindows {
 		the rest are still loading. Default (empty) processes every tracked window.
 	.PARAMETER ZoneReset
 		Scriptblock run when a window exhausts its snap attempts, before the second round for
-		that window; receives one string argument, the reason. Set-WorkspaceWindowLayout passes
-		its FancyZones reset (force-restart plus Apply-FancyZones -Force). When omitted the
+		that window; receives one string argument, the reason. Returning $false says that no
+		reset is left to give, and the window is recorded without a second round.
+		Set-WorkspaceWindowLayout passes its FancyZones reset (force-restart plus
+		Apply-FancyZones -Force), given out once per open across all its passes. When omitted the
 		recovery is a FancyZones force-restart alone - a standalone call has no monitor
 		configuration to re-apply the zone layouts with.
 	.EXAMPLE
@@ -266,31 +267,21 @@ function Snap-AllWindows {
 
 		$snappedCount = 0
 		$failedSnaps = [System.Collections.Generic.List[object]]::new()
-		# A window that exhausts its attempts is recorded in $failedSnaps and the pass moves
-		# on - the caller's retry re-runs the full layout for the stragglers. $snapAborted is
-		# reserved for the two cases where continuing is pointless: FancyZones died, or the
-		# circuit breaker below tripped because this many windows failed in one pass -
-		# individual apps fail individually; a cluster means something systemic (stuck
-		# modifier, wedged FancyZones grid) that burns 3 attempts + shift-drag for EVERY
-		# remaining window unless the pass is handed back to the caller's reset-and-retry.
-		$maxFailedWindows = 3
+		# Set when going on is pointless: FancyZones died, or a window is still not in its zone
+		# after the pass spent its reset. Every further window would burn three attempts of
+		# keyboard and shift-drag input, with the user locked out, against a grid that is wrong.
 		$snapAborted = $false
 
-		# A window that exhausted keyboard AND shift-drag is not a window problem - it is the same
-		# wedged-FancyZones signal the circuit breaker above waits three windows for, and carrying
-		# on snaps the rest of the pass against a grid that may be wrong, only for the caller's
-		# retry to pay a full position-snap-verify cycle afterwards. So the grid is reset right
-		# there, ONCE per window, and the same window gets its whole attempt budget again before
-		# anything is recorded. Two resets per pass at most: two resets that did not help ARE the
-		# systemic signal, and the third exhausted window records without one so the caller's
-		# retry and the rerun escalation take over as before.
-		$maxZoneResetsPerPass = 2
-		$zoneResetsThisPass = 0
+		# A window that exhausted keyboard AND shift-drag is not a window problem - it is the
+		# signal that the zone grid is wrong. So the grid is reset right there and the same window
+		# gets its whole attempt budget again before anything is recorded. Once per pass: a reset
+		# that did not help will not help the next window either.
+		$zoneResetSpent = $false
 
 		$recoverZoneGrid = {
 			param([string]$Reason, [int]$InternalDesktopIndex, [int]$DisplayDesktopNumber)
 
-			Write-LogWarning "   Snap exhausted for $Reason - resetting FancyZones and retrying the same window..." -NoLeadingNewline
+			Write-LogWarning "   Snap exhausted for $Reason..." -NoLeadingNewline
 
 			# Synthesized input from the failed attempts may have stranded a modifier or the
 			# shift-drag's mouse button.
@@ -298,7 +289,8 @@ function Snap-AllWindows {
 
 			if ($ZoneReset) {
 				try {
-					$null = & $ZoneReset "snap exhausted for $Reason"
+					$resetGiven = @(& $ZoneReset "snap exhausted for $Reason") | Select-Object -Last 1
+					if ($resetGiven -is [bool] -and -not $resetGiven) { return $false }
 				}
 				catch {
 					Write-LogWarning "   Zone reset failed: $($_.Exception.Message)" -NoLeadingNewline
@@ -307,6 +299,7 @@ function Snap-AllWindows {
 			else {
 				# No caller-supplied reset (standalone call): restart FancyZones. There is no
 				# monitor configuration here to re-apply the zone layouts with.
+				Write-LogWarning "   Restarting FancyZones..." -NoLeadingNewline
 				try {
 					$null = Start-FancyZones -ForceRestart -MaxWaitSeconds 20 -PassThru
 				}
@@ -577,7 +570,7 @@ function Snap-AllWindows {
 				# assigned to, which is what used to make single-zone Win+Up a no-op or a
 				# cross-monitor throw (the marker survives every programmatic move, so
 				# Reset-Windows leaves it behind routinely). An exhausted window is recorded
-				# as failed for the caller's retry, exactly like the multi-zone path.
+				# as failed and ends the pass, exactly like the multi-zone path.
 				if ($windowState.SingleZone) {
 					$snap = $null
 					$singleZoneAttempts = 0
@@ -591,10 +584,12 @@ function Snap-AllWindows {
 						if ($snap.Verified) { break }
 
 						# Exhausted: reset the zone grid once and run the budget again for THIS window.
-						if ($snapRound -eq 1 -and $zoneResetsThisPass -lt $maxZoneResetsPerPass) {
-							$zoneResetsThisPass++
-							$singleZoneReset = $true
-							if (& $recoverZoneGrid "[$expectedTitle]" $internalDesktopIndex $desktopNum) { continue }
+						if ($snapRound -eq 1 -and -not $zoneResetSpent) {
+							$zoneResetSpent = $true
+							if (& $recoverZoneGrid "[$expectedTitle]" $internalDesktopIndex $desktopNum) {
+								$singleZoneReset = $true
+								continue
+							}
 						}
 						break
 					}
@@ -633,11 +628,9 @@ function Snap-AllWindows {
 							})
 						Write-LogDebug "     ✗ $errorDetails" -Style Error
 
-						if ($failedSnaps.Count -ge $maxFailedWindows) {
-							Write-LogDebug "     ✗ [$($failedSnaps.Count)] window(s) failed this pass - aborting (systemic failure, caller resets and retries)" -Style Error
-							$snapAborted = $true
-							break
-						}
+						Write-LogDebug "     ✗ No reset left for this pass - stopping it" -Style Error
+						$snapAborted = $true
+						break
 					}
 
 					continue
@@ -757,10 +750,10 @@ function Snap-AllWindows {
 						break
 					}
 
-					if ($snapRound -eq 1 -and $zoneResetsThisPass -lt $maxZoneResetsPerPass) {
-						$zoneResetsThisPass++
-						$multiZoneReset = $true
+					if ($snapRound -eq 1 -and -not $zoneResetSpent) {
+						$zoneResetSpent = $true
 						if (& $recoverZoneGrid "[$title]" $internalDesktopIndex $desktopNum) {
+							$multiZoneReset = $true
 							# Round two starts from the inset, exactly like the first attempt did.
 							try {
 								$null = Resize-Windows `
@@ -782,10 +775,8 @@ function Snap-AllWindows {
 				}
 
 				if (-not $snapVerified) {
-					# Recorded, and the pass CONTINUES with the remaining windows and desktops so
-					# one window cannot strand everything after it at its inset size. The caller's
-					# retry re-runs the full layout for the recorded failures; only the circuit
-					# breaker below aborts the pass early.
+					# Recorded, and the pass ENDS: the reset is spent, so the windows and desktops
+					# after this one would only hold the keyboard and mouse for more failed attempts.
 					$resetNote = if ($multiZoneReset) { ", zone grid reset once" } else { "" }
 					$errorDetails = if ($snap.Error) {
 						"Snap FAILED for [$title] after $multiZoneAttempts attempts$resetNote => $($snap.Error)"
@@ -809,10 +800,8 @@ function Snap-AllWindows {
 							Error       = $errorDetails
 						})
 					Write-LogDebug "     ✗ $errorDetails" -Style Error
-					if ($failedSnaps.Count -ge $maxFailedWindows) {
-						Write-LogDebug "     ✗ [$($failedSnaps.Count)] window(s) failed this pass - aborting (systemic failure, caller resets and retries)" -Style Error
-						$snapAborted = $true
-					}
+					Write-LogDebug "     ✗ No reset left for this pass - stopping it" -Style Error
+					$snapAborted = $true
 				}
 
 				if ($snapAborted) { break }
@@ -847,7 +836,7 @@ function Snap-AllWindows {
 			if ($DesktopNumbers -and $DesktopNumbers.Count -gt 0 -and $DesktopNumbers -notcontains [int]$sweepDesktopFilterNum) { continue }
 			$sweepHandle = $windowState.Handle
 			if (-not $sweepHandle -or $sweepHandle -eq [IntPtr]::Zero) { continue }
-			# Already reported as failed - the workspace retry re-places it anyway.
+			# Already reported as failed.
 			if ($failedSweepHandles.Contains($sweepHandle)) { continue }
 
 			$sweepDesktopNum = if ($null -ne $windowState.DesktopNumber) { $windowState.DesktopNumber } else { 1 }
@@ -886,8 +875,8 @@ function Snap-AllWindows {
 
 		if ($failedSnaps.Count -gt 0) {
 			# A failed/aborted pass is exactly when an interrupted sequence may have
-			# stranded a modifier or the shift-drag's mouse button. Leave the session
-			# clean before the caller's rerun path respawns the shell.
+			# stranded a modifier or the shift-drag's mouse button. Leave the keyboard
+			# and mouse clean: the caller hands them back to the user.
 			$null = Reset-KeyboardModifiers -IncludeMouseButton
 
 			Write-LogWarning "Snapped [$snappedCount] window(s), but [$($failedSnaps.Count)] failed:"

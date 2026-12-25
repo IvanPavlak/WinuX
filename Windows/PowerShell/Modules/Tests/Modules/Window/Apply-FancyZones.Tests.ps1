@@ -9,6 +9,7 @@ BeforeAll {
 	. "$FunctionsPath\Get-DuplicateMonitorEdid.ps1"
 	. "$FunctionsPath\Get-VirtualDesktopGuid.ps1"
 	. "$FunctionsPath\Get-MonitorDeviceIdentityMap.ps1"
+	. "$FunctionsPath\Repair-FancyZonesMonitorIdentity.ps1"
 	. "$FunctionsPath\Write-AppliedFancyZonesLayouts.ps1"
 	. "$FunctionsPath\Test-AppliedFancyZonesLayouts.ps1"
 	. "$FunctionsPath\Send-FancyZonesLayoutShortcut.ps1"
@@ -56,6 +57,8 @@ Describe "Apply-FancyZones" {
 		# be mocked (static native call), so on a machine with duplicate-EDID monitors the
 		# duplicate guard would disable idempotency. Force "no duplicates" for deterministic runs.
 		Mock Get-DuplicateMonitorEdid { @() }
+		# Never the real one: it rewrites the applied-layouts.json of the machine running the suite.
+		Mock Repair-FancyZonesMonitorIdentity { [PSCustomObject]@{ Repaired = $false; CorrectedCount = 0; MergedCount = 0; Error = $null } }
 
 		# Single virtual desktop GUID in registry bytes for idempotency lookup
 		$guid = [Guid]'11111111-1111-1111-1111-111111111111'
@@ -193,6 +196,59 @@ Describe "Apply-FancyZones" {
 		# caller's result set empty and made the applied-layouts cache invalidation dead
 		# code. The record must survive into the function's return value.
 		@($results | Where-Object { $_.Status -eq 'Layout Number Unknown' }).Count | Should -Be 1
+	}
+
+	Context "Entries of monitors of the same model" {
+		BeforeEach {
+			# Matches no physical monitor, so no layout shortcut is ever sent from here.
+			$script:unmatchedConfig = @{ Primary = @{ X = 0; Y = 0; Width = 3440; Height = 1440; VirtualDesktopLayouts = @{ 1 = 'One' } } }
+			$script:twins = [PSCustomObject]@{
+				Edid     = @{ '\\.\DISPLAY1' = 'TWIN001'; '\\.\DISPLAY2' = 'TWIN001' }
+				Instance = @{ '\\.\DISPLAY1' = '4&ABC&0&UID1'; '\\.\DISPLAY2' = '4&ABC&0&UID2' }
+			}
+			$script:WindowModuleDelays.AppliedLayoutsReloadMs = 150
+			$script:order = [System.Collections.Generic.List[string]]::new()
+			Mock Get-MonitorDeviceIdentityMap { $script:twins }
+			Mock Get-AppliedFancyZonesState { $script:order.Add('state'); @{} }
+			# Corrects something the first time only, as the real one does on a file nobody rewrites.
+			Mock Repair-FancyZonesMonitorIdentity {
+				$first = -not $script:order.Contains('repair')
+				$script:order.Add('repair')
+				[PSCustomObject]@{ Repaired = $first; CorrectedCount = [int]$first; MergedCount = 0; Error = $null }
+			}
+			Mock Start-Sleep { $script:order.Add("sleep $Milliseconds") }
+		}
+
+		It "corrects them and lets FancyZones reload the file before the applied state is read" {
+			$null = Apply-FancyZones -MonitorConfig $script:unmatchedConfig -DesktopNumber 1
+
+			@($script:order)[0..2] | Should -Be @('repair', 'sleep 150', 'state')
+			Should -Invoke Repair-FancyZonesMonitorIdentity -Times 2 -Exactly -ParameterFilter {
+				$DisplayToEdidMap['\\.\DISPLAY2'] -eq 'TWIN001' -and $DisplayToInstanceMap['\\.\DISPLAY2'] -eq '4&ABC&0&UID2'
+			}
+		}
+
+		It "corrects them under -Force too, since a restarted FancyZones reloads the same entries" {
+			$null = Apply-FancyZones -MonitorConfig $script:unmatchedConfig -DesktopNumber 1 -Force
+
+			@($script:order)[0..1] | Should -Be @('repair', 'sleep 150')
+		}
+
+		It "corrects them once more at the end when FancyZones saved its old entries over the first time" {
+			Mock Repair-FancyZonesMonitorIdentity { $script:order.Add('repair'); [PSCustomObject]@{ Repaired = $true; CorrectedCount = 1; MergedCount = 0; Error = $null } }
+
+			$null = Apply-FancyZones -MonitorConfig $script:unmatchedConfig -DesktopNumber 1
+
+			@($script:order) | Should -Be @('repair', 'sleep 150', 'state', 'repair', 'sleep 150')
+		}
+
+		It "waits for no reload and checks nothing again when nothing needed correcting" {
+			Mock Repair-FancyZonesMonitorIdentity { $script:order.Add('repair'); [PSCustomObject]@{ Repaired = $false; CorrectedCount = 0; MergedCount = 0; Error = $null } }
+
+			$null = Apply-FancyZones -MonitorConfig $script:unmatchedConfig -DesktopNumber 1
+
+			@($script:order) | Should -Be @('repair', 'state')
+		}
 	}
 
 	Context "Applied-layouts file mode" {
