@@ -274,7 +274,7 @@ docs/winux/                                 # WinuX's pages (published at #/winu
 ├── docs_overview.md                        # THIS FILE
 ├── roadmap.md                              # Who WinuX is for, its non-goals, where it's headed
 │
-├── assets/                                 # logo.png, showcase.svg, UltrawideDemo.webp, StackedUltrawideDemo.webp
+├── assets/                                 # logo.png, UltrawideDemo.webp, StackedUltrawideDemo.webp
 │
 ├── getting-started/
 │   ├── prerequisites.md                    # Windows 11, WinGet, admin, hostname

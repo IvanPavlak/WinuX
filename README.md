@@ -12,12 +12,6 @@ A comprehensive PowerShell-based dotfiles system that turns a fresh Windows 11 i
 
 ---
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/IvanPavlak/WinuX/master/docs/winux/assets/showcase.svg" width="880" alt="Animated terminal tour of WinuX: one-command bootstrap, workspaces across virtual desktops, multi-machine layouts, and system theming" />
-</p>
-
----
-
 <table align="center">
   <tr>
     <td align="center" valign="middle" width="50%">
