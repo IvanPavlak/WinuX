@@ -9,7 +9,7 @@ Menu-driven Docker maintenance that lists what each action would stop or remove 
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`DockerCleanupActions`](../../configuration-reference.md#more-sections-quick-reference) | array of `@{ Name; Description; Command; PreviewCommand; ConfirmationMessage }` | array of 5 | The menu `Docker-Cleanup` offers, in run order; the menu adds `All`. `PreviewCommand` output is listed before the confirmation and an empty list skips the action. An entry carrying a `ConfirmationMessage` only runs after an explicit "Yes" on a red prompt, and Enter defaults to "No". |
+| [`DockerCleanupActions`](../../configuration-reference.md#more-sections-quick-reference) | array of `@{ Name; Description; Command; PreviewCommand; ConfirmationMessage }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 5 | The menu `Docker-Cleanup` offers, in run order; the menu adds `All`. `PreviewCommand` output is listed before the confirmation and an empty list skips the action. An entry carrying a `ConfirmationMessage` only runs after an explicit "Yes" on a red prompt, and Enter defaults to "No". |
 | [`DockerCleanupStartMode`](../../configuration-reference.md#more-sections-quick-reference) | string | `"Ask"` | What happens when the Docker daemon is not running: `"Ask"` asks whether to start it (Enter means Yes), `"Always"` starts it without asking, `"Never"` warns and returns. An empty or unknown value behaves like `"Ask"`. |
 
 ## Decisions

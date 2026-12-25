@@ -64,6 +64,7 @@ function Open-VisualStudio {
 	$resolveParams = @{
 		InputObject              = $Solution
 		OptionList               = $vsSolutions.Name
+		OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.VisualStudioSolutions' -Default @())
 		MenuTitle                = "[Available Solutions]"
 		AllowEmptyPromptResponse = $true
 		AllowMultipleSelections  = $true

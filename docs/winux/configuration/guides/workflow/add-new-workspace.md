@@ -37,6 +37,23 @@ WorkspaceActions = @(
 )
 ```
 
+### Put the Workspace in a Group
+
+A long menu can be split into groups. A group is an entry whose list holds workspaces instead of actions:
+
+```powershell
+WorkspaceActions = @(
+    @{ Default = @( <#- ... -#> ) }
+    @{ Work = @(
+            @{ MyNewWorkspace = @( <#- ... -#> ) }
+            @{ MyProject = @{ Template = "Project" } }
+        )
+    }
+)
+```
+
+The menu shows `+ [2] Work (2)`, and Enter opens it. The workspace is still opened by its own name (`w MyNewWorkspace`), and its layout file and the rest of this guide do not change. The name of the group opens every workspace in it, one after another (`w Work`). Every name is used once, group names included. See [Menu Groups](../../configuration-reference.md#menu-groups) and [Opening several workspaces](../../../modules/workflow.md#opening-several-workspaces).
+
 ### Available Actions
 
 | Action                          | Description                   | Parameters                                                       |

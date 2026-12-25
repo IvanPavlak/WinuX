@@ -73,6 +73,7 @@ function Open-Project {
 	$resolveParams = @{
 		InputObject              = $Project
 		OptionList               = @(Get-OrderedNames $configuredProjects)
+		OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.ProjectActions' -Default @())
 		MenuTitle                = "[Available projects]"
 		PromptMessage            = "Enter project(s) or press Enter to skip"
 		AllowMultipleSelections  = $true

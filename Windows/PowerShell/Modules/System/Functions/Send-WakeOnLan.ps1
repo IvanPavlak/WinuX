@@ -73,6 +73,7 @@ function Send-WakeOnLan {
 	$resolveParams = @{
 		InputObject              = $Machine
 		OptionList               = @($machineNames + @("All", "None"))
+		OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.WakeOnLanConfig' -Default @())
 		MenuTitle                = "[Available Machines for Wake-on-LAN]"
 		PromptMessage            = "Select machine to wake (Press Enter for default => $defaultMachine)"
 		AllowEmptyPromptResponse = $true

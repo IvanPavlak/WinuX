@@ -59,6 +59,7 @@ function Configure-NerdFont {
  else {
 		$resolveParams = @{
 			OptionList               = $fontOptions
+			OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.NerdFonts' -Default @())
 			MenuTitle                = "[Available Nerd Fonts]"
 			PromptMessage            = "Select a Nerd Font to configure (or press Enter for default [$defaultFontName])"
 			AllowEmptyPromptResponse = $true

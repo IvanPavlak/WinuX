@@ -66,7 +66,7 @@ These are not suggestions. A session that breaks any of them has damaged somethi
     | `PathTemplates.Projects.<Name>`, `ProjectActions`, `ProjectTerminals`, `RunnableProjectMappings` | `projects.conf` |
     | `VSCodeProjects` | `vscode-folders.conf` |
     | `DefaultVSCodeWorkspaces` | the `default` lines of `vscode-workspaces.conf` |
-    | `WorkspaceActions`, `WorkspaceTemplates` | `workspaces.conf`, `workspace-templates.conf` |
+    | `WorkspaceActions`, `WorkspaceTemplates` | `workspaces.conf`, `workspace-templates.conf` (a [group](configuration-reference.md#menu-groups) has no counterpart there: write its workspaces one after the other) |
     | `Modules\Window\Layouts\<Type>\<Workspace>_<Type>.psd1` | `Unix/config/layouts/<Type>/<Workspace>_<Type>.conf`, one per layout set |
     | `HostnameToMachineType`, `BasePaths` | `machines.conf` |
     | `LoginItems` | `login-items.conf` (`Path` is the app's executable, `item` takes the `.app`; an `Arguments` quiet-start switch is `hidden` there) |

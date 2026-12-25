@@ -288,6 +288,7 @@ function Open-ProjectTerminals {
 	$resolveParams = @{
 		InputObject             = $Project
 		OptionList              = $projectTerminals.Name
+		OptionGroups            = @(Get-ConfigSetting -Path 'MenuGroups.ProjectTerminals' -Default @())
 		MenuTitle               = "[Available Project Terminals]"
 		AllowMultipleSelections = $true
 	}

@@ -9,7 +9,7 @@ Reads one `ProjectTerminals` path entry into the tab it describes - the single r
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }` | array of 3 | Which Windows Terminal tabs a project gets, and where each one starts. Every entry in `Paths` is read by this function. |
+| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 3 | Which Windows Terminal tabs a project gets, and where each one starts. Every entry in `Paths` is read by this function. |
 | [`DefaultWSLDistribution`](../../configuration-reference.md#wsl-configuration) | string | empty string | The WSL distribution every WSL-touching function uses. A `WSL` tab carries it, and both project flows skip the tab entirely while it is empty. |
 
 ## Decisions

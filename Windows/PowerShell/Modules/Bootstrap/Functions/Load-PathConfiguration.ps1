@@ -13,9 +13,10 @@ function Load-PathConfiguration {
 		- `$global:MachineSpecificPaths` - all PathTemplate paths expanded for the current machine
 
 		Right after Configuration.local.psd1 is merged (WorkspaceTemplates template by template,
-		everything else through Merge-Hashtable), Expand-WorkspaceTemplates turns every templated
-		WorkspaceActions entry into a plain action list and substitutes {Workspace}, so no reader of
-		WorkspaceActions has to know about templates.
+		everything else through Merge-Hashtable), Expand-MenuGroups takes the entries of a section
+		out of their groups, keeping the groups for the menu, and Expand-WorkspaceTemplates turns
+		every templated WorkspaceActions entry into a plain action list and substitutes {Workspace}.
+		No reader of WorkspaceActions has to know about groups or templates.
 
 		Environment variables such as %USERPROFILE% in the BasePaths values are expanded before
 		the machine type is resolved and the paths are built.
@@ -156,6 +157,18 @@ function Load-PathConfiguration {
 		$CustomPath = Join-Path $ModulesPath "Custom"
 		if ((Test-Path $CustomPath) -and ($CurrentModulePath -notcontains $CustomPath)) {
 			$env:PSModulePath = $env:PSModulePath + ';' + $CustomPath
+		}
+
+		# Groups flatten once, after the local merge and before the templates: the expansion below
+		# would take a group for an action list. The names stay grouped under MenuGroups, for the
+		# menus. A problem is never fatal to the load.
+		try {
+			Expand-MenuGroups -Configuration $global:Configuration
+		}
+		catch {
+			if (-not $Quiet) {
+				Write-LogWarning "Menu groups were not flattened: $($_.Exception.Message)"
+			}
 		}
 
 		# Workspace templates expand once, after the local merge, so every reader of

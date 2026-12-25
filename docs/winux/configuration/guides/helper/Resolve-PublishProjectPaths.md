@@ -10,7 +10,7 @@ Resolves a configured project's API and UI folders for `Publish-Project` from th
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`PathTemplates.Projects`](../../configuration-reference.md#path-templates--placeholder-system) | hashtable of project name (or group) to path fields | `Self` and `ExampleProject` | The project's node: found at the caller's `BasePath`, at `Projects.<Name>`, or as the first node named `<Name>` anywhere below `Projects`. Its `Api` (else `Backend`) key is the API folder, its `Ui` key the UI folder. |
-| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }` | array of 3 | The last fallback: the `BasePath` of the entry whose `Name` is the project. |
+| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 3 | The last fallback: the `BasePath` of the entry whose `Name` is the project. |
 | [`PublishProject.Projects`](../../configuration-reference.md#publish-project) `.<Name>.BasePath` | dot path | not set | Passed in by `Publish-Project` when the paths node has another name than the project. |
 
 ## Decisions

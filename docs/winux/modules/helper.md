@@ -300,6 +300,14 @@ PublishProject = @{
 - **Usage:** `DotnetRun`
 - **Alias:** dnr
 
+## [Expand-MenuGroups](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Expand-MenuGroups.ps1)
+
+- **Description:** Takes the entries of every menu section of a configuration out of their groups, and keeps the groups for the menus. [Load-PathConfiguration](bootstrap.md#load-pathconfiguration) runs it once per load, right after `Configuration.local.psd1` is merged and before [Expand-WorkspaceTemplates](#expand-workspacetemplates). A section with groups is replaced by its entries as one flat list, so everything that reads the section ([Get-OrderedEntry](#get-orderedentry), [Get-OrderedNames](#get-orderednames), [Open-Workspace](workflow.md#open-workspace)) needs to know nothing about groups; a section without groups is left as it is. It writes two runtime keys, which are not settings: `MenuGroups` holds, for every section with groups, its names still grouped - what the menu hands to [Resolve-Selection](#resolve-selection) as `-OptionGroups` - and `MenuGroupErrors` the problems found, which [Test-ConfigurationSchema](configuration.md#test-configurationschema) reports: a name used more than once in a section, group names included, and an entry that looks like a group with a mistake in it. Nothing is dropped over a repeated name: the first entry of that name is the one that opens, and an entry goes before a group. Running it again changes nothing. Sections that may have groups: `WorkspaceActions`.
+- **Parameters:** -Configuration
+- **Usage:** `Expand-MenuGroups -Configuration $global:Configuration`
+
+**See also:** [Split-MenuSection](#split-menusection) (the rule that tells a group from an entry), [Menu Groups](../configuration/configuration-reference.md#menu-groups)
+
 ## [Expand-PublishName](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Expand-PublishName.ps1)
 
 - **Description:** Pure helper of [Publish-Project](#publish-project). Replaces every `{Token}` in a name or command template with its value from `-Values` (`{Profile}`, `{Project}`, `{Part}`, `{Date}`, `{Version}` and `{Environment}` where the caller supplies them, and the path tokens from [Get-PublishPathTokens](#get-publishpathtokens) such as `{Desktop}` and `{Dev}`); token names match case-insensitively. An unknown token, or a known one without a value, throws an error that lists the known tokens, so a literal `{Token}` never reaches a file or folder name. `-NameTransform` applies to the `{Profile}` value only: `None` keeps it as-is, `Kebab` turns `My Client Test` and `MyClientTest` into `my-client-test`, `Lower` lower-cases it. Callers expanding a command or a file pattern that must match the real profile (the `dotnet publish` profile, the npm `--mode`, the appsettings files) pass `None`. An empty template returns an empty string.
@@ -318,7 +326,7 @@ Expand-PublishName -Template "{Desktop}\{Nope}" -Values @{ Desktop = "C:\Users\Y
 
 ## [Expand-WorkspaceTemplates](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Expand-WorkspaceTemplates.ps1)
 
-- **Description:** Expands every templated `WorkspaceActions` entry of a configuration in place, once per configuration load (`Load-PathConfiguration` calls it right after `Configuration.local.psd1` is merged). Every templated entry (`@{ MyProject = @{ Template = "Project" } }`) is replaced by the plain action list [Resolve-WorkspaceTemplate](#resolve-workspacetemplate) stamps out of its `WorkspaceTemplates` entry, and every plain entry gets its `{Workspace}` token substituted, so every reader of `WorkspaceActions` (`Open-Workspace`, `Close-Workspace`, `Measure-WorkspaceOpen`, `Open-Obsidian`, `Get-OrderedEntry` and the rest) sees plain action lists only. The raw templated definitions are kept under the runtime key `WorkspaceTemplateEntries` and the problems found under `WorkspaceTemplateErrors` (both written by this function only, never configuration settings): `Open-Workspace` expands from `WorkspaceTemplateEntries` again when the command line sets a template variable, and `Test-ConfigurationSchema` reports `WorkspaceTemplateErrors` instead of expanding everything a second time. The profile dot-sources this function and `Resolve-WorkspaceTemplate` before the prompt (like `Get-ConfigSetting`), so the load-time expansion never autoloads the whole Helper module. A templated entry that cannot be expanded is reported through `Write-LogError` naming the workspace and the problem ("the workspace opens nothing until this is fixed") and resolves to an empty action list - it stays in the workspace menu. Returns an object with `Expanded` (the templated names that expanded cleanly) and `Errors`. Running it again on a configuration it already expanded is a no-op that keeps the recorded `WorkspaceTemplateEntries` / `WorkspaceTemplateErrors` and returns an empty summary; a `$null` configuration also returns an empty summary.
+- **Description:** Expands every templated `WorkspaceActions` entry of a configuration in place, once per configuration load (`Load-PathConfiguration` calls it right after `Configuration.local.psd1` is merged). Every templated entry (`@{ MyProject = @{ Template = "Project" } }`) is replaced by the plain action list [Resolve-WorkspaceTemplate](#resolve-workspacetemplate) stamps out of its `WorkspaceTemplates` entry, and every plain entry gets its `{Workspace}` token substituted, so every reader of `WorkspaceActions` (`Open-Workspace`, `Close-Workspace`, `Measure-WorkspaceOpen`, `Open-Obsidian`, `Get-OrderedEntry` and the rest) sees plain action lists only. The raw templated definitions are kept under the runtime key `WorkspaceTemplateEntries` (of two workspaces with the same name only the first counts) and the problems found under `WorkspaceTemplateErrors` (both written by this function only, never configuration settings): `Open-Workspace` expands from `WorkspaceTemplateEntries` again when the command line sets a template variable, and `Test-ConfigurationSchema` reports `WorkspaceTemplateErrors` instead of expanding everything a second time. The profile dot-sources this function and `Resolve-WorkspaceTemplate` before the prompt (like `Get-ConfigSetting`), so the load-time expansion never autoloads the whole Helper module. A templated entry that cannot be expanded is reported through `Write-LogError` naming the workspace and the problem ("the workspace opens nothing until this is fixed") and resolves to an empty action list - it stays in the workspace menu. Returns an object with `Expanded` (the templated names that expanded cleanly) and `Errors`. Running it again on a configuration it already expanded is a no-op that keeps the recorded `WorkspaceTemplateEntries` / `WorkspaceTemplateErrors` and returns an empty summary; a `$null` configuration also returns an empty summary.
 - **Parameters:** -Configuration (defaults to `$global:Configuration`), -Quiet (suppresses the error output; the errors are still returned)
 - **Usage:** `Expand-WorkspaceTemplates -Configuration $global:Configuration`, `Expand-WorkspaceTemplates -Quiet`
 
@@ -1413,8 +1421,8 @@ pp -Part Ui
 
 ## [Read-MenuSelection](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Read-MenuSelection.ps1)
 
-- **Description:** Internal helper of [Resolve-Selection](#resolve-selection): prompts below the printed menu and lets the answer be typed or picked with the arrow keys. Repaints the list, a hint line and the prompt in place until Enter, then leaves the list as it was printed with the answer behind the prompt. Repaints bypass the session transcript, so the log holds the menu and its answer once. Returns `Rows` (0-based positions picked with the keys) and `Text` (what was typed). Call it only when [Test-MenuKeyInput](#test-menukeyinput) returns `$true`. Reads no configuration.
-- **Parameters:** -Option, -Prompt, -ForegroundColor, -DefaultRow, -Open, -Multiple, -PageSize, -Detached
+- **Description:** Internal helper of [Resolve-Selection](#resolve-selection): prompts below the printed menu and lets the answer be typed or picked with the arrow keys. Repaints the list, a hint line and the prompt in place until Enter, then leaves the list as it was printed with the answer behind the prompt. Repaints bypass the session transcript, so the log holds the menu and its answer once. Returns `Rows` (0-based positions picked with the keys) and `Text` (what was typed). With `-EnterOpensGroup` Enter on a highlighted group opens or closes it instead of taking it, and the hint line says so; Space still ticks it where several may be picked. Call it only when [Test-MenuKeyInput](#test-menukeyinput) returns `$true`. Reads no configuration.
+- **Parameters:** -Option, -Prompt, -ForegroundColor, -DefaultRow, -Open, -Multiple, -EnterOpensGroup, -PageSize, -Detached
 - **Usage:** `Read-MenuSelection -Option $displayItems -Prompt "Select one: " -Multiple`
 
 The wait for a key is polled, so Ctrl+C stops it at once. When the window is moved or resized the menu is repainted in place as soon as the size settles. After an error message the printed list can no longer be repainted; `-Detached` makes the next arrow key draw a copy above the prompt, which is removed again. If the window becomes shorter than the menu, the rows that scrolled out at the top stay in the scrollback.
@@ -1652,8 +1660,8 @@ Resolve-RunProjectSteps -Skip Docker
 
 ## [Resolve-Selection](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Resolve-Selection.ps1)
 
-- **Description:** The canonical interactive menu selector used throughout the system. Presents a numbered menu and returns the selected option(s), picked with the arrow keys or typed by number or name. Supports a flat mode (simple Yes/No or custom option list) and a hierarchical mode (when `-GroupsConfig` is provided) that navigates nested groups - each item is selectable by its dot-notation index path (`1.2`) or by its own group/item name - with automatic expansion of parent groups, and returns the matching lookup entries (`GroupName`, `SubgroupName`, `PathNames`, `Path`, `StructureType`, ...) rather than strings. Invalid items in `-InputObject` are reported and the valid ones returned, in both modes. Honors a default option via `-DefaultOptionIndex` so pressing Enter with no input selects it, and doubles as a destructive-action safeguard via `-ConfirmationMessage`.
-- **Parameters:** -OptionList, -InputObject, -MenuTitle, -HideMenuTitle, -HideSelection, -PromptMessage, -HidePromptMessage, -AllowEmptyPromptResponse, -AllowMultipleSelections, -DefaultOptionIndex, -ConfirmationMessage, -GroupsConfig
+- **Description:** The canonical interactive menu selector used throughout the system. Presents a numbered menu and returns the selected option(s), picked with the arrow keys or typed by number or name. Supports a flat mode (simple Yes/No or custom option list, shown inside groups when `-OptionGroups` is given; a group stands for every option in it when several may be picked) and a hierarchical mode (when `-GroupsConfig` is provided) that navigates nested groups - each item is selectable by its dot-notation index path (`1.2`) or by its own group/item name - with automatic expansion of parent groups, and returns the matching lookup entries (`GroupName`, `SubgroupName`, `PathNames`, `Path`, `StructureType`, ...) rather than strings. Invalid items in `-InputObject` are reported and the valid ones returned, in both modes. Honors a default option via `-DefaultOptionIndex` so pressing Enter with no input selects it, and doubles as a destructive-action safeguard via `-ConfirmationMessage`.
+- **Parameters:** -OptionList, -InputObject, -MenuTitle, -HideMenuTitle, -HideSelection, -PromptMessage, -HidePromptMessage, -AllowEmptyPromptResponse, -AllowMultipleSelections, -DefaultOptionIndex, -ConfirmationMessage, -GroupsConfig, -OptionGroups
 - **Usage:** `Resolve-Selection`, `Resolve-Selection -OptionList @("Alpha", "Beta", "Gamma")`, `Resolve-Selection -OptionList @("English", "Espanol", "Francais") -PromptMessage "Select a language"`, `Resolve-Selection -OptionList @("Alpha", "Beta", "Gamma") -DefaultOptionIndex 1`, `Resolve-Selection -GroupsConfig $Configuration.BrowserGroups -AllowMultipleSelections`, `Resolve-Selection -ConfirmationMessage "Are you sure?"`
 
 | Key                               | Effect                                                                                                      |
@@ -1662,7 +1670,7 @@ Resolve-RunProjectSteps -Skip Docker
 | Space                             | With `-AllowMultipleSelections`: tick or untick the highlighted option.                                       |
 | Right, Left                       | Nested menus: open the highlighted group; close it, or go to the group around the highlighted option.         |
 | Tab                               | Nested menus: open every group, or close them all when none is closed.                                       |
-| Enter                             | Take the ticked options, otherwise the highlighted one, otherwise what is typed.                             |
+| Enter                             | Take the ticked options, otherwise the highlighted one, otherwise what is typed. With `-OptionGroups`, on a highlighted group with nothing ticked or typed: open or close it. |
 | Any other character               | Type a number or name. This clears the highlight and the ticks; an arrow key clears the typed text.          |
 | Escape                            | Start over, with the groups open or closed as at the start. It does not cancel; Ctrl+C does.                 |
 
@@ -1671,6 +1679,8 @@ The highlight starts on the default option when there is one. Otherwise there is
 A typed answer that names several options is asked again unless `-AllowMultipleSelections` is set. When picks from a hierarchical menu overlap (a group and one of its items), each entry is returned once.
 
 Used by `Open-Browser`, `Open-Project`, `Set-Locale`, `Set-DisplayLanguage`, `Configure-NerdFont`, and others as the shared selection primitive. In flat mode it accepts a number (1-based) or the literal option text. In hierarchical mode (`-GroupsConfig`), parent groups expand to their direct children automatically, and `-AllowMultipleSelections` permits space/comma-separated picks. Pre-selected values can be passed via `-InputObject` (or the pipeline) to skip the interactive prompt entirely. An invalid hierarchical pre-selection reports the offending value(s) (naming the caller) and returns `$null` rather than executing a bare `break`, which would propagate out of the function into the nearest loop in the caller (e.g. `Open-Workspace`'s action loop) and silently abort every remaining action - callers already handle `$null`.
+
+**A flat list inside groups (`-OptionGroups`).** `-OptionList` stays the list of options and `-OptionGroups` is the same list as a tree, the one [Expand-MenuGroups](#expand-menugroups) keeps for a section. The menu shows the options inside their groups and numbers them accordingly (`2.1`), and the answer is what it is without groups: the names picked. Enter and Right open a group. With `-AllowMultipleSelections` a group can be picked as well, and stands for every option in it: ticked with Space, or by its name or number, typed or passed as `-InputObject`. Each option is returned once, however often it was picked, and an option goes before a group of the same name. In a menu that takes one answer a group is an invalid selection. An option that is not in the tree, such as an `All` the caller adds, is shown below it. An option can be picked by name whether or not its group is open. A default option is not highlighted, because its group may be closed; Enter on an untouched menu still returns it. An empty or `$null` tree shows the flat list. Every menu built from a section that may have [groups](../configuration/configuration-reference.md#menu-groups) uses it.
 
 `-ConfirmationMessage` turns the menu into a safeguard for destructive actions (used by [Docker-Cleanup](workflow.md#docker-cleanup)): the message is rendered as the prompt in red, and when the OptionList contains "No" - it does by default - pressing Enter selects it, so the destructive path always takes an explicit "Yes". An explicitly passed `-PromptMessage` or `-DefaultOptionIndex` still wins, and `-InputObject` bypasses the prompt entirely, so never pass it on a confirmation call.
 
@@ -1688,6 +1698,7 @@ Used by `Open-Browser`, `Open-Project`, `Set-Locale`, `Set-DisplayLanguage`, `Co
 | `-DefaultOptionIndex`       | `int`      | 1-based index of the option returned when the user presses Enter (`0` = no default).                   |
 | `-ConfirmationMessage`      | `string`   | Destructive-action safeguard: shows the message as a red prompt and defaults Enter to "No".            |
 | `-GroupsConfig`             | `object`   | Hierarchical group definitions (hashtable). Enables nested menu navigation and expansion.              |
+| `-OptionGroups`             | `object[]` | The options of `-OptionList` inside their groups. With `-AllowMultipleSelections` a group stands for every option in it, otherwise it cannot be picked. Ignored with `-GroupsConfig`. |
 
 ```powershell
 # Basic flat menu - the user has to choose
@@ -1702,6 +1713,9 @@ Resolve-Selection -OptionList @("English", "Espanol", "Francais") -PromptMessage
 
 # Hierarchical browser-group menu with multi-select support
 Resolve-Selection -GroupsConfig $Configuration.BrowserGroups -AllowMultipleSelections
+
+# The workspaces inside their groups; returns the picked name
+Resolve-Selection -OptionList @(Get-OrderedNames $Configuration.WorkspaceActions) -OptionGroups @(Get-ConfigSetting -Path 'MenuGroups.WorkspaceActions' -Default @())
 
 # Destructive-action safeguard: red prompt, Enter defaults to "No"
 if ((Resolve-Selection -ConfirmationMessage "Are you sure you want to delete all volumes?") -eq "Yes") { ... }
@@ -1755,7 +1769,7 @@ $templates = @{ Project = @{
 
 ## [Run-Project](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Run-Project.ps1)
 
-- **Description:** Opens Windows Terminal tabs for one or more configured runnable projects. Selects from `Configuration.RunnableProjectMappings`, in configuration order (with optional multi-select via `Resolve-Selection`) and runs each project's configured commands in its own tab. Existing terminal tabs for a project are detected and closed first to prevent duplicates, then fresh tabs are opened; behind the optional Docker step, the project's Docker Compose source is resolved via `Resolve-ProjectDockerCompose` (prompting for the database provider when several are configured) and Docker is started when required. Both the project selection and database provider menus default to the first option when Enter is pressed.
+- **Description:** Opens Windows Terminal tabs for one or more configured runnable projects. Selects from `Configuration.RunnableProjectMappings`, in configuration order (with optional multi-select via `Resolve-Selection`) and runs each project's configured commands in its own tab. Existing terminal tabs for a project are detected and closed first to prevent duplicates, then fresh tabs are opened; behind the optional Docker step, the project's Docker Compose source is resolved via `Resolve-ProjectDockerCompose` (prompting for the database provider when several are configured) and Docker is started when required. Both the project selection and database provider menus default to the first option when Enter is pressed. Entries put inside [groups](../configuration/configuration-reference.md#menu-groups) are shown that way in the menu, and a group stands for everything in it.
 - **Implementation Note:** Passes the originating Windows Terminal handle/title into `Close-ProjectTerminals` so Docker cold-start focus changes do not cause duplicate tabs in a different terminal window.
 - **Parameters:** -Project, -InSameShell, -Skip, -Include
 - **Usage:** `Run-Project`, `Run-Project -Project "MyProject", "OtherProject"`, `Run-Project -Project "MyProject" -InSameShell:$false`, `Run-Project -Skip Docker`
@@ -1878,13 +1892,38 @@ Show-FunctionDetails -FunctionName "Open-Browser" -FunctionInfo $info
 
 **See also:** [Format-MenuView](#format-menuview), [Read-MenuSelection](#read-menuselection)
 
+## [Split-MenuSection](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Split-MenuSection.ps1)
+
+- **Description:** Takes the groups out of one [ordered section](../configuration/configuration-reference.md#ordered-sections), to any depth. Returns `Entries` (the entries without their groups, in the order they are written, as the same objects), `Tree` (the names alone, still grouped, for [Resolve-Selection](#resolve-selection)'s `-OptionGroups`), `Groups` (the names of the groups) and `Mixed` (the names of entries that look like a group with a mistake in it). Nothing marks a group, its shape does: its value is a list with at least one item, and every item is itself an entry - a single-key hashtable whose value is a list or a hashtable. `@{ Action = ... }` is an action row and never an entry, so an action list is not taken for a group. A list that holds entries next to anything else stays the entry it is written as and is named under `Mixed`. Accepts `$null`; a plain hashtable comes back as its own only entry. Reads no configuration and changes nothing. [Expand-MenuGroups](#expand-menugroups) runs it over the configuration at load.
+- **Parameters:** -Section
+- **Usage:** `(Split-MenuSection $Configuration.WorkspaceActions).Entries`
+
+```powershell
+$section = @(
+    @{ Work = @(
+            @{ MyProject = @{ Template = "Project" } }
+            @{ MyOrg = @( @{ Action = "Open-Outlook" } ) }
+        )
+    }
+    @{ Default = @( @{ Action = "Open-Obsidian" } ) }
+)
+
+# Work
+(Split-MenuSection $section).Groups
+
+# MyProject, MyOrg, Default
+Get-OrderedNames (Split-MenuSection $section).Entries
+```
+
+**See also:** [Expand-MenuGroups](#expand-menugroups), [Get-OrderedNames](#get-orderednames)
+
 ## [Step-MenuState](https://github.com/IvanPavlak/WinuX/blob/master/Windows/PowerShell/Modules/Helper/Functions/Step-MenuState.ps1)
 
 - **Description:** Applies one key press to the state of a menu and returns the new state, without any console access. Holds the rules of a menu driven by keys, listed under [Resolve-Selection](#resolve-selection). At most one of typed text and highlight is ever set, so what Enter returns is what is shown. Reads no configuration.
 - **Parameters:** -State, -Key, -PageSize
 - **Usage:** `$state = Step-MenuState -State $state -Key ([Console]::ReadKey($true)) -PageSize 10`
 
-The state holds `Count`, `Multiple`, `Default` and `Highlight` (0-based, `-1` for none), `Ticked`, `Text` and `Done`; for a menu with groups also `Depth` (the indent of every option) and `Open` and `StartOpen` (positions of the groups open now and at the start).
+The state holds `Count`, `Multiple`, `Default` and `Highlight` (0-based, `-1` for none), `Ticked`, `Text` and `Done`; for a menu with groups also `Depth` (the indent of every option), `Open` and `StartOpen` (positions of the groups open now and at the start) and `EnterOpensGroup` (Enter on a group opens or closes it, unless something is ticked or typed).
 
 **See also:** [Read-MenuSelection](#read-menuselection), [Format-MenuView](#format-menuview)
 

@@ -32,6 +32,10 @@ function Read-MenuSelection {
 	.PARAMETER Multiple
 		Lets Space tick several options.
 
+	.PARAMETER EnterOpensGroup
+		Enter on a highlighted group opens or closes it instead of picking it, unless something is
+		ticked. With -Multiple a group is picked by ticking it.
+
 	.PARAMETER PageSize
 		The most options shown at once, which is how many were printed. Defaults to 15.
 
@@ -71,6 +75,9 @@ function Read-MenuSelection {
 		[switch]$Multiple,
 
 		[Parameter(Mandatory = $false)]
+		[switch]$EnterOpensGroup,
+
+		[Parameter(Mandatory = $false)]
 		[ValidateRange(1, [int]::MaxValue)]
 		[int]$PageSize = 15,
 
@@ -83,19 +90,20 @@ function Read-MenuSelection {
 	$promptColor = $PSStyle.Foreground.FromConsoleColor($ForegroundColor)
 	$depth = @($Option | ForEach-Object { [int]$_.Depth })
 	$hasGroups = @($depth | Where-Object { $_ -gt 0 }).Count -gt 0
-	$hint = " Up/Down move, $(if ($hasGroups) { 'Right/Left open/close, Tab all, ' })$(if ($Multiple) { 'Space tick, ' })Enter select"
+	$hint = " Up/Down move, $(if ($hasGroups) { 'Right/Left open/close, Tab all, ' })$(if ($Multiple) { 'Space tick, ' })Enter select$(if ($hasGroups -and $EnterOpensGroup) { ' or open/close' })"
 
 	$state = [PSCustomObject]@{
-		Count     = $Option.Count
-		Multiple  = [bool]$Multiple
-		Default   = $DefaultRow
-		Highlight = $DefaultRow
-		Ticked    = @()
-		Text      = ''
-		Done      = $false
-		Depth     = $depth
-		Open      = @($Open | Sort-Object)
-		StartOpen = @($Open | Sort-Object)
+		Count           = $Option.Count
+		Multiple        = [bool]$Multiple
+		EnterOpensGroup = [bool]$EnterOpensGroup
+		Default         = $DefaultRow
+		Highlight       = $DefaultRow
+		Ticked          = @()
+		Text            = ''
+		Done            = $false
+		Depth           = $depth
+		Open            = @($Open | Sort-Object)
+		StartOpen       = @($Open | Sort-Object)
 	}
 
 	$isAttached = -not $Detached

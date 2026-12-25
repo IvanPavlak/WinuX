@@ -90,6 +90,8 @@ WorkspaceActions = @{
 }
 ```
 
+**Groups**: A workspace may sit inside a named group, `@{ Work = @( @{ NewWorkspace = @( ... ) } ) }`, to any depth. A group is an entry whose list holds only entries. Only the menu shows groups: `$global:Configuration.WorkspaceActions` is flat after the load (`Expand-MenuGroups`), and a workspace is always named by its own name; the name of a group stands for every workspace in it. Names are unique within the section, group names included. Every other menu section takes groups the same way (`ProjectActions`, `VSCodeProjects` and so on, listed under Menu Groups in the configuration reference). A new menu section goes into the list in `Expand-MenuGroups`, and its menu passes `-OptionGroups @(Get-ConfigSetting -Path 'MenuGroups.<Section>' -Default @())` to `Resolve-Selection`.
+
 **Available actions**: Any exported function name. Common ones:
 
 - `Open-Project` - with `@{ Project = "Name" }`

@@ -54,6 +54,7 @@ function Open-VSCode {
 	$resolveParams = @{
 		InputObject              = $Folder
 		OptionList               = $vsCodeProjects.Name
+		OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.VSCodeProjects' -Default @())
 		MenuTitle                = "[Available VSCode Folders]"
 		AllowEmptyPromptResponse = $true
 		AllowMultipleSelections  = $true

@@ -82,4 +82,12 @@ Describe "Open-VSCode" {
 
 		Should -Invoke Start-VSCodeDetached -Times 0
 	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration.MenuGroups = @{ VSCodeProjects = @(, @{ Work = @(, @{ WinuX = "WinuX" }) }) }
+
+		$null = Open-VSCode -Folder WinuX
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
+	}
 }

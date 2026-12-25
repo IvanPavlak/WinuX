@@ -9,7 +9,7 @@ Tests whether a machine is online (reachable via ICMP ping) and returns a boolea
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`WakeOnLanConfig`](../../configuration-reference.md#wake-on-lan-configuration) | ordered list of machines (one single-key hashtable each) | `@()` (empty) | The machines `-Machine` can name. Only each entry's `Address` (IP or hostname) is read here - it is the ping target. Not read at all when `-Address` is passed. Empty, or a machine with no `Address`, makes the function return `$false`. |
+| [`WakeOnLanConfig`](../../configuration-reference.md#wake-on-lan-configuration) | ordered list of machines (one single-key hashtable each), optionally in [groups](../../configuration-reference.md#menu-groups) | `@()` (empty) | The machines `-Machine` can name. Only each entry's `Address` (IP or hostname) is read here - it is the ping target. Not read at all when `-Address` is passed. Empty, or a machine with no `Address`, makes the function return `$false`. |
 
 ## Decisions
 

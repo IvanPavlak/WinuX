@@ -7,6 +7,8 @@ BeforeAll {
 
 	. "$FunctionsPath\Open-Workspace.ps1"
 	. "$FunctionsPath\Resolve-WorkspaceActions.ps1"
+	. "$FunctionsPath\Format-WorkspaceInvocation.ps1"
+	. "$FunctionsPath\Start-AlongsideWorkspace.ps1"
 	. (Join-Path $ModuleRoot "Helper\Functions\Get-OrderedNames.ps1")
 	. (Join-Path $ModuleRoot "Helper\Functions\Get-OrderedEntry.ps1")
 	. (Join-Path $ModuleRoot "Helper\Functions\Resolve-WorkspaceTemplate.ps1")
@@ -19,7 +21,7 @@ BeforeAll {
 	# order the menu offers them. Setting a workspace replaces its entry and keeps the rest,
 	# so a test can define several workspaces and still control the order they appear in.
 	function Set-TestWorkspace {
-		param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][array]$Actions)
+		param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowEmptyCollection()][array]$Actions)
 		$kept = @($global:Configuration.WorkspaceActions | Where-Object { $_ -and -not $_.ContainsKey($Name) })
 		$global:Configuration.WorkspaceActions = @($kept + @{ $Name = $Actions })
 	}
@@ -45,6 +47,7 @@ BeforeAll {
 		param(
 			$InputObject,
 			$OptionList,
+			$OptionGroups,
 			$MenuTitle,
 			$PromptMessage,
 			[switch]$AllowEmptyPromptResponse,
@@ -564,19 +567,15 @@ Describe "Open-Workspace" {
 			$script:benchmarkCalls[0].LayoutTimings | Should -BeNullOrEmpty
 		}
 
-		It "times the Open-Project action too and writes one row per workspace of a multi-workspace run" {
+		It "times the Open-Project action too" {
 			Set-TestWorkspace 'TestWorkspace' @(
 				@{ Action = 'Open-Project'; Parameters = @{ Project = 'ProjectA' } }
 			)
-			Set-TestWorkspace 'SecondWorkspace' @(
-				@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } }
-			)
 
-			Open-Workspace -Workspace 'TestWorkspace', 'SecondWorkspace'
+			Open-Workspace -Workspace 'TestWorkspace'
 
-			$script:benchmarkCalls.Count | Should -Be 2
+			$script:benchmarkCalls.Count | Should -Be 1
 			@($script:benchmarkCalls[0].ActionTimings.Action) | Should -Be @('Open-Project')
-			$script:benchmarkCalls[1].Workspace | Should -Be 'SecondWorkspace'
 		}
 
 		It "attaches the layout phase record only when it was produced by this open" {
@@ -624,6 +623,24 @@ Describe "Open-Workspace" {
 			Open-Workspace
 
 			@($script:resolveSelectionCalls[0].OptionList) | Should -Be @('Zulu', 'Alpha')
+		}
+
+		It "hands the menu the groups the workspaces are written in, and opens one by its name" {
+			Set-TestWorkspace 'Zulu' @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
+			Set-TestWorkspace 'Alpha' @(@{ Action = 'Test-ActionTwo'; Parameters = @{ Beta = 2 } })
+			$global:Configuration.MenuGroups = @{ WorkspaceActions = @(@{ Work = @(, @{ Zulu = 'Zulu' }) }, @{ Alpha = 'Alpha' }) }
+			Mock Resolve-Selection {
+				param($InputObject, $OptionList, $OptionGroups, $MenuTitle, $PromptMessage, [switch]$AllowEmptyPromptResponse, [switch]$AllowMultipleSelections)
+				$script:menuCall = [PSCustomObject]@{ OptionList = @($OptionList); Top = @($OptionGroups | ForEach-Object { @($_.Keys)[0] }); Inside = @($OptionGroups[0].Work | ForEach-Object { @($_.Keys)[0] }) }
+				'Alpha'
+			}
+
+			Open-Workspace
+
+			$script:menuCall.OptionList | Should -Be @('Zulu', 'Alpha')
+			$script:menuCall.Top | Should -Be @('Work', 'Alpha')
+			$script:menuCall.Inside | Should -Be @('Zulu')
+			@($script:invokedActions | ForEach-Object { $_.Name }) | Should -Be @('Test-ActionTwo')
 		}
 	}
 
@@ -1014,15 +1031,6 @@ Describe "Open-Workspace" {
 			$script:workspaceStateCalls[0].ShellWindowHandle | Should -Be 0
 		}
 
-		It "records one entry per selected workspace" {
-			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
-			Set-TestWorkspace 'WorkspaceB' @(@{ Action = 'Test-ActionTwo'; Parameters = @{ Beta = 2 } })
-
-			Open-Workspace -Workspace @('WorkspaceA', 'WorkspaceB')
-
-			@($script:workspaceStateCalls.Workspace) | Should -Be @('WorkspaceA', 'WorkspaceB')
-		}
-
 		It "lets a plain open claim what is already on screen" {
 			# Otherwise an app that was already running produced no new window, is never recorded,
 			# and survives every teardown from then on.
@@ -1034,18 +1042,6 @@ Describe "Open-Workspace" {
 
 			$script:workspaceStateCalls[0].AdoptUnclaimed | Should -BeTrue
 			$script:workspaceStateCalls[0].Append | Should -BeFalse
-		}
-
-		It "only lets the first workspace of a plain run claim, and appends the rest" {
-			# Adopting twice would have both entries claim the same windows, and each would then
-			# protect them from the other's teardown.
-			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
-			Set-TestWorkspace 'WorkspaceB' @(@{ Action = 'Test-ActionTwo'; Parameters = @{ Beta = 2 } })
-
-			Open-Workspace -Workspace @('WorkspaceA', 'WorkspaceB')
-
-			@($script:workspaceStateCalls.AdoptUnclaimed) | Should -Be @($true, $false)
-			@($script:workspaceStateCalls.Append) | Should -Be @($false, $true)
 		}
 
 		It "never claims on an alongside open, which would steal another workspace's windows" {
@@ -1211,57 +1207,179 @@ Describe "Open-Workspace" {
 		}
 	}
 
-	It "stops processing later selected workspaces when an earlier workspace contains Return" {
-		Set-TestWorkspace 'WorkspaceA' @(
-			@{ Action = 'Return'; Parameters = @{} }
-		)
-		Set-TestWorkspace 'WorkspaceB' @(
-			@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 5 } }
-		)
+	Context "opening several workspaces" {
+		BeforeEach {
+			# What happened, in order, so that a test can say what came before the hand-over
+			$script:events = @()
+			$script:handOvers = @()
+			$script:windowComesUp = $true
+			Mock Start-AlongsideWorkspace {
+				$script:events += "next:$($Workspace -join ',')"
+				$script:handOvers += [PSCustomObject]@{ Workspace = @($Workspace); Project = $Project; ExtraArgs = @($ExtraArgs); StartUtc = $StartUtc; TimeoutSeconds = $TimeoutSeconds }
+				$script:windowComesUp
+			}
+			Mock Terminate-WindowsTerminalTabs {
+				$script:events += "close:$(if ($OnlyCurrent) { 'this tab' } elseif ($IncludeCurrent) { 'all' } else { 'the others' })"
+			}
+			Mock Save-WorkspaceState { $script:events += "record:$Workspace" }
 
-		Open-Workspace -Workspace @('WorkspaceA', 'WorkspaceB')
-
-		$script:invokedActions.Count | Should -Be 0
-	}
-
-	It "continues to later selected workspaces when an earlier one has no configured actions" {
-		Set-TestWorkspace 'WorkspaceB' @(
-			@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 99 } }
-		)
-
-		Open-Workspace -Workspace @('WorkspaceA', 'WorkspaceB')
-
-		$script:invokedActions.Count | Should -Be 1
-		$script:invokedActions[0].Name | Should -Be 'Test-ActionOne'
-		$script:invokedActions[0].Alpha | Should -Be 99
-	}
-
-	It "recomputes desktop offset per selected workspace when opening alongside" {
-		$env:OPEN_WORKSPACE_ALONGSIDE_SHELL = '1'
-		Set-TestWorkspace 'WorkspaceA' @(
-			@{ Action = 'Set-WorkspaceWindowLayout'; Parameters = @{ WorkspaceName = 'WorkspaceA' } }
-		)
-		Set-TestWorkspace 'WorkspaceB' @(
-			@{ Action = 'Set-WorkspaceWindowLayout'; Parameters = @{ WorkspaceName = 'WorkspaceB' } }
-		)
-
-		$script:nextDesktopValues = @(4, 7)
-		Mock Get-VirtualDesktopCount {
-			$next = $script:nextDesktopValues[0]
-			$script:nextDesktopValues = @($script:nextDesktopValues | Select-Object -Skip 1)
-			$next
+			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 } })
+			Set-TestWorkspace 'WorkspaceB' @(@{ Action = 'Test-ActionTwo'; Parameters = @{ Beta = 2 } })
+			Set-TestWorkspace 'WorkspaceC' @(@{ Action = 'Test-ActionTwo'; Parameters = @{ Beta = 3 } })
 		}
 
-		Open-Workspace -Workspace @('WorkspaceA', 'WorkspaceB') -Alongside
+		It "opens the first and leaves the others, in order, to the next shell" {
+			$before = [DateTimeOffset]::UtcNow
 
-		Should -Invoke Get-VirtualDesktopCount -Times 2 -Exactly
-		$script:setLayoutCalls.Count | Should -Be 2
-		$script:setLayoutCalls[0].WorkspaceName | Should -Be 'WorkspaceA'
-		$script:setLayoutCalls[0].DesktopOffset | Should -Be 4
-		$script:setLayoutCalls[0].Alongside | Should -BeTrue
-		$script:setLayoutCalls[1].WorkspaceName | Should -Be 'WorkspaceB'
-		$script:setLayoutCalls[1].DesktopOffset | Should -Be 7
-		$script:setLayoutCalls[1].Alongside | Should -BeTrue
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB', 'WorkspaceC'
+
+			@($script:invokedActions.Name) | Should -Be @('Test-ActionOne')
+			$script:events | Should -Be @('record:WorkspaceA', 'next:WorkspaceB,WorkspaceC')
+			# The window has to be there before this shell may end, and the duration counts from the start
+			$script:handOvers[0].TimeoutSeconds | Should -BeGreaterThan 0
+			$script:handOvers[0].StartUtc | Should -BeGreaterOrEqual $before.AddSeconds(-1)
+			$script:handOvers[0].StartUtc | Should -BeLessOrEqual ([DateTimeOffset]::UtcNow)
+		}
+
+		It "hands nothing over when one workspace is opened" {
+			Open-Workspace -Workspace 'WorkspaceA'
+
+			$script:events | Should -Be @('record:WorkspaceA')
+		}
+
+		It "opens a workspace that is named twice once" {
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB', 'WorkspaceA', 'WorkspaceB'
+
+			$script:events | Should -Be @('record:WorkspaceA', 'next:WorkspaceB')
+		}
+
+		It "goes on the same way inside an alongside shell" {
+			$env:OPEN_WORKSPACE_ALONGSIDE_SHELL = '1'
+
+			Open-Workspace -Workspace 'WorkspaceB', 'WorkspaceC' -Alongside
+
+			@($script:invokedActions.Name) | Should -Be @('Test-ActionTwo')
+			$script:events | Should -Be @('record:WorkspaceB', 'next:WorkspaceC')
+			Should -Invoke Get-VirtualDesktopCount -Times 1 -Exactly
+		}
+
+		It "hands over before it ends with <Case>" -ForEach @(
+			@{ Case = '-OnlyCurrent'; Parameters = @{ OnlyCurrent = $true }; Expected = @('record:WorkspaceA', 'next:WorkspaceB', 'close:this tab') }
+			# -IncludeCurrent stops Windows Terminal itself, the window of the next workspace with it
+			@{ Case = '-IncludeCurrent'; Parameters = @{ IncludeCurrent = $true }; Expected = @('record:WorkspaceA', 'close:the others', 'next:WorkspaceB', 'close:this tab') }
+		) {
+			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Terminate-WindowsTerminalTabs'; Parameters = $Parameters })
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB'
+
+			$script:events | Should -Be $Expected
+			$script:handOvers.Count | Should -Be 1
+		}
+
+		It "opens the next one also when closing the other terminals fails" {
+			Mock Write-LogError { }
+			Mock Terminate-WindowsTerminalTabs {
+				if (-not $OnlyCurrent) { throw 'made up' }
+				$script:events += 'close:this tab'
+			}
+			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Terminate-WindowsTerminalTabs'; Parameters = @{ IncludeCurrent = $true } })
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB'
+
+			$script:events | Should -Be @('record:WorkspaceA', 'next:WorkspaceB', 'close:this tab')
+			Should -Invoke Write-LogError -Times 1 -Exactly -ParameterFilter { $Message -like '*made up*' }
+		}
+
+		It "closes every terminal as configured when nothing follows" {
+			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Terminate-WindowsTerminalTabs'; Parameters = @{ IncludeCurrent = $true } })
+
+			Open-Workspace -Workspace 'WorkspaceA'
+
+			$script:events | Should -Be @('record:WorkspaceA', 'close:all')
+		}
+
+		It "keeps its tab open when the next window does not come up" {
+			$script:windowComesUp = $false
+			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Terminate-WindowsTerminalTabs'; Parameters = @{ OnlyCurrent = $true } })
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB'
+
+			$script:events | Should -Be @('record:WorkspaceA', 'next:WorkspaceB')
+		}
+
+		It "hands over when closing its tab is skipped, in one of the workspace's own project tabs" {
+			$global:Configuration.ProjectTerminals = @(@{ Name = 'ProjectA'; Paths = @('Api') })
+			Set-TestWorkspace 'WorkspaceA' @(
+				@{ Action = 'Open-Project'; Parameters = @{ Project = 'ProjectA' } },
+				@{ Action = 'Terminate-WindowsTerminalTabs'; Parameters = @{ OnlyCurrent = $true } }
+			)
+			$env:WT_PROJECT_TAB = 'ProjectA.Api'
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB'
+
+			$script:events | Should -Be @('record:WorkspaceA', 'next:WorkspaceB')
+		}
+
+		It "opens nothing else after a workspace with Return" {
+			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Return'; Parameters = @{} })
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB'
+
+			$script:events.Count | Should -Be 0
+			$script:invokedActions.Count | Should -Be 0
+		}
+
+		It "opens the next one in its place when the first has <Case>" -ForEach @(
+			@{ Case = 'no actions'; Actions = @() }
+			@{ Case = 'no action for this machine'; Actions = @(@{ Action = 'Test-ActionOne'; Parameters = @{ Alpha = 1 }; Machine = 'Laptop' }) }
+		) {
+			Set-TestWorkspace 'WorkspaceA' $Actions
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB', 'WorkspaceC'
+
+			@($script:invokedActions.Name) | Should -Be @('Test-ActionTwo')
+			$script:events | Should -Be @('record:WorkspaceB', 'next:WorkspaceC')
+			$script:rerunCommandCalls[0].Command | Should -Be "Open-Workspace -Workspace 'WorkspaceB', 'WorkspaceC'"
+		}
+
+		It "records the first and the ones that follow for a rerun" {
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB', 'WorkspaceC'
+
+			$script:rerunCommandCalls[0].Command | Should -Be "Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB', 'WorkspaceC'"
+		}
+
+		It "leaves a later one that still stands alongside as it is" {
+			Mock Get-WorkspaceOpenProtection {
+				[PSCustomObject]@{ Entries = @([ordered]@{ Workspace = 'WorkspaceB'; Alongside = $true }); WindowHandles = New-Object 'System.Collections.Generic.HashSet[IntPtr]' }
+			}
+			Mock Write-LogWarning { }
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB', 'WorkspaceC'
+
+			$script:events | Should -Be @('record:WorkspaceA', 'next:WorkspaceC')
+			$script:rerunCommandCalls[0].Command | Should -Be "Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceC'"
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -like '*[[]WorkspaceB]*' }
+			# Only the one this shell opens is taken over; the names after it would lose their windows
+			Should -Invoke Get-WorkspaceOpenProtection -Times 1 -Exactly -ParameterFilter { @($Opening).Count -eq 1 -and @($Opening)[0] -eq 'WorkspaceA' }
+		}
+
+		It "passes on -Project and the other arguments" {
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB' -Project 'ProjectA' -Override -CustomParam 'some value'
+
+			$script:handOvers[0].Project | Should -Be 'ProjectA'
+			$script:handOvers[0].ExtraArgs | Should -Be @('-Override', '-CustomParam', 'some value')
+		}
+
+		It "keeps a project picked in the menu to the workspace it was picked for" {
+			$global:Configuration.ProjectActions = @(, @{ ProjectA = @(, @{ Action = 'Open-Browser' }) })
+			Set-TestWorkspace 'WorkspaceA' @(@{ Action = 'Open-Project' })
+			Mock Resolve-Selection { if ($MenuTitle -match 'projects') { 'ProjectA' } else { $InputObject } }
+
+			Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB'
+
+			$script:handOvers[0].Project | Should -BeNullOrEmpty
+			$script:rerunCommandCalls[0].Command | Should -Be "Open-Workspace -Workspace 'WorkspaceA', 'WorkspaceB'"
+		}
 	}
 
 	It "forwards desktop offset and pre-captured windows to Set-WorkspaceWindowLayout when opening alongside" {

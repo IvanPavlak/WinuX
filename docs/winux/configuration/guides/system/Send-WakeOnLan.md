@@ -10,7 +10,7 @@ Sends Wake-on-LAN magic packets to one or more machines configured in `WakeOnLan
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`DefaultWakeOnLanMachine`](../../configuration-reference.md#wake-on-lan-configuration) | string | empty string | Which machine `Send-WakeOnLan` targets when you press [Enter] with no argument. |
-| [`WakeOnLanConfig`](../../configuration-reference.md#wake-on-lan-configuration) | ordered list of machines (one single-key hashtable each) | `@()` (empty) | Every machine `Send-WakeOnLan` can wake: the machine name is the key, its MAC address, broadcast address, port and optional `Address` are the value. The menu follows the order you write them in. |
+| [`WakeOnLanConfig`](../../configuration-reference.md#wake-on-lan-configuration) | ordered list of machines (one single-key hashtable each), optionally in [groups](../../configuration-reference.md#menu-groups) | `@()` (empty) | Every machine `Send-WakeOnLan` can wake: the machine name is the key, its MAC address, broadcast address, port and optional `Address` are the value. The menu follows the order you write them in. |
 
 ## Decisions
 

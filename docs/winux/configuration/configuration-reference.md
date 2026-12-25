@@ -22,7 +22,8 @@ WorkspaceActions = @(
 ```
 
 The menu follows the order they are written in, and an entry is defined exactly once - there is no
-separate name list to keep in sync with the definitions. A plain hashtable cannot carry the order:
+separate name list to keep in sync with the definitions. Entries can also be put inside
+[groups](#menu-groups). A plain hashtable cannot carry the order:
 `Import-PowerShellDataFile` returns a `System.Collections.Hashtable`, and key order is lost at load
 time, so a hashtable-shaped section renders sorted instead of following the file.
 `Test-ConfigurationSchema` reports a section still written as a hashtable.
@@ -41,6 +42,63 @@ Reading one from PowerShell:
 Get-OrderedNames $global:Configuration.WorkspaceActions            # the names, in menu order
 Get-OrderedEntry $global:Configuration.WorkspaceActions "WinuX"    # one entry, by name
 ```
+
+---
+
+## Menu Groups
+
+The entries of a menu section can be put inside named groups, to any depth, next to entries without one. Groups are optional, and only the menus know them.
+
+**Keys:**
+
+- [Ordered sections](#ordered-sections): `WorkspaceActions`, `ProjectActions`, `AcrobatPdfGroups`, `WakeOnLanConfig`, `Locales`, `KeyboardLayoutSets`, `NerdFonts`
+- Lists of records with a `Name`: `VSCodeProjects`, `VisualStudioSolutions`, `ProjectTerminals`, `RunnableProjectMappings`, `DockerCleanupActions`
+
+A group is `@{ <GroupName> = @( <entries> ) }`, anywhere an entry can stand:
+
+```powershell
+WorkspaceActions = @(
+    @{ Default = @( <actions> ) }
+    @{ Work = @(
+            @{ MyProject = @{ Template = "Project" } }
+            @{ Clients = @(
+                    @{ MyOrg = @( <actions> ) }
+                )
+            }
+        )
+    }
+)
+
+VSCodeProjects = @(
+    @{ Work = @(
+            @{ Name = "MyProject"; Path = "Projects.MyProject.Root" }
+            @{ Name = "MyRepo"; Path = "Projects.MyRepo.Root" }
+        )
+    }
+    @{ Name = "MyOrg"; Path = "Projects.MyOrg.Root" }
+)
+```
+
+The menu starts with its groups closed ([`MenuOpenLevels`](#menu-open-levels)). Enter or Right opens a group, and an entry is numbered by its place:
+
+```
+   [1] Default
+ - [2] Work
+     [2.1] MyProject
+   + [2.2] Clients (1)
+```
+
+- **What makes a group.** Nothing marks one: an entry is a group when its list is not empty and everything in it is itself an entry, `@{ Name = <list or hashtable> }`, or a record with a `Name` in the record lists. `@{ Action = ... }` is an action row, so an action list is never taken for a group. An empty list is a workspace without actions.
+- **A group stands for everything in it** in a menu that takes several picks. Tick it with Space, type its number or name, or name it on the command line (`Open-Workspace Work`): each entry counts once, in the order of the configuration. In a menu that takes one pick (`Set-Locale`, `Set-KeyboardLayouts`, `Configure-NerdFont`) a group cannot be picked.
+- **Names stay flat.** Every entry is used by its own name (`Open-Workspace MyOrg`, `Open-VSCode MyRepo`), so moving it into a group or out of it changes nothing but the menu. That is also why every name of a section may be used once only, group names included. `Test-ConfigurationSchema` reports a name used twice; an entry goes before a group of the same name.
+- **Numbers follow the menu.** Adding a group changes the numbers of the entries after it, so use the name in a script or a shortcut.
+- **The local list replaces the base list whole**, groups included, as with every array.
+
+The groups are taken out once at load, right after `Configuration.local.psd1` is merged, so `$global:Configuration.WorkspaceActions` is a flat list. The names in their groups are kept under the runtime key `MenuGroups`, and the problems found under `MenuGroupErrors`; both are written by `Expand-MenuGroups` and are not settings.
+
+`BrowserGroups` and `RepositoryGroups` have groups of their own kind, where the group itself is what is opened or updated ([Browser Configuration](#browser-configuration), [Repository Groups](#repository-groups)).
+
+**Consumer functions:** `Expand-MenuGroups` (through `Split-MenuSection`), `Test-ConfigurationSchema`, and the menus: `Open-Workspace` (its project menu too), `Open-Project`, `Close-Project`, `Open-Acrobat`, `Send-WakeOnLan`, `Set-Locale`, `Set-KeyboardLayouts`, `Configure-NerdFont`, `Open-VSCode`, `Open-VisualStudio`, `Open-ProjectTerminals`, `Run-Project`, `Docker-Cleanup`
 
 ---
 
@@ -752,7 +810,8 @@ The history can be read at any time with `Get-WorkspaceBenchmark` (`-Workspace`,
 Every workspace the `Open-Workspace` menu offers, and what opening each one does. This is an
 [ordered section](#ordered-sections): one single-key hashtable per workspace, the key being the
 workspace name and the value its action list. The menu follows the order written here, and a
-workspace is defined exactly once - there is no separate workspace list.
+workspace is defined exactly once - there is no separate workspace list. Workspaces can be put inside
+named [groups](#menu-groups), and several can be [opened in order](../modules/workflow.md#opening-several-workspaces).
 
 **Key:** `WorkspaceActions` → Ordered list of `@{ <WorkspaceName> = @( <actions> ) }`, or of templated entries `@{ <WorkspaceName> = @{ Template = "<template>"; Variables = @{...}; Overrides = @{...}; Add = @(...) } }` (see [Workspace Templates](#workspace-templates))
 
@@ -822,7 +881,7 @@ WorkspaceActions = @{
 }
 ```
 
-**Consumer functions:** `Open-Workspace`, `Resolve-WorkspaceActions` (the scope filter), `Measure-WorkspaceOpen` (its pre-checks), `Resolve-WorkspaceTemplate` and `Expand-WorkspaceTemplates` (templated entries and `{Workspace}`)
+**Consumer functions:** `Open-Workspace`, `Resolve-WorkspaceActions` (the scope filter), `Measure-WorkspaceOpen` (its pre-checks), `Resolve-WorkspaceTemplate` and `Expand-WorkspaceTemplates` (templated entries and `{Workspace}`), `Expand-MenuGroups` ([groups](#menu-groups))
 
 ### Workspace Templates
 
@@ -1841,7 +1900,7 @@ How many levels of a nested menu are open at the start. A closed group shows how
 
 **Key:** `MenuOpenLevels` → a number (`1` out of the box: the top groups only); `2` also shows what is inside them, and so on; `0` shows every level
 
-**Consumer function:** `Resolve-Selection`, for the nested menus of `Open-Browser` and `Update-Repositories`
+**Consumer function:** `Resolve-Selection`, for the nested menus of `Open-Browser` and `Update-Repositories`, and for every menu whose entries are put inside [groups](#menu-groups)
 
 An option inside a closed group can still be typed by number or name. `MenuPageSize` limits how many of the shown options are visible at a time. A value that is not a number, or is negative, counts as `1`. Where a menu cannot be driven with keys every level is always shown. Set it in `Configuration.local.psd1`:
 

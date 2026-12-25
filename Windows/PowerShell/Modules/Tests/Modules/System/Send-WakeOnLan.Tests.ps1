@@ -18,6 +18,7 @@ BeforeAll {
 	function Resolve-Selection {
 		param(
 			[string[]]$OptionList,
+			$OptionGroups,
 			[string[]]$InputObject,
 			[string]$MenuTitle,
 			[string]$PromptMessage,
@@ -123,6 +124,15 @@ Describe "Send-WakeOnLan" {
 			Send-WakeOnLan
 
 			@($script:offeredOptions) | Should -Be @("TestPC", "TestServer", "All", "None")
+		}
+
+		It "Hands the groups of the section to the menu" {
+			$global:Configuration.MenuGroups = @{ WakeOnLanConfig = @(, @{ Work = @(, @{ TestPC = "TestPC" }) }) }
+			Mock Resolve-Selection { @("None") }
+
+			try { Send-WakeOnLan } finally { $global:Configuration.Remove("MenuGroups") }
+
+			Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
 		}
 	}
 

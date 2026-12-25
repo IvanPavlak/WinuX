@@ -10,8 +10,8 @@ The single place that knows which Docker Compose source a runnable project's dat
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`DockerComposeFiles`](../../configuration-reference.md#docker-compose-files) | hashtable of stack name to compose file | `@{ PostgreSQL = "docker-compose.postgresql.yml" }` | The Docker Compose stacks `Start-Containers` and `Resolve-ProjectDockerCompose` know. A relative value resolves under `MachineSpecificPaths.DockerDirectory`; an absolute path is used as-is, so non-database stacks can be registered too. |
-| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }` | array of 3 | Here only the project's `BasePath`: on the project-local branch its `Root` in `MachineSpecificPaths` is the directory holding the project's own compose file. |
-| [`RunnableProjectMappings`](../../configuration-reference.md#runnable-project-mappings) | array of `@{ Name; Commands; DatabaseProviders; UsesDocker }` | array of 2 | Per-project run details `Run-Project` and `Resolve-ProjectDockerCompose` need: which database providers a project uses, whether it needs Docker, and how its servers start. |
+| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 3 | Here only the project's `BasePath`: on the project-local branch its `Root` in `MachineSpecificPaths` is the directory holding the project's own compose file. |
+| [`RunnableProjectMappings`](../../configuration-reference.md#runnable-project-mappings) | array of `@{ Name; Commands; DatabaseProviders; UsesDocker }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 2 | Per-project run details `Run-Project` and `Resolve-ProjectDockerCompose` need: which database providers a project uses, whether it needs Docker, and how its servers start. |
 
 ## Decisions
 

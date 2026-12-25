@@ -80,6 +80,8 @@ $cases = [ordered]@{
 	All     = @{ Keys = 'End', 'Up', 'Enter'; Menu = @{ OptionList = $tall }; PageSize = 0 }
 	Groups  = @{ Keys = 'Down', 'Right', 'Down', 'Space', 'Left', 'Left', 'Tab', 'Tab', 'Down', 'Look', 'Space', 'Enter'; Menu = @{ GroupsConfig = $groups; AllowMultipleSelections = $true } }
 	Regroup = @{ Keys = 'Tab', 'Down', 'Down', 'Escape', 'Down', 'Look', 'Enter'; Menu = @{ GroupsConfig = $groups } }
+	Ticked  = @{ Keys = 'Down', 'Space', 'Enter'; Menu = @{ OptionList = $abc; OptionGroups = @(@{ Samples = @(@{ Alpha = 'Alpha' }, @{ Beta = 'Beta' }) }, @{ Gamma = 'Gamma' }); AllowMultipleSelections = $true } }
+	Heading = @{ Keys = 'Down', 'Enter', 'Look', 'Down', 'Down', 'Enter'; Menu = @{ OptionList = $abc; OptionGroups = @(@{ Samples = @(@{ Alpha = 'Alpha' }, @{ Beta = 'Beta' }) }, @{ Gamma = 'Gamma' }) } }
 	Settled = @{ Keys = 'Down', 'Narrow', 'Look', 'Enter'; Menu = @{ OptionList = $long } }
 	Resized = @{ Keys = 'Narrow', 'Down', 'Wide', 'Down', 'Narrow', 'Wide', 'Look', 'Enter'; Menu = @{ OptionList = $long } }
 }
@@ -130,6 +132,8 @@ $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ResultPath
 		@{ Case = 'All'; Expected = @('Option 59') }
 		@{ Case = 'Groups'; Expected = @('1.1', '2') }
 		@{ Case = 'Regroup'; Expected = @('1') }
+		@{ Case = 'Heading'; Expected = @('Beta') }
+		@{ Case = 'Ticked'; Expected = @('Alpha', 'Beta') }
 		@{ Case = 'Settled'; Expected = @("Long 1$(' word' * 12)") }
 		@{ Case = 'Resized'; Expected = @("Long 2$(' word' * 12)") }
 	) {
@@ -182,6 +186,14 @@ $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ResultPath
 
 	It "shows the groups as at the start when moving again after Escape" {
 		@($script:Result.Regroup.Open) -join "`n" | Should -Match '(?m)^>\+ \[1\] Group 1 \(4\)\n \+ \[2\] Group 2 \(4\)\n \+ \[3\] Group 3 \(4\)\n\n Up/Down'
+	}
+
+	It "opens a group of a flat menu with Enter, and says so" {
+		$open = @($script:Result.Heading.Open) -join "`n"
+		$screen = @($script:Result.Heading.Screen) -join "`n"
+
+		$open | Should -Match '(?m)^>- \[1\] Samples\n     \[1\.1\] Alpha\n     \[1\.2\] Beta\n   \[2\] Gamma\n\n Up/Down move, Right/Left open/close, Tab all, Enter select or open/close'
+		$screen | Should -Match '(?m)^ \+ \[1\] Samples \(2\)\n   \[2\] Gamma\n\nEnter selection.*: Beta$'
 	}
 
 	It "keeps one copy of the menu when the console is resized, blank lines around the hint" {

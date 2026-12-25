@@ -325,6 +325,27 @@ Describe "Vanilla Configuration (empty-by-default contract)" {
 		}
 	}
 
+	Context "Workspace groups" {
+		BeforeAll {
+			$helperFunctions = Join-Path $ModuleRoot "Helper\Functions"
+			. "$helperFunctions\Get-OrderedNames.ps1"
+			. "$helperFunctions\Split-MenuSection.ps1"
+			. "$helperFunctions\Expand-MenuGroups.ps1"
+			$script:Grouped = @{ WorkspaceActions = $script:BaseConfig.WorkspaceActions }
+			Expand-MenuGroups -Configuration $script:Grouped
+		}
+
+		It "Should ship the sample workspaces inside a group, as the example of one" {
+			Get-OrderedNames $script:BaseConfig.WorkspaceActions | Should -Be @("Default", "Samples", "WinuX")
+			Get-OrderedNames $script:Grouped.WorkspaceActions | Should -Be @("Default", "Example", "Fullscreen", "Empty", "WinuX")
+		}
+
+		It "Should ship no name twice and a DefaultWorkspace that is a workspace" {
+			$script:Grouped.MenuGroupErrors.Count | Should -Be 0
+			Get-OrderedNames $script:Grouped.WorkspaceActions | Should -Contain $script:BaseConfig.DefaultWorkspace
+		}
+	}
+
 	Context "Menus" {
 		It "Should show 15 options at a time" {
 			$script:BaseConfig.MenuPageSize | Should -Be 15

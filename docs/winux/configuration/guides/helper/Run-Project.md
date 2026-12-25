@@ -9,8 +9,8 @@ Opens Windows Terminal tabs for one or more configured runnable projects. Alias:
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }` | array of 3 | Which Windows Terminal tabs `Open-ProjectTerminals` creates for a project, and where each one starts. Tabs are created with `--title --suppressApplicationTitle`, so their titles are stable. |
-| [`RunnableProjectMappings`](../../configuration-reference.md#runnable-project-mappings) | array of `@{ Name; Commands; ... }` | array of 2 | Every project `Run-Project` offers, in menu order, with the command each of its terminal paths runs and which database providers it needs. |
+| [`ProjectTerminals`](../../configuration-reference.md#project-terminals) | array of `@{ Name; BasePath; Paths }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 3 | Which Windows Terminal tabs `Open-ProjectTerminals` creates for a project, and where each one starts. Tabs are created with `--title --suppressApplicationTitle`, so their titles are stable. |
+| [`RunnableProjectMappings`](../../configuration-reference.md#runnable-project-mappings) | array of `@{ Name; Commands; ... }`, optionally in [groups](../../configuration-reference.md#menu-groups) | array of 2 | Every project `Run-Project` offers, in menu order, with the command each of its terminal paths runs and which database providers it needs. |
 
 ## Decisions
 

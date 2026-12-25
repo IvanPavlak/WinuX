@@ -13,7 +13,11 @@ function Resolve-Selection {
 		shown and the answer is typed.
 		Supports two modes:
 
-		1. FLAT MODE: Simple Yes/No or custom option list.
+		1. FLAT MODE: Simple Yes/No or custom option list. With `-OptionGroups` the options are shown inside
+		   their groups and numbered accordingly ("2.1"). Enter opens and closes a group. In a menu that
+		   takes several, a group ticked with Space, or named by its number or name, stands for every
+		   option in it; in one that takes a single answer it cannot be picked. The answer is the same as
+		   without groups: the names of the options, each once.
 		2. HIERARCHICAL MODE: When `-GroupsConfig` is provided, navigates nested groups (e.g., browser URL groups).
 		   Each item is selectable by its dot-notation index path ("1.2") or by its own group/item name
 		   ("Backend"); a parent group whose children are nested groups expands to them automatically.
@@ -62,6 +66,13 @@ function Resolve-Selection {
 		explicitly passed -PromptMessage or -DefaultOptionIndex still wins. Note that
 		-InputObject bypasses the prompt entirely - do not pass it on a confirmation call.
 
+	.PARAMETER OptionGroups
+		The options of OptionList inside their groups: the tree Expand-MenuGroups keeps for a section under
+		MenuGroups. Only used without GroupsConfig. `$null` or empty shows the flat list. OptionList is
+		still needed: an option that is not in the tree ("All") is shown below it, and DefaultOptionIndex
+		counts in it. A default option is not highlighted, since its group may be closed; Enter on an
+		untouched menu returns it all the same.
+
 	.PARAMETER GroupsConfig
 		For hierarchical mode: hashtable of nested group definitions. Enables parent/child navigation and
 		expansion. Required to unlock hierarchical menu functionality.
@@ -73,6 +84,10 @@ function Resolve-Selection {
 	.EXAMPLE
 		Resolve-Selection -GroupsConfig $Configuration.BrowserGroups -AllowMultipleSelections
 		Shows a hierarchical browser group menu with multi-select support.
+
+	.EXAMPLE
+		Resolve-Selection -OptionList @(Get-OrderedNames $Configuration.WorkspaceActions) -OptionGroups @(Get-ConfigSetting -Path 'MenuGroups.WorkspaceActions' -Default @())
+		Shows the workspaces inside their groups and returns the picked name.
 
 	.EXAMPLE
 		Resolve-Selection -ConfirmationMessage "Are you sure you want to delete all volumes?"
@@ -114,10 +129,20 @@ function Resolve-Selection {
 		[string]$ConfirmationMessage,
 
 		[Parameter(Mandatory = $false)]
-		$GroupsConfig
+		$GroupsConfig,
+
+		[Parameter(Mandatory = $false)]
+		[AllowNull()]
+		[AllowEmptyCollection()]
+		[object[]]$OptionGroups
 	)
 
 	$useHierarchical = $null -ne $GroupsConfig -and $GroupsConfig.Count -gt 0
+	$isOptionTree = -not $useHierarchical -and $OptionGroups.Count -gt 0
+	if ($isOptionTree) {
+		$GroupsConfig = $OptionGroups
+		$useHierarchical = $true
+	}
 
 	if ($useHierarchical) {
 		$displayItems = [System.Collections.ArrayList]::new()
@@ -140,6 +165,34 @@ function Resolve-Selection {
 				-Depth 0
 
 			$groupIndex++
+		}
+
+		# What every answer to an option tree stands for, by number and by name: an option for itself,
+		# and a group for every option in it, where several can be picked. Of two options with the same
+		# name the first one wins, as it does in the section; an option goes before a group, and a
+		# number before any name.
+		if ($isOptionTree) {
+			$options = @($displayItems | Where-Object { $lookupMap[$_.IndexPath].DirectChildren.Count -eq 0 })
+			$groups = @(if ($AllowMultipleSelections) { $displayItems | Where-Object { $lookupMap[$_.IndexPath].DirectChildren.Count -gt 0 } })
+
+			# Options the caller adds to those of the section
+			foreach ($name in @(if ($PSBoundParameters.ContainsKey('OptionList')) { $OptionList })) {
+				if ($options.Text -contains $name) { continue }
+				$item = [PSCustomObject]@{ IndexPath = "$groupIndex"; Text = $name; Depth = 0 }
+				$displayItems.Add($item) | Out-Null
+				$options += $item
+				$groupIndex++
+			}
+
+			$lookupMap = @{}
+			foreach ($item in $options + $groups) {
+				$answer = [PSCustomObject]@{
+					Path    = $item.IndexPath
+					Options = @($options | Where-Object { "$($_.IndexPath).".StartsWith("$($item.IndexPath).") } | ForEach-Object { $_.Text })
+				}
+				if (-not $lookupMap.ContainsKey($item.Text)) { $lookupMap[$item.Text] = $answer }
+				$lookupMap[$item.IndexPath] = $answer
+			}
 		}
 	}
 
@@ -175,6 +228,10 @@ function Resolve-Selection {
 			# loop in the CALLER (e.g. Open-Workspace's action loop) and silently abort it.
 			if ($resolved.Count -eq 0) {
 				return $null
+			}
+
+			if ($isOptionTree) {
+				return $resolved | ForEach-Object { $_.Options } | Select-Object -Unique
 			}
 
 			$expanded = @()
@@ -306,6 +363,7 @@ function Resolve-Selection {
 			PageSize        = $pageSize
 			Detached        = $false
 		}
+		if ($isOptionTree) { $menuParams.EnterOpensGroup = $true }
 	}
 
 	do {
@@ -362,6 +420,10 @@ function Resolve-Selection {
 
 		if (-not $useHierarchical) {
 			return $picked | Select-Object -Unique
+		}
+
+		if ($isOptionTree) {
+			return $picked | ForEach-Object { $_.Options } | Select-Object -Unique
 		}
 
 		$expanded = @(foreach ($item in $picked) {

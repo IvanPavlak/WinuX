@@ -9,7 +9,7 @@ Applies a layout file's `ProjectOverrides` block - project variants of one works
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`ProjectActions`](../../configuration-reference.md#project-actions) | ordered list of single-key hashtables | ordered list | The valid project tokens. A `ProjectOverrides` key token that is not a `ProjectActions` name is an error, and its variant is not applied. |
+| [`ProjectActions`](../../configuration-reference.md#project-actions) | ordered list of single-key hashtables, optionally in [groups](../../configuration-reference.md#menu-groups) | ordered list | The valid project tokens. A `ProjectOverrides` key token that is not a `ProjectActions` name is an error, and its variant is not applied. |
 | [`ZoneNameMappings`](../../configuration-reference.md#layout-numbers--zone-mappings) | hashtable of layout name to zone names | one entry per shipped layout | The zones each FancyZones layout has. An override entry whose `Zone` is missing from the layout its desktop and monitor end up with is an error. Zones are not checked when it is empty. |
 | [`ProjectOverrides`](../../configuration-reference.md#workspace-layouts) (layout file) | hashtable of project scope to `@{ Monitors; Layout }` | none | Lives at the end of a `<Workspace>_<MachineType>.psd1` layout file. `Monitors` merges key by key; the override's `Layout` entries replace every base entry on the same desktop and monitor and are added for a pair the base does not use. |
 

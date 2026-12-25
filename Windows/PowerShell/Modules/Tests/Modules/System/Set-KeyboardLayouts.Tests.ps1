@@ -184,4 +184,12 @@ Describe "Set-KeyboardLayouts" {
 
 		Should -Invoke Write-Host -Times 0
 	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration.MenuGroups = @{ KeyboardLayoutSets = @(, @{ Work = @(, @{ "German-US" = "German-US" }) }) }
+
+		$null = Set-KeyboardLayouts
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
+	}
 }

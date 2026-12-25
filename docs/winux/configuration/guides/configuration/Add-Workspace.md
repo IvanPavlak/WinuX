@@ -11,7 +11,7 @@ Adds a workspace to `Configuration.psd1` by appending its `WorkspaceActions` ent
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`WorkspaceActions`](../../configuration-reference.md#workspace-actions) | ordered list of workspaces (one single-key hashtable each) | list of 5 | Every workspace `Open-Workspace` offers, in menu order: the workspace name is the key, the value is the ordered array of `@{ Action; Parameters }` entries opening it runs. An entry may carry `Machine` / `LayoutMachine` scopes and `MachineParameters` / `LayoutMachineParameters` tables ([Resolve-WorkspaceActions](../workflow/Resolve-WorkspaceActions.md)); `Add-Workspace` writes them through unchanged. With `-Template` it writes the one-line templated entry `@{ <Name> = @{ Template = "<Template>" } }` instead of an action list. `Close-Workspace` reads what the open actually produced, not this list. |
+| [`WorkspaceActions`](../../configuration-reference.md#workspace-actions) | ordered list of workspaces (one single-key hashtable each), optionally in [groups](../../configuration-reference.md#menu-groups) | 5 workspaces | Every workspace `Open-Workspace` offers, in menu order: the workspace name is the key, the value is the ordered array of `@{ Action; Parameters }` entries opening it runs. An entry may carry `Machine` / `LayoutMachine` scopes and `MachineParameters` / `LayoutMachineParameters` tables ([Resolve-WorkspaceActions](../workflow/Resolve-WorkspaceActions.md)); `Add-Workspace` writes them through unchanged. With `-Template` it writes the one-line templated entry `@{ <Name> = @{ Template = "<Template>" } }` instead of an action list. `Close-Workspace` reads what the open actually produced, not this list. |
 | [`WorkspaceTemplates`](../../configuration-reference.md#workspace-templates) | hashtable of template name to `@{ Variables; Actions }` | `@{ Project = ... }` | Read by `-Template`: the named template must exist in the loaded configuration, otherwise nothing is written and the defined templates are listed. |
 
 ## Decisions
@@ -25,7 +25,7 @@ Adds a workspace to `Configuration.psd1` by appending its `WorkspaceActions` ent
     - Default: The shipped ordering.
     - More detail: [`WorkspaceActions`](../../configuration-reference.md#workspace-actions)
 3. Which workspaces should `Open-Workspace` offer, and in what order?
-    - Options: One entry per workspace, in menu order - see [Add New Workspace](../workflow/add-new-workspace.md) for the whole walk. The list replaces wholesale, so include the shipped entries you still want.
+    - Options: One entry per workspace, in menu order - see [Add New Workspace](../workflow/add-new-workspace.md) for the whole walk. The list replaces wholesale, so include the shipped entries you still want. `Add-Workspace` writes the new entry last and outside any [group](../../configuration-reference.md#menu-groups); move it by hand to put it in one.
     - Default: The shipped five.
     - More detail: [`WorkspaceActions`](../../configuration-reference.md#workspace-actions)
 4. Is the new workspace an instance of a shared template?

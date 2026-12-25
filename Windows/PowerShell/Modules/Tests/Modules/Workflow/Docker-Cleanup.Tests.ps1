@@ -412,4 +412,14 @@ Describe "Docker-Cleanup" {
 		Should -Invoke Resolve-Selection -Times 0 -Exactly
 		Should -Invoke Invoke-Expression -Times 0 -Exactly
 	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration | Add-Member -NotePropertyName MenuGroups -NotePropertyValue @{ DockerCleanupActions = @(, @{ Work = @(, @{ "Harmless action" = "Harmless action" }) }) }
+
+		Mock Resolve-Selection { }
+
+		$null = Docker-Cleanup
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
+	}
 }

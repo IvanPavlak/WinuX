@@ -16,7 +16,7 @@ BeforeAll {
 
 	# Answers are typed unless a test says otherwise: a real console must never be waited for
 	function Test-MenuKeyInput { $false }
-	function Read-MenuSelection { param($Option, $Prompt, $ForegroundColor, $DefaultRow, $Open, $PageSize, [switch]$Multiple, [switch]$Detached) }
+	function Read-MenuSelection { param($Option, $Prompt, $ForegroundColor, $DefaultRow, $Open, $PageSize, [switch]$Multiple, [switch]$EnterOpensGroup, [switch]$Detached) }
 }
 
 Describe "Resolve-Selection" {
@@ -286,6 +286,96 @@ Describe "Resolve-Selection" {
 		}
 	}
 
+	Context "When the options of a flat menu have groups" {
+		BeforeAll {
+			$options = @("Alpha", "Beta", "Solo", "Gamma")
+			$groups = @(
+				@{ "Samples" = @(@{ "Alpha" = "Alpha" }, @{ "Deep" = @(, @{ "Beta" = "Beta" }) }) }
+				@{ "Work" = @(, @{ "Solo" = "Solo" }) }
+				@{ "Gamma" = "Gamma" }
+			)
+		}
+
+		BeforeEach {
+			Mock Write-Host { }
+		}
+
+		It "Should resolve <Answer> to <Expected>" -ForEach @(
+			@{ Answer = @("solo"); Expected = @("Solo") }
+			@{ Answer = @("1.2.1"); Expected = @("Beta") }
+			@{ Answer = @("3", "1.1", "gamma"); Expected = @("Gamma", "Alpha") }
+		) {
+			Resolve-Selection -InputObject $Answer -OptionList $options -OptionGroups $groups | Should -Be $Expected
+		}
+
+		It "Should return every option of a group for <Answer> where several can be picked" -ForEach @(
+			@{ Answer = @("samples"); Expected = @("Alpha", "Beta") }
+			@{ Answer = @("1"); Expected = @("Alpha", "Beta") }
+			@{ Answer = @("Deep"); Expected = @("Beta") }
+			@{ Answer = @("2", "1"); Expected = @("Solo", "Alpha", "Beta") }
+			@{ Answer = @("1.2.1", "Samples"); Expected = @("Beta", "Alpha") }
+			@{ Answer = @("Gamma", "Work", "2.1"); Expected = @("Gamma", "Solo") }
+		) {
+			Resolve-Selection -InputObject $Answer -OptionList $options -OptionGroups $groups -AllowMultipleSelections | Should -Be $Expected
+
+			$script:Typed = $Answer -join ", "
+			Mock Custom-ReadHost { $script:Typed }
+			Resolve-Selection -OptionList $options -OptionGroups $groups -AllowMultipleSelections | Should -Be $Expected
+		}
+
+		It "Should not take 1 for 10" {
+			$ten = @(@{ "First" = @(, @{ "Inner" = "Inner" }) }) + @(2..10 | ForEach-Object { @{ "Option $_" = "Option $_" } })
+			$names = @("Inner") + @(2..10 | ForEach-Object { "Option $_" })
+
+			Resolve-Selection -InputObject "1" -OptionList $names -OptionGroups $ten -AllowMultipleSelections | Should -Be "Inner"
+			Resolve-Selection -InputObject "10" -OptionList $names -OptionGroups $ten -AllowMultipleSelections | Should -Be "Option 10"
+		}
+
+		It "Should show the options the caller adds below the groups" {
+			$script:Drawn = [System.Collections.Generic.List[string]]::new()
+			Mock Write-Host { $script:Drawn.Add(("$Object" -replace '\e\[[0-9;]*m')) }
+			Mock Custom-ReadHost { "4" }
+
+			Resolve-Selection -OptionList @($options + "All") -OptionGroups $groups -AllowMultipleSelections | Should -Be "All"
+
+			@($script:Drawn | Where-Object { $_ -match '\[\d' })[-1] | Should -Match '\[4\] All$'
+			Resolve-Selection -InputObject "all" -OptionList @($options + "All") -OptionGroups $groups | Should -Be "All"
+		}
+
+		It "Should not take the group <Answer> where one can be picked" -ForEach @(
+			@{ Answer = "Samples" }
+			@{ Answer = "Deep" }
+			@{ Answer = "2" }
+		) {
+			Resolve-Selection -InputObject $Answer -OptionList $options -OptionGroups $groups | Should -BeNullOrEmpty
+			Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -match 'invalid' -and "$Object" -match $Answer }
+
+			$script:Replies = [System.Collections.Generic.Queue[string]]::new([string[]]@($Answer, "Beta"))
+			Mock Custom-ReadHost { $script:Replies.Dequeue() }
+			Resolve-Selection -OptionList $options -OptionGroups $groups | Should -Be "Beta"
+			$script:Replies.Count | Should -Be 0
+		}
+
+		It "Should find an option that has the name of a group, whichever comes first" {
+			$option = @{ "Same" = "Same" }
+			$group = @{ "Same" = @(, @{ "Other" = "Other" }) }
+
+			Resolve-Selection -InputObject "Same" -OptionList @("Same", "Other") -OptionGroups @($option, $group) | Should -Be "Same"
+			Resolve-Selection -InputObject "Same" -OptionList @("Other", "Same") -OptionGroups @($group, $option) | Should -Be "Same"
+			Resolve-Selection -InputObject "Same" -OptionList @("Other", "Same") -OptionGroups @($group, $option) -AllowMultipleSelections | Should -Be "Same"
+		}
+
+		It "Should return the default option on an empty answer" {
+			Mock Custom-ReadHost { "" }
+
+			Resolve-Selection -OptionList $options -OptionGroups $groups -DefaultOptionIndex 3 | Should -Be "Solo"
+		}
+
+		It "Should show the flat menu when there are none" -ForEach @(@{ None = $null }, @{ None = @() }) {
+			Resolve-Selection -InputObject "2" -OptionList $options -OptionGroups $None | Should -Be "Beta"
+		}
+	}
+
 	Context "When the menu is driven by keys" {
 		BeforeEach {
 			Mock Write-Host { }
@@ -379,6 +469,18 @@ Describe "Resolve-Selection" {
 
 			@($script:Drawn | Where-Object { $_ -match '\[\d' }) | Should -Be $Printed
 			$script:Handed | Should -Be $Open
+		}
+
+		It "Should show the options of a flat menu inside their groups, and return the picked name" {
+			$script:Drawn = [System.Collections.Generic.List[string]]::new()
+			Mock Write-Host { $script:Drawn.Add(("$Object" -replace '\e\[[0-9;]*m')) }
+			Mock Read-MenuSelection { $script:EnterOpens = $PesterBoundParameters.EnterOpensGroup; [PSCustomObject]@{ Rows = @(1); Text = "" } }
+			$groups = @(@{ Samples = @(@{ Alpha = "Alpha" }, @{ Beta = "Beta" }) }, @{ Gamma = "Gamma" })
+
+			Resolve-Selection -OptionList @("Alpha", "Beta", "Gamma") -OptionGroups $groups | Should -BeExactly "Alpha"
+
+			@($script:Drawn | Where-Object { $_ -match '\[\d' }) | Should -Be @(" + [1] Samples (2)", "   [2] Gamma")
+			$script:EnterOpens | Should -BeTrue
 		}
 
 		It "Should prompt for text when the options are hidden" {

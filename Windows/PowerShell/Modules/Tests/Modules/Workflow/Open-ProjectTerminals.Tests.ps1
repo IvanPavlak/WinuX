@@ -18,7 +18,7 @@ BeforeAll {
 	function Resolve-HostingTerminalTab { }
 
 	# Stub dependent functions
-	function Resolve-Selection { param($InputObject, $OptionList, $MenuTitle, [switch]$AllowMultipleSelections) $InputObject }
+	function Resolve-Selection { param($InputObject, $OptionList, $OptionGroups, $MenuTitle, [switch]$AllowMultipleSelections) $InputObject }
 	function Resolve-ProjectPath { param($ProjectName, $PathKey) "C:\Fake\$ProjectName\$PathKey" }
 	function Test-TerminalTabsAlreadyOpen { param($ExpectedTabNames, $ProjectName) [PSCustomObject]@{ AllOpen = $false; FoundTabs = @() } }
 	function Open-Terminal { param($Command, [switch]$InSameShell, $WindowId, $TabTitles, [int]$FocusTabIndex = -1) }
@@ -688,5 +688,13 @@ Describe "Open-ProjectTerminals" {
 			$script:events[2] | Should -Be "open ProjectB.Root"
 			$script:events[3] | Should -BeLike "done *ProjectB*"
 		}
+	}
+
+	It "hands the groups of the section to the menu" {
+		$global:Configuration.MenuGroups = @{ ProjectTerminals = @(, @{ Work = @(, @{ TestProject = "TestProject" }) }) }
+
+		$null = Open-ProjectTerminals -Project "TestProject" -InSameShell
+
+		Should -Invoke Resolve-Selection -Times 1 -Exactly -ParameterFilter { @($OptionGroups).Count -eq 1 -and $OptionGroups[0].ContainsKey("Work") }
 	}
 }

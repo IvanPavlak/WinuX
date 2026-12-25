@@ -101,6 +101,7 @@ function Docker-Cleanup {
 	$resolveParams = @{
 		InputObject             = $Action
 		OptionList              = @($actionNames + @("All"))
+		OptionGroups            = @(Get-ConfigSetting -Path 'MenuGroups.DockerCleanupActions' -Default @())
 		MenuTitle               = "[Docker cleanup actions]"
 		AllowMultipleSelections = $true
 	}

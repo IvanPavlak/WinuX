@@ -59,6 +59,7 @@ function Close-Project {
 	$resolveParams = @{
 		InputObject              = $Project
 		OptionList               = @(Get-OrderedNames $configuredProjects)
+		OptionGroups             = @(Get-ConfigSetting -Path 'MenuGroups.ProjectActions' -Default @())
 		MenuTitle                = "[Available projects to close]"
 		PromptMessage            = "Enter project(s) to close or press Enter to cancel"
 		AllowEmptyPromptResponse = $true
