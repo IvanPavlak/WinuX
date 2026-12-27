@@ -91,6 +91,44 @@ Describe "Resolve-KillAllSteps" {
 		}
 	}
 
+	Context "Everything" {
+		It "Should force on every step that closes something, whatever config says" {
+			$global:Configuration.KillAll = @{ Steps = @{
+					VirtualDesktops = $false; Docker = @{ Default = $true; Test = $false }; Browsers = $false
+					VisibleWindows = $false; NamedProcesses = $false; TerminalTabs = $false
+				}
+			}
+
+			$states = Resolve-KillAllSteps -Everything
+
+			foreach ($name in @("VirtualDesktops", "Docker", "Browsers", "VisibleWindows", "NamedProcesses", "TerminalTabs")) {
+				$states[$name] | Should -BeTrue -Because "step [$name] closes something"
+			}
+		}
+
+		It "Should leave the steps that close nothing to config" {
+			$global:Configuration.KillAll = @{ Steps = @{ CenterTerminal = $false } }
+
+			$states = Resolve-KillAllSteps -Everything
+
+			$states["CenterTerminal"] | Should -BeFalse
+			$states["FocusTerminal"] | Should -BeTrue
+			$states["ReloadProfile"] | Should -BeFalse
+		}
+
+		It "Should let Skip win without a warning" {
+			$states = Resolve-KillAllSteps -Everything -Skip @("Docker")
+
+			$states["Docker"] | Should -BeFalse
+			$states["Browsers"] | Should -BeTrue
+			Should -Invoke Write-LogWarning -Times 0
+		}
+
+		It "Should keep the steps named in Include" {
+			(Resolve-KillAllSteps -Everything -Include @("ReloadProfile"))["ReloadProfile"] | Should -BeTrue
+		}
+	}
+
 	Context "Config resolution" {
 		It "Should use a plain boolean config value" {
 			$global:Configuration.KillAll = @{ Steps = @{ Docker = $false } }

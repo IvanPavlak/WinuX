@@ -10,6 +10,7 @@ Forcefully terminates all processes that own a visible, titled top-level window 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`Universal.VisibleWindowExclusions`](../../configuration-reference.md#process-cleanup) | array of process names or `@{ Name; Machine }` entries (see [Resolve-VisibleWindowExclusions](Resolve-VisibleWindowExclusions.md)) | `WindowsTerminal`, `Docker Desktop`, `PowerToys`, `PowerToys.FancyZones`, `PowerToys.Settings` | The processes never force-killed. An empty list makes the function warn and terminate nothing, since it would otherwise kill `WindowsTerminal` - the shell running the cleanup. The PowerToys entries are load-bearing. |
+| [`KillAll.EverythingExclusions`](../../configuration-reference.md#kill-all-step-toggles) | array, same entries | `WindowsTerminal`, `PowerToys`, `PowerToys.FancyZones`, `PowerToys.Settings` | The same with `-Everything`, in place of the list above. Set it on the [Resolve-VisibleWindowExclusions](Resolve-VisibleWindowExclusions.md) page. |
 | [`Universal.Browsers`](../../configuration-reference.md#browser-configuration) | hashtable of browser name to `@{ Exe; ... }` | `Firefox`, `Chrome`, `Edge`, `Brave` | Every entry's `Exe` file name (without `.exe`) is added to the exclusions, because `Terminate-AllBrowserProcesses` closes those windows gracefully instead. |
 
 ## Decisions

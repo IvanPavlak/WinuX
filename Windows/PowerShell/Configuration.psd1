@@ -345,6 +345,7 @@
 		# and forces an expensive Start-FancyZones -ForceRestart. Never remove them.
 		# An entry may also be @{ Name = "<process>"; Machine = "PC/Work" } to apply only on
 		# those machine types (Resolve-VisibleWindowExclusions); the base ships none.
+		# Kill-All -Everything closes these too, except the names in KillAll.EverythingExclusions.
 		VisibleWindowExclusions  = @(
 			"WindowsTerminal"
 			"Docker Desktop"
@@ -4017,6 +4018,7 @@
 	#
 	# Per invocation, Kill-All -Skip <steps> forces steps off and
 	# Kill-All -Include <steps> forces them on, both overriding this config.
+	# Kill-All -Everything forces on every step that closes something.
 	#
 	# Steps (in execution order):
 	# - VirtualDesktops : Remove-VirtualDesktops
@@ -4028,9 +4030,17 @@
 	# - CenterTerminal  : Center-Terminal (only without -IncludeCurrent)
 	# - FocusTerminal   : Focus-TerminalTab (only without -IncludeCurrent)
 	# - ReloadProfile   : Reload-PowerShellProfile (off by default)
+	#
+	# EverythingExclusions: the process names that survive even Kill-All -Everything, which
+	# closes the apps in Universal.VisibleWindowExclusions too. Entries have the same shape as
+	# there: a name, or @{ Name = "<process>"; Machine = "PC/Work" }. An array replaces the base
+	# list wholesale, so keep the shipped names when you add one: WindowsTerminal is the shell
+	# running the cleanup, and a partly killed PowerToys breaks workspace layouts (see
+	# VisibleWindowExclusions). Docker Desktop is not one of them: the Docker step stops it, and
+	# Kill-All -Everything -Skip Docker keeps it.
 	# ==========================================================================
 	KillAll                       = @{
-		Steps = @{
+		Steps                = @{
 			VirtualDesktops = $true
 			Docker          = $true
 			Browsers        = $true
@@ -4041,6 +4051,12 @@
 			FocusTerminal   = $true
 			ReloadProfile   = $false
 		}
+		EverythingExclusions = @(
+			"WindowsTerminal"
+			"PowerToys"
+			"PowerToys.FancyZones"
+			"PowerToys.Settings"
+		)
 	}
 
 	# Layout Name to Number Mappings

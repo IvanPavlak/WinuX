@@ -1,6 +1,6 @@
 # Resolve-KillAllSteps
 
-Resolves which `Kill-All` cleanup steps should run, in a single pass.
+Resolves which `Kill-All` cleanup steps should run, in a single pass. `-Everything` forces on every step that closes something, whatever is set here.
 
 > [!NOTE]
 > Every value on this page belongs in `Configuration.local.psd1`, never in the base `Configuration.psd1`. The base file is upstream's, it ships empty-by-default, and it is deep-merged with your local file at load time by `Load-PathConfiguration`. See [Fork Model](../../../contributing/fork-model.md).
@@ -9,7 +9,7 @@ Resolves which `Kill-All` cleanup steps should run, in a single pass.
 
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
-| [`KillAll`](../../configuration-reference.md#kill-all-step-toggles) | hashtable with a `Steps` map | `@{ Steps = <9 toggles> }` | Which teardown steps `Kill-All` performs. Each step is a boolean or a per-machine-type hashtable with a `Default` fallback, resolved by `Resolve-KillAllSteps`. |
+| [`KillAll`](../../configuration-reference.md#kill-all-step-toggles) | hashtable with a `Steps` map | `@{ Steps = <9 toggles> }` | Which teardown steps `Kill-All` performs. (Its other key, `EverythingExclusions`, is read by [Resolve-VisibleWindowExclusions](Resolve-VisibleWindowExclusions.md).) Each step is a boolean or a per-machine-type hashtable with a `Default` fallback, resolved by `Resolve-KillAllSteps`. |
 
 ## Decisions
 

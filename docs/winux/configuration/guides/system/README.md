@@ -29,13 +29,13 @@ The [System module reference](../../../modules/system.md) is the authority on wh
 | `Invoke-Onefetch` | `TerminalGreeting.Onefetch` | [Invoke-Onefetch](Invoke-Onefetch.md) |
 | `Rebuild-IconCache` | `Universal.IconCacheDb`, `Universal.IconCacheFolder` | [Rebuild-IconCache](Rebuild-IconCache.md) |
 | `Rename-Machine` | `HostnameToMachineType` | [Rename-Machine](Rename-Machine.md) |
-| `Report-KillAllSurvivors` | `Universal.VisibleWindowExclusions` | [Report-KillAllSurvivors](Report-KillAllSurvivors.md) |
+| `Report-KillAllSurvivors` | `Universal.VisibleWindowExclusions`, `KillAll.EverythingExclusions` | [Report-KillAllSurvivors](Report-KillAllSurvivors.md) |
 | `Resolve-KillAllSteps` | `KillAll` | [Resolve-KillAllSteps](Resolve-KillAllSteps.md) |
 | `Resolve-LanguageListPlan` | `KeyboardLayoutSets`, `KeyboardLayouts` | [Resolve-LanguageListPlan](Resolve-LanguageListPlan.md) |
 | `Resolve-OhMyPoshTheme` | `Universal.OhMyPoshThemeFile` | [Resolve-OhMyPoshTheme](Resolve-OhMyPoshTheme.md) |
 | `Resolve-SystemThemeSteps` | `SystemTheme` | [Resolve-SystemThemeSteps](Resolve-SystemThemeSteps.md) |
 | `Resolve-TerminalGreetingSettings` | `TerminalGreeting` | [Resolve-TerminalGreetingSettings](Resolve-TerminalGreetingSettings.md) |
-| `Resolve-VisibleWindowExclusions` | `Universal.VisibleWindowExclusions` | [Resolve-VisibleWindowExclusions](Resolve-VisibleWindowExclusions.md) |
+| `Resolve-VisibleWindowExclusions` | `Universal.VisibleWindowExclusions`, `KillAll.EverythingExclusions` | [Resolve-VisibleWindowExclusions](Resolve-VisibleWindowExclusions.md) |
 | `Send-WakeOnLan` | `DefaultWakeOnLanMachine`, `WakeOnLanConfig` | [Send-WakeOnLan](Send-WakeOnLan.md) |
 | `Set-AutoLock` | `AutoLock` | [Set-AutoLock](Set-AutoLock.md) |
 | `Set-DisplayLanguage` | `DefaultDisplayLanguage`, `DisplayLanguages`, `DefaultKeyboardLayoutSet` | [Set-DisplayLanguage](Set-DisplayLanguage.md) |
@@ -56,8 +56,8 @@ The [System module reference](../../../modules/system.md) is the authority on wh
 | `SymbolicLinkMaker` | `PathTemplates.SymbolicLinks`, `DefaultWSLDistribution` | [SymbolicLinkMaker](SymbolicLinkMaker.md) |
 | `Sync-AppPins` | `BootstrapConfig.DataFiles` | [Sync-AppPins](Sync-AppPins.md) |
 | `Terminate-AllBrowserProcesses` | `Universal.Browsers` | [Terminate-AllBrowserProcesses](Terminate-AllBrowserProcesses.md) |
-| `Terminate-AllProcessesByName` | `Universal.TerminateProcessNames` | [Terminate-AllProcessesByName](Terminate-AllProcessesByName.md) |
-| `Terminate-AllProcessesWithVisibleWindows` | `Universal.VisibleWindowExclusions`, `Universal.Browsers` | [Terminate-AllProcessesWithVisibleWindows](Terminate-AllProcessesWithVisibleWindows.md) |
+| `Terminate-AllProcessesByName` | `Universal.TerminateProcessNames`, `Universal.VisibleWindowExclusions`, `KillAll.EverythingExclusions` | [Terminate-AllProcessesByName](Terminate-AllProcessesByName.md) |
+| `Terminate-AllProcessesWithVisibleWindows` | `Universal.VisibleWindowExclusions`, `KillAll.EverythingExclusions`, `Universal.Browsers` | [Terminate-AllProcessesWithVisibleWindows](Terminate-AllProcessesWithVisibleWindows.md) |
 | `Test-MachineOnline` | `WakeOnLanConfig` | [Test-MachineOnline](Test-MachineOnline.md) |
 | `Test-PowerPlan` | `LaptopChassisTypes` | [Test-PowerPlan](Test-PowerPlan.md) |
 | `Unpin-TaskbarApps` | `PathTemplates.TaskbarLayoutFile` | [Unpin-TaskbarApps](Unpin-TaskbarApps.md) |

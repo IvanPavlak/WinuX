@@ -1,5 +1,5 @@
 {
-  "Version": "3.38.0",
+  "Version": "3.39.0",
   "Functions": {
     "Add-BrowserGroup": {
       "Module": "Configuration",
@@ -4227,6 +4227,10 @@
     "Kill-All": {
       "Module": "System",
       "Parameters": {
+        "Everything": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Exclude": {
           "Mandatory": false,
           "Aliases": []
@@ -5484,6 +5488,10 @@
     "Report-KillAllSurvivors": {
       "Module": "System",
       "Parameters": {
+        "Everything": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Exclude": {
           "Mandatory": false,
           "Aliases": []
@@ -5835,6 +5843,10 @@
     "Resolve-KillAllSteps": {
       "Module": "System",
       "Parameters": {
+        "Everything": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Include": {
           "Mandatory": false,
           "Aliases": []
@@ -6345,6 +6357,10 @@
     "Resolve-VisibleWindowExclusions": {
       "Module": "System",
       "Parameters": {
+        "Everything": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "MachineType": {
           "Mandatory": false,
           "Aliases": []
@@ -7969,7 +7985,15 @@
     "Terminate-AllProcessesByName": {
       "Module": "System",
       "Parameters": {
+        "Everything": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Exclude": {
+          "Mandatory": false,
+          "Aliases": []
+        },
+        "PassThru": {
           "Mandatory": false,
           "Aliases": []
         }
@@ -7978,6 +8002,10 @@
     "Terminate-AllProcessesWithVisibleWindows": {
       "Module": "System",
       "Parameters": {
+        "Everything": {
+          "Mandatory": false,
+          "Aliases": []
+        },
         "Exclude": {
           "Mandatory": false,
           "Aliases": []
@@ -9517,6 +9545,7 @@
     "KeyboardLayouts",
     "KeyboardLayoutSets",
     "KillAll",
+    "KillAll.EverythingExclusions",
     "KillAll.Steps",
     "LaptopChassisTypes",
     "LayoutMachineTypeOverrides",

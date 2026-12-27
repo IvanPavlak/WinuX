@@ -945,7 +945,7 @@ Kill-All
 Get-VisibleWindowProcess | Format-Table ProcessName, Id, MainWindowTitle
 ```
 
-A browser window named by the audit is holding a dialog that wants an answer; answer it and run `Kill-All` again. An elevated app (Task Manager, an installer) cannot be killed from a non-elevated shell - close it by hand or run the cleanup elevated.
+A browser window named by the audit is holding a dialog that wants an answer; answer it and run `Kill-All` again. An elevated app (Task Manager, an installer) cannot be killed from a non-elevated shell - close it by hand or run the cleanup elevated. When such an app is hidden in the tray, the `Terminating All Named Processes` step names it and the closing line counts it as still running.
 
 ### FancyZones Not Running
 

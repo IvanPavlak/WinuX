@@ -10,6 +10,8 @@ Forcefully terminates every process named in the `Universal.TerminateProcessName
 | Key | Type | Default (base) | What it controls |
 | --- | ---- | -------------- | ---------------- |
 | [`Universal.TerminateProcessNames`](../../configuration-reference.md#process-cleanup) | array of process names | `@("Code")` | The processes force-terminated (`Stop-Process -Force`) by name, every running instance except an app with a window that is locked (`Lock-Windows`) or matches `-Exclude`. A name that is not running is ignored; an empty list makes the function warn and terminate nothing. |
+| [`Universal.VisibleWindowExclusions`](../../configuration-reference.md#process-cleanup) | array of process names or `@{ Name; Machine }` entries (see [Resolve-VisibleWindowExclusions](Resolve-VisibleWindowExclusions.md)) | `WindowsTerminal`, `Docker Desktop`, `PowerToys`, `PowerToys.FancyZones`, `PowerToys.Settings` | Read with `-Everything` only: the normally spared apps, terminated as well. |
+| [`KillAll.EverythingExclusions`](../../configuration-reference.md#kill-all-step-toggles) | array, same entries | `WindowsTerminal`, `PowerToys`, `PowerToys.FancyZones`, `PowerToys.Settings` | Read with `-Everything` only: the processes that stay, even when `Universal.TerminateProcessNames` lists them too. An empty list makes the function warn and leave the normally spared apps alone. |
 
 ## Decisions
 

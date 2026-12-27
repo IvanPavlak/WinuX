@@ -12,6 +12,10 @@ function Terminate-AllProcessesWithVisibleWindows {
 		without it would force-kill WindowsTerminal - the shell running the cleanup.
 		Additional windows can be excluded using the -Exclude parameter.
 
+		With -Everything the exclusion list is KillAll.EverythingExclusions instead, so the apps
+		that are normally spared are terminated too. Browsers, -Exclude and locked windows are
+		treated as always.
+
 		Candidates are found from the window side (Get-VisibleWindowProcess: every visible,
 		titled top-level window grouped by owning process), not from MainWindowTitle. A process
 		with ANY window matching -Exclude, or locked with Lock-Windows, is spared whole, since a
@@ -27,6 +31,10 @@ function Terminate-AllProcessesWithVisibleWindows {
 		Matched against each window title and the process name; a process with any matching
 		window is not terminated.
 
+	.PARAMETER Everything
+		Spare only the processes in KillAll.EverythingExclusions, not those in
+		Universal.VisibleWindowExclusions.
+
 	.EXAMPLE
 		Terminate-AllProcessesWithVisibleWindows
 
@@ -35,23 +43,31 @@ function Terminate-AllProcessesWithVisibleWindows {
 
 	.EXAMPLE
 		Terminate-AllProcessesWithVisibleWindows -Exclude "*YouTube*", "*Obsidian*"
+
+	.EXAMPLE
+		Terminate-AllProcessesWithVisibleWindows -Everything
 	#>
 	[CmdletBinding()]
 	param (
 		[Parameter()]
-		[string[]]$Exclude
+		[string[]]$Exclude,
+
+		[Parameter()]
+		[switch]$Everything
 	)
 
 	Write-LogTitle "Terminating All Processes with Visible Windows"
 
-	# Static exclusions come from Configuration.Universal.VisibleWindowExclusions (see the
-	# key's comment there - the PowerToys entries in particular are load-bearing). Refuse
+	# Static exclusions come from Configuration.Universal.VisibleWindowExclusions, or from
+	# KillAll.EverythingExclusions with -Everything (see the comments of the two keys - the
+	# PowerToys entries in particular are load-bearing in both). Refuse
 	# to run without them: with no exclusions this would force-kill WindowsTerminal,
 	# taking down the very shell (and Kill-All run) executing this function.
-	$configuredExclusions = @(Resolve-VisibleWindowExclusions)
+	$configuredExclusions = @(Resolve-VisibleWindowExclusions -Everything:$Everything)
 
 	if (-not $configuredExclusions) {
-		Write-LogWarning "No exclusions configured (Universal.VisibleWindowExclusions) - terminating nothing!"
+		$exclusionKey = if ($Everything) { 'KillAll.EverythingExclusions' } else { 'Universal.VisibleWindowExclusions' }
+		Write-LogWarning "No exclusions configured ($exclusionKey) - terminating nothing!"
 		return
 	}
 

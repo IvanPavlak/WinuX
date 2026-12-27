@@ -8,6 +8,7 @@ BeforeAll {
 	. "$FunctionsPath\Get-ProcessLineage.ps1"
 	# Loaded so Mock can attach - the tests never let it enumerate the real desktop.
 	. "$FunctionsPath\Get-VisibleWindowProcess.ps1"
+	. "$FunctionsPath\Resolve-VisibleWindowExclusions.ps1"
 
 	# Stub Test-WindowTitleMatch since it's from the same module
 	function Test-WindowTitleMatch { param($ProcessName, $WindowTitle, $Patterns) $false }
@@ -26,6 +27,8 @@ Describe "Terminate-AllProcessesByName" {
 	BeforeEach {
 		Mock Write-Host { }
 		Mock Stop-Process { }
+		# The IDs in here are made up: never wait for whatever really has them.
+		Mock Wait-Process { }
 		Mock Get-LockedWindow { }
 		Mock Get-VisibleWindowProcess { @() }
 
@@ -98,7 +101,7 @@ Describe "Terminate-AllProcessesByName" {
 			$script:appProcesses = @($service, $window, $helper, $subHelper, $other)
 
 			Mock Get-Process {
-				if ($Id) { return $script:appProcesses | Where-Object { $_.Id -in $Id } }
+				if ($Id) { return $script:appProcesses | Where-Object { $_.Id -in $Id -and $_.Id -notin $script:stoppedIds } }
 				$script:appProcesses | Where-Object { $_.ProcessName -in $Name }
 			}
 			$script:stoppedIds = @()
@@ -138,6 +141,133 @@ Describe "Terminate-AllProcessesByName" {
 		}
 	}
 
+	Context "When Everything is specified" {
+		BeforeEach {
+			# None of them has a window: an app hidden in the tray is found by name only.
+			$script:running = @(
+				[PSCustomObject]@{ ProcessName = "Code"; Id = 1; MainWindowTitle = ""; Parent = $null }
+				[PSCustomObject]@{ ProcessName = "MyLauncher"; Id = 2; MainWindowTitle = ""; Parent = $null }
+				[PSCustomObject]@{ ProcessName = "WindowsTerminal"; Id = 3; MainWindowTitle = ""; Parent = $null }
+				[PSCustomObject]@{ ProcessName = "MyOtherApp"; Id = 4; MainWindowTitle = ""; Parent = $null }
+			)
+			Mock Get-Process {
+				if ($Id) { return $script:running | Where-Object { $_.Id -in $Id -and $_.Id -notin $script:stoppedIds } }
+				$script:running | Where-Object { $_.ProcessName -in $Name }
+			}
+			$script:stoppedIds = @()
+			Mock Stop-Process { $script:stoppedIds += @($Id) }
+			Mock Write-LogWarning { }
+			$global:Configuration.Universal.VisibleWindowExclusions = @("WindowsTerminal", "MyLauncher")
+			$global:Configuration.KillAll = @{ EverythingExclusions = @("windowsterminal") }
+		}
+
+		It "Should also terminate the normally spared apps, but not what survives it" {
+			Terminate-AllProcessesByName -Everything
+
+			$script:stoppedIds | Should -Be @(1, 2)
+		}
+
+		It "Should leave the normally spared apps alone without it" {
+			Terminate-AllProcessesByName
+
+			$script:stoppedIds | Should -Be @(1)
+		}
+
+		It "Should terminate them even when no process names are configured" {
+			$global:Configuration.Universal.TerminateProcessNames = @()
+
+			Terminate-AllProcessesByName -Everything
+
+			$script:stoppedIds | Should -Be @(2)
+		}
+
+		It "Should keep what survives it even when it is a configured process name" {
+			$global:Configuration.KillAll = @{ EverythingExclusions = @("windowsterminal", "code") }
+
+			Terminate-AllProcessesByName -Everything
+
+			$script:stoppedIds | Should -Be @(2)
+		}
+
+		It "Should still spare one with a locked window" {
+			Mock Get-LockedWindow { [PSCustomObject]@{ Handle = 9; ProcessId = 2; ProcessName = "MyLauncher"; Title = "Launcher" } }
+
+			Terminate-AllProcessesByName -Everything
+
+			$script:stoppedIds | Should -Be @(1)
+		}
+
+		It "Should leave them alone when no list says what survives" {
+			# The normally spared names include the terminal running the cleanup.
+			$global:Configuration.KillAll = @{ }
+
+			Terminate-AllProcessesByName -Everything
+
+			$script:stoppedIds | Should -Be @(1)
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -match "KillAll\.EverythingExclusions" }
+		}
+	}
+
+	Context "After terminating" {
+		BeforeEach {
+			$script:running = @(
+				[PSCustomObject]@{ ProcessName = "MyAgent"; Id = 1; MainWindowTitle = ""; Parent = $null }
+				[PSCustomObject]@{ ProcessName = "MyLauncher"; Id = 2; MainWindowTitle = ""; Parent = $null }
+				[PSCustomObject]@{ ProcessName = "MyLauncher"; Id = 3; MainWindowTitle = "Launcher"; Parent = $null }
+			)
+			# Which of them ignore the stop, as an app does that runs as administrator.
+			$script:refusingIds = @()
+			$script:stoppedIds = @()
+			Mock Stop-Process { $script:stoppedIds += @($Id | Where-Object { $_ -notin $script:refusingIds }) }
+			Mock Get-Process {
+				if ($Id) { return $script:running | Where-Object { $_.Id -in $Id -and $_.Id -notin $script:stoppedIds } }
+				$script:running | Where-Object { $_.ProcessName -in $Name }
+			}
+			Mock Write-LogWarning { }
+			Mock Write-LogSuccess { }
+			Mock Write-LogList { }
+			$global:Configuration.Universal.TerminateProcessNames = @("MyAgent", "MyLauncher")
+		}
+
+		It "Should wait for the processes and declare success when all are gone" {
+			$result = Terminate-AllProcessesByName -PassThru
+
+			$result | Should -BeNullOrEmpty
+			Should -Invoke Wait-Process -Times 1 -Exactly -ParameterFilter { "$Id" -eq "1 2 3" }
+			Should -Invoke Write-LogSuccess -Times 1 -Exactly
+			Should -Invoke Write-LogWarning -Times 0
+		}
+
+		It "Should report a process that is still running instead of declaring success" {
+			$script:refusingIds = @(2)
+
+			$result = @(Terminate-AllProcessesByName -PassThru)
+
+			$result.Count | Should -Be 1
+			$result[0].ProcessName | Should -Be "MyLauncher"
+			$result[0].Id | Should -Be 2
+			Should -Invoke Write-LogSuccess -Times 0
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -match "1 named process\(es\) could not be terminated" }
+			Should -Invoke Write-LogList -Times 1 -Exactly -ParameterFilter { @($Items).Count -eq 1 -and $Items -match "MyLauncher \[PID => 2\]" }
+		}
+
+		It "Should not report a process that was meant to stay" {
+			Mock Get-LockedWindow { [PSCustomObject]@{ Handle = 9; ProcessId = 3; ProcessName = "MyLauncher"; Title = "Launcher" } }
+
+			Terminate-AllProcessesByName -PassThru | Should -BeNullOrEmpty
+
+			$script:stoppedIds | Should -Be @(1, 2)
+			Should -Invoke Write-LogSuccess -Times 1 -Exactly
+			Should -Invoke Write-LogWarning -Times 0
+		}
+
+		It "Should return nothing without -PassThru" {
+			$script:refusingIds = @(2)
+
+			Terminate-AllProcessesByName | Should -BeNullOrEmpty
+		}
+	}
+
 	Context "Configuration-driven target list" {
 		It "Should terminate every process name in the configured list" {
 			$global:Configuration = @{
@@ -150,7 +280,7 @@ Describe "Terminate-AllProcessesByName" {
 			Terminate-AllProcessesByName
 
 			Should -Invoke Stop-Process -Times 2 -Exactly
-			Should -Invoke Get-Process -Times 2 -Exactly
+			Should -Invoke Get-Process -Times 2 -Exactly -ParameterFilter { $Name }
 		}
 
 		It "Should terminate nothing when no process names are configured" {

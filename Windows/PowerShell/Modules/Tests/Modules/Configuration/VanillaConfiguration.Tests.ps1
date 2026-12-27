@@ -130,6 +130,8 @@ Describe "Vanilla Configuration (empty-by-default contract)" {
 		It "Should keep the Kill-All defaults" {
 			$script:BaseConfig.Universal.TerminateProcessNames | Should -Not -BeNullOrEmpty
 			$script:BaseConfig.Universal.VisibleWindowExclusions | Should -Contain "PowerToys.FancyZones"
+			# Without these, Kill-All -Everything takes down its own shell or half of PowerToys.
+			$script:BaseConfig.KillAll.EverythingExclusions | Should -Be @("WindowsTerminal", "PowerToys", "PowerToys.FancyZones", "PowerToys.Settings")
 		}
 
 		It "Should ship the PSReadLine section with the profile's historical behaviour" {

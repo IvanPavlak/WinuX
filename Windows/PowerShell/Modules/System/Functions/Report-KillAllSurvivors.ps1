@@ -12,6 +12,9 @@ function Report-KillAllSurvivors {
 		(matched by title or process name through Test-WindowTitleMatch) and windows locked with
 		Lock-Windows - and reports whatever remains as a warning with one line per window.
 
+		After a Kill-All -Everything only the processes in KillAll.EverythingExclusions were meant to
+		stay, so with -Everything those are the ones it drops.
+
 		Browser windows are NOT exempt here: Terminate-AllBrowserProcesses closes them gracefully
 		and waits for them to go, so a browser window still standing at this point is a genuine
 		survivor (typically a dialog waiting for an answer) and the user should know.
@@ -22,6 +25,10 @@ function Report-KillAllSurvivors {
 	.PARAMETER Exclude
 		The -Exclude patterns the Kill-All run was given. Windows matching them were meant to
 		survive and are not reported.
+
+	.PARAMETER Everything
+		The run was a Kill-All -Everything: go by KillAll.EverythingExclusions instead of
+		Universal.VisibleWindowExclusions.
 
 	.OUTPUTS
 		One object per surviving window: ProcessName, Id, Title. Empty when the run was clean.
@@ -34,11 +41,14 @@ function Report-KillAllSurvivors {
 	[OutputType([object[]])]
 	param(
 		[Parameter()]
-		[string[]]$Exclude
+		[string[]]$Exclude,
+
+		[Parameter()]
+		[switch]$Everything
 	)
 
 	$configuredExclusions = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-	foreach ($exclusion in @(Resolve-VisibleWindowExclusions)) {
+	foreach ($exclusion in @(Resolve-VisibleWindowExclusions -Everything:$Everything)) {
 		$null = $configuredExclusions.Add($exclusion)
 	}
 

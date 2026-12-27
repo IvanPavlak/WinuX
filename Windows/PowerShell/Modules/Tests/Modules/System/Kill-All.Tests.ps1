@@ -19,8 +19,8 @@ BeforeAll {
 	function Remove-VirtualDesktops { param() }
 	function DockerWizard { param([switch]$Stop) }
 	function Terminate-AllBrowserProcesses { param([string[]]$Exclude) }
-	function Terminate-AllProcessesWithVisibleWindows { param([string[]]$Exclude) }
-	function Terminate-AllProcessesByName { param([string[]]$Exclude) }
+	function Terminate-AllProcessesWithVisibleWindows { param([string[]]$Exclude, [switch]$Everything) }
+	function Terminate-AllProcessesByName { param([string[]]$Exclude, [switch]$Everything, [switch]$PassThru) }
 	function Terminate-WindowsTerminalTabs { param([switch]$IncludeCurrent) }
 	function Reload-PowerShellProfile { param() }
 	# Kill-All finishes by putting the terminal back where it belongs, which is wanted in real use
@@ -32,7 +32,7 @@ BeforeAll {
 	function Focus-TerminalTab { param([string]$TargetTitle, [switch]$Quiet) }
 	# The closing survivor audit enumerates the live desktop for real; stubbed so a test run
 	# never reports (or depends on) whatever the developer has open.
-	function Report-KillAllSurvivors { param([string[]]$Exclude) }
+	function Report-KillAllSurvivors { param([string[]]$Exclude, [switch]$Everything) }
 	# The locks of the machine running the suite must not decide a test.
 	function Get-LockedWindow { param([object[]]$Lock) }
 	function Save-WorkspaceState {
@@ -314,6 +314,64 @@ Describe "Kill-All" {
 		}
 	}
 
+	Context "When Everything is specified" {
+		It "Should tell every step that spares configured apps, and the audit" {
+			Kill-All -Everything -Exclude "*YouTube*"
+
+			foreach ($command in @("Terminate-AllProcessesWithVisibleWindows", "Terminate-AllProcessesByName", "Report-KillAllSurvivors")) {
+				Should -Invoke $command -Times 1 -Exactly -ParameterFilter { $Everything -and $Exclude -contains "*YouTube*" }
+			}
+		}
+
+		It "Should leave the configured apps alone without it" {
+			Kill-All
+
+			foreach ($command in @("Terminate-AllProcessesWithVisibleWindows", "Terminate-AllProcessesByName", "Report-KillAllSurvivors")) {
+				Should -Invoke $command -Times 1 -Exactly -ParameterFilter { -not $Everything }
+			}
+		}
+
+		It "Should run a closing step that config turns off" {
+			$global:Configuration.KillAll = @{ Steps = @{ Docker = $false } }
+
+			Kill-All -Everything
+
+			Should -Invoke DockerWizard -Times 1 -Exactly -ParameterFilter { $Stop }
+		}
+
+		It "Should still let -Skip turn a step off" {
+			Kill-All -Everything -Skip Docker
+
+			Should -Invoke DockerWizard -Times 0
+			Should -Invoke Terminate-AllProcessesWithVisibleWindows -Times 1 -Exactly -ParameterFilter { $Everything }
+		}
+
+		It "Should keep Docker Desktop when its step is skipped, without sparing browser tabs about it" {
+			Kill-All -Everything -Skip Docker -Exclude "*YouTube*"
+
+			foreach ($command in @("Terminate-AllProcessesWithVisibleWindows", "Terminate-AllProcessesByName", "Report-KillAllSurvivors")) {
+				Should -Invoke $command -Times 1 -Exactly -ParameterFilter { $Exclude.Count -eq 2 -and $Exclude -contains "*YouTube*" -and $Exclude -contains "Docker Desktop" }
+			}
+			Should -Invoke Terminate-AllBrowserProcesses -Times 1 -Exactly -ParameterFilter { $Exclude.Count -eq 1 -and $Exclude -contains "*YouTube*" }
+		}
+
+		It "Should not keep Docker Desktop when its step runs, or without -Everything" {
+			Kill-All -Everything
+			Kill-All -Skip Docker
+
+			foreach ($command in @("Terminate-AllProcessesWithVisibleWindows", "Terminate-AllProcessesByName", "Report-KillAllSurvivors")) {
+				Should -Invoke $command -Times 2 -Exactly -ParameterFilter { $Exclude -notcontains "Docker Desktop" }
+			}
+		}
+
+		It "Should not close the current terminal tab on its own" {
+			Kill-All -Everything
+
+			Should -Invoke Terminate-WindowsTerminalTabs -Times 1 -Exactly -ParameterFilter { -not $IncludeCurrent }
+			Should -Invoke Focus-TerminalTab -Times 1 -Exactly
+		}
+	}
+
 	Context "When virtual desktop cleanup fails" {
 		It "Should not emit or report the nested cleanup failure" {
 			Mock Remove-VirtualDesktops { $false }
@@ -370,6 +428,17 @@ Describe "Kill-All" {
 				@($Exclude) -contains "*YouTube*"
 			}
 			Should -Invoke Write-LogSuccess -Times 1 -ParameterFilter { $Message -match "finished successfully" }
+		}
+
+		It "Should not declare success when a named process is still running" {
+			# One hidden in the tray has no window, so the audit does not find it.
+			Mock Terminate-AllProcessesByName { [PSCustomObject]@{ ProcessName = "MyLauncher"; Id = 1 } } -ParameterFilter { $PassThru }
+
+			$result = Kill-All
+
+			$result | Should -BeNullOrEmpty
+			Should -Invoke Write-LogSuccess -Times 0 -ParameterFilter { $Message -match "finished successfully" }
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -match "1 named process\(es\) still running" }
 		}
 
 		It "Should skip the audit when a window-taking step was skipped" {
