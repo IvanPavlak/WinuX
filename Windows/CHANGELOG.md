@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.39.0] - 2026-12-27
+
+### Added
+
+- **`Kill-All -Everything` also closes what the configuration normally keeps.** The apps in `Universal.VisibleWindowExclusions`, for example a game and its launcher, are closed too, even when they are hidden in the tray, and every step that closes something runs even if `KillAll.Steps` turns it off. Windows that match `-Exclude` and locked windows stay, and `-Skip` still turns a step off: `Kill-All -Everything -Skip Docker` keeps Docker Desktop and its containers.
+- Configuration: `KillAll.EverythingExclusions` names the processes that survive `Kill-All -Everything`. It ships with Windows Terminal and PowerToys. An entry can be limited to machine types, as in `Universal.VisibleWindowExclusions`.
+- System module: `Terminate-AllProcessesWithVisibleWindows`, `Terminate-AllProcessesByName`, `Report-KillAllSurvivors`, `Resolve-KillAllSteps` and `Resolve-VisibleWindowExclusions` take `-Everything` for the same.
+- `Terminate-AllProcessesByName -PassThru` returns the processes that could not be terminated.
+
+### Fixed
+
+- `Terminate-AllProcessesByName` and `Kill-All` reported success when Windows refused to stop a named app, for example one that runs as administrator and is hidden in the tray. The app is now named in a warning, and the closing line of `Kill-All` says how many are still running.
+
 ## [3.38.0] - 2026-12-25
 
 ### Added
@@ -2536,7 +2549,8 @@ The first public release of WinuX.
 - Governance and licensing: MIT license, contributor guide, code of conduct, security policy, and third-party notices.
 - CI: the full Pester suite on every pull request, and a release workflow that builds `WinuX.exe` from every version tag and attaches it - with a SHA-256 checksum - to the GitHub release.
 
-[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.38.0...HEAD
+[Unreleased]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.39.0...HEAD
+[3.39.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.38.0...winux/v3.39.0
 [3.38.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.37.0...winux/v3.38.0
 [3.37.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.36.0...winux/v3.37.0
 [3.36.0]: https://github.com/IvanPavlak/WinuX/compare/winux/v3.35.1...winux/v3.36.0

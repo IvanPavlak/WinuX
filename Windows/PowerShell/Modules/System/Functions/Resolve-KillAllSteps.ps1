@@ -11,6 +11,9 @@ function Resolve-KillAllSteps {
 		with a Default fallback, the BootstrapConfig.Steps.WSL shape) beats the
 		built-in defaults (everything on except ReloadProfile).
 
+		-Everything forces on every step that closes something, whatever config says: all but
+		CenterTerminal, FocusTerminal and ReloadProfile. -Skip still wins, without a warning.
+
 		$false is a real config value, so booleans resolve with explicit $null
 		checks - truthiness would misread them.
 
@@ -27,6 +30,9 @@ function Resolve-KillAllSteps {
 	.PARAMETER Include
 		Step names forced on for this invocation, overriding config.
 
+	.PARAMETER Everything
+		Force on every step that closes something, overriding config.
+
 	.EXAMPLE
 		Resolve-KillAllSteps
 		Returns the step map a parameterless Kill-All would use with the current config.
@@ -34,6 +40,10 @@ function Resolve-KillAllSteps {
 	.EXAMPLE
 		Resolve-KillAllSteps -Skip Docker, Browsers
 		Returns the map with Docker and Browsers forced off.
+
+	.EXAMPLE
+		Resolve-KillAllSteps -Everything -Skip Docker
+		Returns the map of a Kill-All -Everything that leaves Docker running.
 	#>
 	[CmdletBinding()]
 	[OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -42,7 +52,10 @@ function Resolve-KillAllSteps {
 		[string[]]$Skip,
 
 		[Parameter()]
-		[string[]]$Include
+		[string[]]$Include,
+
+		[Parameter()]
+		[switch]$Everything
 	)
 
 	# Built-in defaults, in Kill-All execution order. ReloadProfile is the one
@@ -57,6 +70,13 @@ function Resolve-KillAllSteps {
 		CenterTerminal  = $true
 		FocusTerminal   = $true
 		ReloadProfile   = $false
+	}
+
+	if ($Everything) {
+		# A skipped step is left out here, because Resolve-Steps warns about a step in both lists and
+		# "-Everything -Skip Docker" contradicts nothing.
+		$closingSteps = @("VirtualDesktops", "Docker", "Browsers", "VisibleWindows", "NamedProcesses", "TerminalTabs")
+		$Include = @($Include | Where-Object { $_ }) + @($closingSteps | Where-Object { $_ -notin $Skip })
 	}
 
 	$configSteps = $null

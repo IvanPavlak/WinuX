@@ -66,6 +66,20 @@ Describe "Report-KillAllSurvivors" {
 		Should -Invoke Write-LogWarning -Times 0
 	}
 
+	It "counts a normally spared app as a survivor of a -Everything run" {
+		$global:Configuration.KillAll = @{ EverythingExclusions = @("WindowsTerminal") }
+		Mock Get-VisibleWindowProcess {
+			@(
+				[PSCustomObject]@{ ProcessName = "WindowsTerminal"; Id = 1; Windows = @(New-TestWindow "pwsh") },
+				[PSCustomObject]@{ ProcessName = "MyWidgetApp"; Id = 2; Windows = @(New-TestWindow "MyWidgetApp") }
+			)
+		}
+
+		$result = @(Report-KillAllSurvivors -Everything)
+
+		$result.ProcessName | Should -Be @("MyWidgetApp")
+	}
+
 	It "reports every remaining window, one line each, and returns them" {
 		Mock Get-VisibleWindowProcess {
 			@(

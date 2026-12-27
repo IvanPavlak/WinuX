@@ -195,7 +195,7 @@ Process lists consumed by the `Kill-All` desktop cleanup flow.
 **Keys:**
 
 - `TerminateProcessNames` - Process names force-terminated by `Terminate-AllProcessesByName`. The base configuration ships a minimal example list (`Code`); keep your real cleanup targets in `Configuration.local.psd1` (the override replaces the array wholesale on merge).
-- `VisibleWindowExclusions` - Process names `Terminate-AllProcessesWithVisibleWindows` never force-kills. An entry may instead be `@{ Name = "<process>"; Machine = "PC/Work" }` to apply only on those machine types (resolved by [Resolve-VisibleWindowExclusions](../modules/system.md#resolve-visiblewindowexclusions)). Browser processes from `Browsers` are excluded automatically. The PowerToys entries are load-bearing (see the warning in the [System module](../modules/system.md#terminate-allprocesseswithvisiblewindows)); never remove them. The list is also what a plain `Open-Workspace` will not take *ownership* of when it claims the screen for [Close-Workspace](../modules/workflow.md#close-workspace) - so the terminal window you typed the open in, PowerToys, and the rest are never a workspace's to close simply because they happened to be running. A window an open genuinely created is still recorded, whatever its process is called. To keep a window open only for a while, use [Lock-Windows](../modules/window.md#lock-windows) instead.
+- `VisibleWindowExclusions` - Process names `Terminate-AllProcessesWithVisibleWindows` never force-kills. An entry may instead be `@{ Name = "<process>"; Machine = "PC/Work" }` to apply only on those machine types (resolved by [Resolve-VisibleWindowExclusions](../modules/system.md#resolve-visiblewindowexclusions)). Browser processes from `Browsers` are excluded automatically. The PowerToys entries are load-bearing (see the warning in the [System module](../modules/system.md#terminate-allprocesseswithvisiblewindows)); never remove them. The list is also what a plain `Open-Workspace` will not take *ownership* of when it claims the screen for [Close-Workspace](../modules/workflow.md#close-workspace) - so the terminal window you typed the open in, PowerToys, and the rest are never a workspace's to close simply because they happened to be running. A window an open genuinely created is still recorded, whatever its process is called. To keep a window open only for a while, use [Lock-Windows](../modules/window.md#lock-windows) instead. `Kill-All -Everything` closes these processes too, except the ones in [`KillAll.EverythingExclusions`](#kill-all-step-toggles).
 
 Both functions warn and terminate nothing when their list is absent or empty. To toggle whole `Kill-All` steps on/off (not just their process lists), see [Kill-All Step Toggles](#kill-all-step-toggles).
 
@@ -1318,10 +1318,11 @@ Enables/disables individual `Kill-All` cleanup steps. `KillAll` is a top-level s
 - `KillAll.Steps.CenterTerminal` - `Center-Terminal`, only without `-IncludeCurrent` (default: on)
 - `KillAll.Steps.FocusTerminal` - `Focus-TerminalTab`, only without `-IncludeCurrent` (default: on)
 - `KillAll.Steps.ReloadProfile` - `Reload-PowerShellProfile` (default: **off**)
+- `KillAll.EverythingExclusions` - Process names that survive even `Kill-All -Everything`, which closes the apps in `Universal.VisibleWindowExclusions` too. Entries have the same shape as there: a name, or `@{ Name = "<process>"; Machine = "PC/Work" }`. The base ships `WindowsTerminal` (the shell running the cleanup) and the three PowerToys entries (load-bearing, see [Process Cleanup](#process-cleanup)). An array replaces the base list wholesale, so restate those names when you add one. A name here also wins over `Universal.TerminateProcessNames`. Two things it does not decide: Docker Desktop, which the `Docker` step stops and `-Skip Docker` keeps, and browser windows, which the `Browsers` step closes. When the list is empty, the apps are left alone with a warning.
 
-Per invocation, `Kill-All -Skip <steps>` forces steps off and `Kill-All -Include <steps>` forces them on, both overriding this config (`-Skip` wins when a step appears in both).
+Per invocation, `Kill-All -Skip <steps>` forces steps off and `Kill-All -Include <steps>` forces them on, both overriding this config (`-Skip` wins when a step appears in both). `Kill-All -Everything` forces on every step that closes something: all but `CenterTerminal`, `FocusTerminal` and `ReloadProfile`.
 
-**Consumer functions:** `Kill-All`, `Resolve-KillAllSteps`
+**Consumer functions:** `Kill-All`, `Resolve-KillAllSteps`; `EverythingExclusions` through `Resolve-VisibleWindowExclusions -Everything`: `Terminate-AllProcessesWithVisibleWindows`, `Terminate-AllProcessesByName`, `Report-KillAllSurvivors`
 
 **Example:**
 
@@ -1339,6 +1340,18 @@ KillAll = @{
     Steps = @{
         Docker = @{ Default = $true; Laptop = $false }
     }
+}
+
+# Keep one more app open through Kill-All -Everything. An array replaces the base
+# list, so its names are restated:
+KillAll = @{
+    EverythingExclusions = @(
+        "WindowsTerminal"
+        "PowerToys"
+        "PowerToys.FancyZones"
+        "PowerToys.Settings"
+        "MyWidgetApp"
+    )
 }
 ```
 

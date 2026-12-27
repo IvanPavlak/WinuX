@@ -130,6 +130,45 @@ Describe "Terminate-AllProcessesWithVisibleWindows" {
 		}
 	}
 
+	Context "When Everything is specified" {
+		BeforeEach {
+			$global:Configuration.KillAll = @{ EverythingExclusions = @("WindowsTerminal") }
+			Mock Get-VisibleWindowProcess {
+				@(
+					[PSCustomObject]@{ ProcessName = "firefox"; Id = 1; WindowTitles = @("Mozilla Firefox"); MainWindowTitle = "Mozilla Firefox" },
+					[PSCustomObject]@{ ProcessName = "WindowsTerminal"; Id = 3; WindowTitles = @("Terminal"); MainWindowTitle = "Terminal" },
+					[PSCustomObject]@{ ProcessName = "MyRecorder"; Id = 4; WindowTitles = @("Recorder"); MainWindowTitle = "Recorder" }
+				)
+			}
+			$script:stoppedIds = @()
+			Mock Stop-Process { $script:stoppedIds += @($Id) }
+		}
+
+		It "Should terminate a normally spared app, but not the terminal or a browser" {
+			Terminate-AllProcessesWithVisibleWindows -Everything
+
+			$script:stoppedIds | Should -Be @(4)
+		}
+
+		It "Should still spare a process with a locked window" {
+			Mock Get-LockedWindow { [PSCustomObject]@{ Handle = 9; ProcessId = 4; ProcessName = "MyRecorder"; Title = "Recorder" } }
+
+			Terminate-AllProcessesWithVisibleWindows -Everything
+
+			$script:stoppedIds | Should -BeNullOrEmpty
+		}
+
+		It "Should terminate nothing when no list says what survives" {
+			# The normal list being configured is not enough: with it ignored, the terminal would go.
+			$global:Configuration.KillAll = @{ }
+
+			Terminate-AllProcessesWithVisibleWindows -Everything
+
+			$script:stoppedIds | Should -BeNullOrEmpty
+			Should -Invoke Write-LogWarning -Times 1 -Exactly -ParameterFilter { $Message -match "KillAll\.EverythingExclusions" }
+		}
+	}
+
 	Context "When a window is locked" {
 		It "Should spare the process that owns it and terminate the rest" {
 			Mock Get-VisibleWindowProcess {

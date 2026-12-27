@@ -47,6 +47,19 @@ Describe "Resolve-VisibleWindowExclusions" {
 		@(Resolve-VisibleWindowExclusions -MachineType "PC") | Should -Be @("MyWidgetApp")
 	}
 
+	It "reads the list of Kill-All -Everything instead with -Everything, scopes included" {
+		$global:Configuration.KillAll = @{
+			EverythingExclusions = @("MyShell", @{ Name = "MyWidgetApp"; Machine = "PC" })
+		}
+
+		@(Resolve-VisibleWindowExclusions -MachineType "PC" -Everything) | Should -Be @("MyShell", "MyWidgetApp")
+		@(Resolve-VisibleWindowExclusions -MachineType "Work" -Everything) | Should -Be @("MyShell")
+	}
+
+	It "does not fall back to the normal list when the -Everything list is absent" {
+		@(Resolve-VisibleWindowExclusions -MachineType "PC" -Everything) | Should -BeNullOrEmpty
+	}
+
 	It "returns nothing when the key is absent" {
 		$global:Configuration = @{ Universal = @{} }
 

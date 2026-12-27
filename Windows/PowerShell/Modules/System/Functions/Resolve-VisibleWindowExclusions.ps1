@@ -14,8 +14,14 @@ function Resolve-VisibleWindowExclusions {
 		matches). A hashtable without a Machine key applies everywhere; one without a Name is
 		skipped. Blank names are dropped and duplicates collapse, case-insensitively.
 
+		With -Everything it reads KillAll.EverythingExclusions instead: the much shorter list of
+		what survives Kill-All -Everything. Its entries have the same two shapes.
+
 	.PARAMETER MachineType
 		Machine type the Machine scopes are tested against. Defaults to $global:MachineType.
+
+	.PARAMETER Everything
+		Return the processes that survive Kill-All -Everything (KillAll.EverythingExclusions).
 
 	.OUTPUTS
 		[string[]] The process names, in configuration order. Empty when nothing applies.
@@ -24,23 +30,32 @@ function Resolve-VisibleWindowExclusions {
 		Resolve-VisibleWindowExclusions
 		With VisibleWindowExclusions = @("MyWidgetApp", @{ Name = "MyAgentApp"; Machine = "PC" }),
 		returns MyWidgetApp and MyAgentApp on a PC, and MyWidgetApp alone everywhere else.
+
+	.EXAMPLE
+		Resolve-VisibleWindowExclusions -Everything
+		Returns what stays open even after Kill-All -Everything.
 	#>
 	[CmdletBinding()]
 	[OutputType([string[]])]
 	param(
 		[Parameter()]
-		[string]$MachineType = $global:MachineType
+		[string]$MachineType = $global:MachineType,
+
+		[Parameter()]
+		[switch]$Everything
 	)
+
+	$configPath = if ($Everything) { 'KillAll.EverythingExclusions' } else { 'Universal.VisibleWindowExclusions' }
 
 	$names = [System.Collections.Generic.List[string]]::new()
 	$seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-	foreach ($entry in @(Get-ConfigSetting -Path 'Universal.VisibleWindowExclusions' -Default @())) {
+	foreach ($entry in @(Get-ConfigSetting -Path $configPath -Default @())) {
 		if ($null -eq $entry) { continue }
 		$name = [string]$entry
 		if ($entry -is [System.Collections.IDictionary]) {
 			$name = [string]$entry.Name
 			if ([string]::IsNullOrWhiteSpace($name)) { continue }
-			if ($entry.Machine -and -not (Test-MachineTypeScope -Scope ([string]$entry.Machine) -MachineType $MachineType -Context "Universal.VisibleWindowExclusions [$name]")) { continue }
+			if ($entry.Machine -and -not (Test-MachineTypeScope -Scope ([string]$entry.Machine) -MachineType $MachineType -Context "$configPath [$name]")) { continue }
 		}
 		$name = $name.Trim()
 		if ($name -and $seen.Add($name)) { $names.Add($name) }
